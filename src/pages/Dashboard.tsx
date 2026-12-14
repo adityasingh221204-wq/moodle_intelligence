@@ -1,0 +1,823 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  LogIn,
+  LogOut,
+  Megaphone,
+  Pencil,
+  RefreshCw,
+  Settings2,
+  ShieldQuestion,
+  TriangleAlert,
+} from 'lucide-react'
+
+import type { CourseAttendance, MoodleSnapshot, SessionState, Assignment } from '../shared/types'
+import { formatPercent, statsFor } from '../shared/attendance'
+import { api, ApiError } from '../lib/api'
+import { readCache, writeCache, clearCache } from '../lib/cache'
+import type { CachedSnapshot } from '../lib/cache'
+import {
+  allows,
+  createNotifications,
+  diffSnapshots,
+  forgetNotifications,
+  loadNotifications,
+  loadPrefs,
+  markNotificationsRead,
+  rememberNotifications,
+  savePrefs,
+  urgencyQueue,
+} from '../lib/diff'
+import type { NotificationItem, Prefs } from '../lib/diff'
+import { askNotificationPermission, notificationPermission, registerServiceWorker, showAlert } from '../lib/notify'
+import { navigate } from '../lib/router'
+import { AuthModal } from '../components/AuthModal'
+import { AndroidModal } from '../components/AndroidModal'
+import { CalendarPanel } from '../components/CalendarPanel'
+import { ProfileModal } from '../components/ProfileModal'
+import { displayNameOf, initialsOf, loadProfile, saveProfile } from '../lib/profile'
+import type { Profile } from '../lib/profile'
+import type { CalendarFeedResponse } from '../lib/api'
+import { Button, EmptyState, Modal, Pill, Skeleton, Spinner } from '../components/ui'
+import { cx } from '../lib/cx'
+import { AttendanceView } from '../sections/dashboard/AttendanceView'
+import { FocusRoom, WorkView } from '../sections/dashboard/WorkView'
+import { UpdatesView } from '../sections/dashboard/UpdatesView'
+import { ToolsView } from '../sections/dashboard/ToolsView'
+import { NotificationDrawer } from '../sections/dashboard/NotificationDrawer'
+import { MobileDeck } from '../sections/mobile/MobileDeck'
+
+type Tab = 'overview' | 'work' | 'calendar' | 'updates' | 'tools'
+
+const tabs: { key: Tab; label: string; icon: typeof LayoutGrid }[] = [
+  { key: 'overview', label: 'Attendance', icon: LayoutGrid },
+  { key: 'work', label: 'Work', icon: CalendarClock },
+  { key: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { key: 'updates', label: 'Updates', icon: Megaphone },
+  { key: 'tools', label: 'Tools', icon: Settings2 },
+]
+
+const POLL_MS = 5 * 60 * 1000
+const LIVE_POLL_MS = 60 * 1000
+
+export function Dashboard({ mobile = false }: { mobile?: boolean }) {
+  const [session, setSession] = useState<(SessionState & { vault: 'secret' | 'fallback' }) | null>(null)
+  const [snapshot, setSnapshot] = useState<MoodleSnapshot | null>(null)
+  const [cache, setCache] = useState<CachedSnapshot | null>(null)
+  const [status, setStatus] = useState<'loading' | 'idle' | 'syncing' | 'error'>('loading')
+  const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('overview')
+  const [privacy, setPrivacy] = useState(false)
+  const [target, setTarget] = useState(0.75)
+  const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [bellOpen, setBellOpen] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [androidOpen, setAndroidOpen] = useState(false)
+  const [focusTask, setFocusTask] = useState<Assignment | null>(null)
+  const [courseModal, setCourseModal] = useState<CourseAttendance | null>(null)
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
+  const [warningsOpen, setWarningsOpen] = useState(false)
+  const [profile, setProfile] = useState<Profile>(loadProfile)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [calendarFeed, setCalendarFeed] = useState<CalendarFeedResponse | null>(null)
+  const [calendarLoading, setCalendarLoading] = useState(false)
+  const [calendarSaving, setCalendarSaving] = useState(false)
+  const [calendarError, setCalendarError] = useState<string | null>(null)
+
+  const snapshotRef = useRef<MoodleSnapshot | null>(null)
+  const cacheRef = useRef<CachedSnapshot | null>(null)
+  const authRef = useRef(false)
+  const notificationsRef = useRef<NotificationItem[]>([])
+  const prefsRef = useRef<Prefs>(prefs)
+  const syncingRef = useRef(false)
+
+  useEffect(() => {
+    notificationsRef.current = notifications
+  }, [notifications])
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
+  useEffect(() => {
+    cacheRef.current = cache
+  }, [cache])
+
+  useEffect(() => {
+    const stored = Number(localStorage.getItem('sip:target'))
+    if (stored >= 0.5 && stored <= 0.95) setTarget(stored)
+    setPermission(notificationPermission())
+    setProfile(loadProfile())
+    void registerServiceWorker()
+    void loadNotifications().then((items) => {
+      notificationsRef.current = items
+      setNotifications(items)
+    })
+    void Promise.all([api.session().catch(() => null), readCache()]).then(([session, cached]) => {
+      if (session) setSession(session)
+      if (cached) {
+        setCache(cached)
+        cacheRef.current = cached
+        setSnapshot(cached.snapshot)
+        snapshotRef.current = cached.snapshot
+      }
+      setStatus('idle')
+    })
+  }, [])
+
+  const pushNotifications = useCallback(async (incoming: NotificationItem[]) => {
+    if (incoming.length === 0) return
+    const existing = new Set(notificationsRef.current.map((item) => item.id))
+    const fresh = incoming.filter((item) => !existing.has(item.id))
+    if (fresh.length === 0) return
+    const next = [...fresh, ...notificationsRef.current].slice(0, 120)
+    notificationsRef.current = next
+    setNotifications(next)
+    rememberNotifications(next)
+    void createNotifications(fresh)
+    for (const item of fresh.slice(0, 4)) {
+      if (allows(item.kind, prefsRef.current)) {
+        await showAlert(item.title, item.body, item.url || '/app', item.id).catch(() => false)
+      }
+    }
+  }, [])
+
+  const runSync = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      if (syncingRef.current) return
+      if (!authRef.current) {
+        setStatus('idle')
+        return
+      }
+      syncingRef.current = true
+      if (!options.silent) setStatus('syncing')
+      setError(null)
+      try {
+        const next = await api.sync()
+        const previous = cacheRef.current?.snapshot ?? snapshotRef.current
+        const changes = diffSnapshots(previous, next)
+        snapshotRef.current = next
+        setSnapshot(next)
+        const record = { snapshot: next, savedAt: new Date().toISOString() }
+        cacheRef.current = record
+        setCache(record)
+        await writeCache(next)
+        setStatus('idle')
+
+        const alerts: NotificationItem[] = changes.map((change) => ({
+          ...change,
+          read: false,
+          seenAt: new Date().toISOString(),
+        }))
+        // Escalation ladder: the id keeps each bucket to one alert per task.
+        for (const urgent of urgencyQueue(next.assignments)) {
+          alerts.push({
+            id: `urgent:${urgent.assignment.id}:${urgent.bucket}`,
+            kind: 'assignment',
+            title: `${urgent.bucket}h left: ${urgent.assignment.name}`,
+            body: `${urgent.assignment.courseName} · ${urgent.hoursLeft < 1 ? 'under an hour' : `about ${Math.round(urgent.hoursLeft)} hours`} remaining`,
+            url: urgent.assignment.url,
+            courseName: urgent.assignment.courseName,
+            at: new Date().toISOString(),
+            read: false,
+            seenAt: new Date().toISOString(),
+          })
+        }
+        await pushNotifications(alerts)
+      } catch (caught) {
+        const failure = caught as ApiError
+        if (failure.status === 401) {
+          setSession((current) => (current ? { ...current, authenticated: false } : current))
+          setError(failure.code === 'unauthenticated' ? null : failure.message)
+          setAuthOpen(true)
+        } else {
+          setError(failure.message)
+        }
+        setStatus('error')
+      } finally {
+        syncingRef.current = false
+      }
+    },
+    [pushNotifications],
+  )
+
+  useEffect(() => {
+    authRef.current = Boolean(session?.authenticated)
+  }, [session?.authenticated])
+
+  // Sync whenever the session becomes live (first load or a fresh sign-in).
+  useEffect(() => {
+    if (!session?.authenticated) return
+    authRef.current = true
+    setStatus((current) => (snapshotRef.current ? current : 'syncing'))
+    void runSync()
+  }, [session?.authenticated, runSync])
+
+  // Background poll: every minute with realtime alerts on, otherwise every
+  // five minutes. Only while the tab is visible, and on return.
+  useEffect(() => {
+    if (!session?.authenticated) return
+    const every = prefs.live ? LIVE_POLL_MS : POLL_MS
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void runSync({ silent: true })
+    }, every)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void runSync({ silent: true })
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
+  }, [session?.authenticated, runSync, prefs.live])
+
+  function changeTarget(value: number) {
+    setTarget(value)
+    try {
+      localStorage.setItem('sip:target', String(value))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function changePrefs(value: Prefs) {
+    setPrefs(value)
+    savePrefs(value)
+  }
+
+  function changeProfile(value: Profile) {
+    setProfile(value)
+    saveProfile(value)
+  }
+
+  const loadCalendar = useCallback(async () => {
+    setCalendarLoading(true)
+    setCalendarError(null)
+    try {
+      const feed = await api.calendar()
+      setCalendarFeed(feed)
+      if (feed.error) setCalendarError(feed.error)
+    } catch (caught) {
+      setCalendarError((caught as ApiError).message)
+    } finally {
+      setCalendarLoading(false)
+    }
+  }, [])
+
+  const saveCalendar = useCallback(async (url: string) => {
+    setCalendarSaving(true)
+    setCalendarError(null)
+    try {
+      const feed = await api.saveCalendar(url)
+      setCalendarFeed(feed)
+      if (feed.error) setCalendarError(feed.error)
+    } catch (caught) {
+      setCalendarError((caught as ApiError).message)
+    } finally {
+      setCalendarSaving(false)
+    }
+  }, [])
+
+  const removeCalendar = useCallback(async () => {
+    setCalendarError(null)
+    try {
+      await api.removeCalendar()
+      setCalendarFeed({ connected: false, events: [] })
+    } catch (caught) {
+      setCalendarError((caught as ApiError).message)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadCalendar()
+  }, [loadCalendar])
+
+  async function askPermission() {
+    setPermission(await askNotificationPermission())
+  }
+
+  async function signOut() {
+    await api.logout().catch(() => null)
+    await clearCache().catch(() => null)
+    snapshotRef.current = null
+    cacheRef.current = null
+    setSnapshot(null)
+    setCache(null)
+    setSession((current) => (current ? { ...current, authenticated: false, username: null, fullName: null } : current))
+    setStatus('idle')
+    setNotifications([])
+    notificationsRef.current = []
+    forgetNotifications()
+  }
+
+  const data = snapshot ?? cache?.snapshot ?? null
+  const unread = notifications.filter((item) => !item.read).length
+  const newKeys = useMemo(() => new Set(notifications.map((item) => item.id)), [notifications])
+  const attendance = data?.attendance ?? []
+  const firstRisk = attendance
+    .map((course) => ({ course, stats: statsFor(course, target) }))
+    .filter((entry) => entry.stats.total > 0 && (entry.stats.percent ?? 100) < target * 100)
+    .sort((a, b) => (a.stats.percent ?? 0) - (b.stats.percent ?? 0))[0]
+
+  const initials = initialsOf(displayNameOf(profile, session)) || '·'
+
+  const lastSync = cache?.savedAt ?? data?.fetchedAt ?? null
+  const offline = !session?.authenticated && Boolean(cache)
+
+  const overlays = (
+    <>
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onSignedIn={() => {
+          authRef.current = true
+          setSession((current) => ({
+            authenticated: true,
+            username: current?.username ?? null,
+            fullName: current?.fullName ?? null,
+            lastSyncAt: null,
+            vault: current?.vault ?? 'fallback',
+          }))
+          void api.session().then((next) => setSession(next)).catch(() => null)
+          setStatus('syncing')
+          window.setTimeout(() => void runSync(), 60)
+        }}
+      />
+      <AndroidModal open={androidOpen} onClose={() => setAndroidOpen(false)} />
+
+      <NotificationDrawer
+        open={bellOpen}
+        onClose={() => setBellOpen(false)}
+        items={notifications}
+        onRead={(item) => {
+          const next = notifications.map((entry) => (entry.id === item.id ? { ...entry, read: true } : entry))
+          setNotifications(next)
+          notificationsRef.current = next
+          rememberNotifications(next)
+          void markNotificationsRead([item.id])
+          if (item.url) window.open(item.url, '_blank', 'noopener')
+        }}
+        onReadAll={() => {
+          const next = notifications.map((entry) => ({ ...entry, read: true }))
+          setNotifications(next)
+          notificationsRef.current = next
+          rememberNotifications(next)
+          void markNotificationsRead('all')
+        }}
+        onOpenSettings={() => {
+          setBellOpen(false)
+          if (!mobile) setTab('tools')
+        }}
+        mobile={mobile}
+        prefs={prefs}
+        onPrefsChange={changePrefs}
+        permission={permission}
+        onAskPermission={() => void askPermission()}
+      />
+
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        mobile={mobile}
+        profile={profile}
+        session={session}
+        onSave={changeProfile}
+      />
+
+      <FocusRoom assignment={focusTask} onClose={() => setFocusTask(null)} onVerify={() => void runSync()} />
+
+      <Modal
+        open={Boolean(courseModal)}
+        onClose={() => setCourseModal(null)}
+        title={courseModal?.courseName ?? 'Course'}
+        subtitle={courseModal ? `${courseModal.sessions.length} sessions listed by the attendance plugin` : undefined}
+        width="max-w-2xl"
+      >
+        {courseModal ? <SessionTable course={courseModal} target={target} /> : null}
+      </Modal>
+    </>
+  )
+
+  if (mobile) {
+    return (
+      <>
+        <MobileDeck
+          session={session}
+          data={data}
+          status={status}
+          error={error}
+          target={target}
+          privacy={privacy}
+          unread={unread}
+          lastSync={lastSync}
+          offline={offline}
+          onSignIn={() => setAuthOpen(true)}
+          onSignOut={() => void signOut()}
+          onSync={() => void runSync()}
+          onPrivacy={() => setPrivacy((value) => !value)}
+          onBell={() => setBellOpen(true)}
+          onCourse={setCourseModal}
+          onTarget={changeTarget}
+          onClearCache={() => {
+            void clearCache()
+            setCache(null)
+            cacheRef.current = null
+          }}
+          onAndroid={() => setAndroidOpen(true)}
+          onRetry={() => void runSync()}
+          onFocus={setFocusTask}
+          profile={profile}
+          onEditProfile={() => setProfileOpen(true)}
+          prefs={prefs}
+          onPrefs={changePrefs}
+          permission={permission}
+          onAskPermission={() => void askPermission()}
+          calendarFeed={calendarFeed}
+          calendarLoading={calendarLoading}
+          calendarSaving={calendarSaving}
+          calendarError={calendarError}
+          onSaveCalendar={saveCalendar}
+          onRemoveCalendar={removeCalendar}
+          onRefreshCalendar={() => void loadCalendar()}
+        />
+        {overlays}
+      </>
+    )
+  }
+
+  return (
+    <div className={cx('relative min-h-screen bg-void', privacy && 'privacy-on')}>
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-64 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(139,92,255,0.16),transparent_70%)]" />
+
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-void/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2.5 text-left"
+            aria-label="Back to the landing page"
+          >
+            <span className="grid size-8 place-items-center rounded-lg bg-[linear-gradient(135deg,#8b5cff,#38e8ff_60%,#ff6f59)] text-[11px] font-bold text-black">
+              SIT
+            </span>
+            <span className="hidden text-[13px] font-medium tracking-tight text-ink sm:block">Intelligence</span>
+          </button>
+
+          <nav className="no-scrollbar ml-2 flex flex-1 items-center gap-1 overflow-x-auto">
+            {tabs.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                aria-label={label}
+                title={label}
+                className={cx(
+                  'flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12px] transition-colors',
+                  tab === key ? 'bg-white/[0.09] text-ink' : 'text-muted hover:bg-white/[0.04] hover:text-ink',
+                )}
+              >
+                <Icon className="size-3.5" />
+                <span className="hidden sm:inline">{label}</span>
+                {key === 'work' && urgencyQueue(data?.assignments ?? []).length > 0 ? (
+                  <span className="size-1.5 rounded-full bg-[#ff6f59]" />
+                ) : null}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void runSync()}
+              disabled={!session?.authenticated || status === 'syncing'}
+              className="hidden size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink disabled:opacity-40 sm:grid"
+              aria-label="Sync now"
+              data-cursor="Sync now"
+            >
+              {status === 'syncing' ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrivacy((value) => !value)}
+              className={cx(
+                'hidden size-9 place-items-center rounded-full border transition-colors sm:grid',
+                privacy ? 'border-[#8b5cff]/50 bg-[#8b5cff]/15 text-[#d3c2ff]' : 'border-white/10 text-muted hover:text-ink',
+              )}
+              aria-label={privacy ? 'Show private data' : 'Hide private data'}
+              aria-pressed={privacy}
+              data-cursor={privacy ? 'Show numbers' : 'Privacy blur'}
+            >
+              {privacy ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBellOpen(true)}
+              className="relative grid size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink"
+              aria-label={`Notifications, ${unread} unread`}
+              data-cursor="Alerts"
+            >
+              <Bell className="size-3.5" />
+              {unread > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-[#ff6f59] px-1 font-mono text-[8.5px] font-semibold text-black">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              ) : null}
+            </button>
+            {session?.authenticated ? (
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                className="group ml-1 flex items-center gap-2 rounded-full py-0.5 pl-1 pr-1 transition-colors hover:bg-white/[0.05]"
+                aria-label="Edit profile"
+                data-cursor="Profile"
+              >
+                <span className="hidden max-w-[130px] truncate text-[11.5px] text-muted md:block">
+                  {displayNameOf(profile, session)}
+                </span>
+                <span className="relative grid size-8 place-items-center rounded-full border border-white/12 bg-white/[0.06] font-mono text-[10px] text-ink">
+                  {initials || '·'}
+                  <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full border border-void bg-white/[0.12] text-muted group-hover:text-ink">
+                    <Pencil className="size-2" />
+                  </span>
+                </span>
+              </button>
+            ) : (
+              <Button size="sm" onClick={() => setAuthOpen(true)}>
+                <LogIn className="size-3.5" /> Sign in
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="relative mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6">
+        {offline ? (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#ffbc5c]/25 bg-[#ffbc5c]/[0.07] px-4 py-3">
+            <TriangleAlert className="size-4 shrink-0 text-[#ffd69a]" />
+            <p className="flex-1 text-[12px] leading-relaxed text-[#ffd69a]">
+              Read-only copy from this device, saved {lastSync ? new Date(lastSync).toLocaleString() : 'earlier'}. Sign in
+              to refresh it from lms.sitpune.edu.in.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setAuthOpen(true)}>
+              Sign in
+            </Button>
+          </div>
+        ) : null}
+
+        {session?.authenticated && session.vault === 'fallback' ? (
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+            <ShieldQuestion className="size-4 shrink-0 text-[#c9b8ff]" />
+            <p className="text-[11.5px] leading-relaxed text-muted">
+              The server is using its fallback vault key. Set <code className="font-mono text-[10.5px] text-body">VAULT_KEY</code> in
+              the Worker to seal your session with a key only you control.
+            </p>
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#ff6f59]/30 bg-[#ff6f59]/[0.08] px-4 py-3">
+            <TriangleAlert className="size-4 shrink-0 text-[#ffb3a8]" />
+            <p className="flex-1 text-[12px] leading-relaxed text-[#ffb3a8]">{error}</p>
+            <Button size="sm" variant="outline" onClick={() => void runSync()}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
+
+        {data?.warnings.length ? (
+          <div className="mb-5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setWarningsOpen((value) => !value)}
+              className="flex w-full items-center gap-2 text-left text-[12px] text-body"
+            >
+              <TriangleAlert className="size-3.5 text-[#ffbc5c]" />
+              {data.warnings.length} parsing warning{data.warnings.length === 1 ? '' : 's'} — some Moodle pages could not be read
+              <span className="ml-auto font-mono text-[10px] text-faint">{warningsOpen ? 'hide' : 'show'}</span>
+            </button>
+            {warningsOpen ? (
+              <ul className="mt-2.5 space-y-1 border-t border-white/8 pt-2.5">
+                {data.warnings.map((warning, index) => (
+                  <li key={index} className="text-[11px] leading-relaxed text-muted">
+                    · {warning}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        {status === 'loading' ? (
+          <div className="space-y-4">
+            <Skeleton className="h-48 w-full" />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <Skeleton className="h-64" />
+              <Skeleton className="h-64" />
+            </div>
+          </div>
+        ) : !data ? (
+          <div className="py-10">
+            <EmptyState
+              icon={<LogIn className="size-5" />}
+              title="Your deck is empty until you connect"
+              body="No sample courses, no invented percentages. Sign in to lms.sitpune.edu.in and this page fills with your real semester: attendance, deadlines, notices and files."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button onClick={() => setAuthOpen(true)}>
+                    <LogIn className="size-4" /> Connect Moodle
+                  </Button>
+                  <Button variant="outline" onClick={() => setAndroidOpen(true)}>
+                    Android app
+                  </Button>
+                </div>
+              }
+            />
+            {attendance.length === 0 ? (
+              <div className="mx-auto mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
+                {[
+                  { title: 'Real session', body: 'The login hits the college portal, not a demo.' },
+                  { title: 'Honest maths', body: 'Portal figure and marked sessions, side by side.' },
+                  { title: 'Private vault', body: 'The cookie is encrypted on your device.' },
+                ].map((item) => (
+                  <div key={item.title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4">
+                    <p className="text-[12.5px] text-ink">{item.title}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.body}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
+              <span className="flex items-center gap-1.5">
+                <span className={cx('size-1.5 rounded-full', session?.authenticated ? 'bg-[#4ade80]' : 'bg-[#ffbc5c]')} />
+                {session?.authenticated ? 'live session' : 'offline copy'}
+              </span>
+              <span>{data.courses.length} courses</span>
+              <span>{data.assignments.length} tasks</span>
+              <span>{data.announcements.length} notices</span>
+              <span>{data.resources.length} files</span>
+              <span className="ml-auto normal-case tracking-normal">
+                {lastSync ? `synced ${new Date(lastSync).toLocaleTimeString()}` : 'not synced'}
+              </span>
+            </div>
+
+            {firstRisk && tab !== 'tools' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('overview')
+                  setCourseModal(firstRisk.course)
+                }}
+                className="mb-5 flex w-full items-center gap-3 rounded-xl border border-[#ff6f59]/30 bg-[#ff6f59]/[0.08] px-4 py-3 text-left transition-colors hover:bg-[#ff6f59]/[0.12]"
+              >
+                <TriangleAlert className="size-4 shrink-0 text-[#ffb3a8]" />
+                <span className="flex-1 text-[12px] leading-relaxed text-[#ffb3a8]">
+                  <strong className="font-medium text-ink">{firstRisk.course.courseName}</strong> is at{' '}
+                  <span className="private">{formatPercent(firstRisk.stats.percent)}</span> — attend the next{' '}
+                  <span className="private">{firstRisk.stats.mustAttend}</span> classes to reach {Math.round(target * 100)}%.
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#ffd0c9]">open</span>
+              </button>
+            ) : null}
+
+            {tab === 'overview' ? (
+              <AttendanceView
+                attendance={attendance}
+                target={target}
+                onTargetChange={changeTarget}
+                isNew={(key) => newKeys.has(key)}
+                onOpenCourse={setCourseModal}
+              />
+            ) : null}
+
+            {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
+
+            {tab === 'calendar' ? (
+              <CalendarPanel snapshot={data} feed={calendarFeed?.events ?? []} />
+            ) : null}
+
+            {tab === 'updates' ? (
+              <UpdatesView announcements={data.announcements} resources={data.resources} newKeys={newKeys} />
+            ) : null}
+
+            {tab === 'tools' ? (
+              <ToolsView
+                profile={profile}
+                onEditProfile={() => setProfileOpen(true)}
+                session={session}
+                calendarFeed={calendarFeed}
+                calendarLoading={calendarLoading}
+                calendarSaving={calendarSaving}
+                calendarError={calendarError}
+                onSaveCalendar={saveCalendar}
+                onRemoveCalendar={removeCalendar}
+                onRefreshCalendar={() => void loadCalendar()}
+                snapshot={data}
+                target={target}
+                onTargetChange={changeTarget}
+                prefs={prefs}
+                onPrefsChange={changePrefs}
+                permission={permission}
+                onAskPermission={() => void askPermission()}
+                onSignOut={() => void signOut()}
+                onSync={() => void runSync()}
+                onClearCache={() => {
+                  void clearCache()
+                  setCache(null)
+                  cacheRef.current = null
+                }}
+                syncing={status === 'syncing'}
+                vaultMode={session?.vault ?? 'fallback'}
+                lastSync={lastSync}
+              />
+            ) : null}
+
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="flex items-center gap-2 text-[11.5px] text-muted hover:text-ink"
+              >
+                <ArrowLeft className="size-3.5" /> Back to the landing page
+              </button>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">
+                  auto-sync every 5 minutes
+                </span>
+                {session?.authenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="flex items-center gap-1.5 text-[11.5px] text-muted hover:text-[#ffb3a8]"
+                  >
+                    <LogOut className="size-3.5" /> Sign out
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      {overlays}
+    </div>
+  )
+}
+
+function SessionTable({ course, target }: { course: CourseAttendance; target: number }) {
+  const stats = statsFor(course, target)
+  const tone: Record<string, string> = {
+    present: 'text-[#9af0bb]',
+    late: 'text-[#a9e9ff]',
+    absent: 'text-[#ffb3a8]',
+    excused: 'text-[#d3c2ff]',
+    unmarked: 'text-muted',
+  }
+  if (course.sessions.length === 0) {
+    return (
+      <p className="text-[12.5px] leading-relaxed text-muted">
+        The plugin shows a percentage ({formatPercent(stats.officialPercent)}) but no individual session rows, so the
+        self-calculated figure cannot be verified for this course.
+      </p>
+    )
+  }
+  return (
+    <div className="max-h-[60vh] overflow-y-auto rounded-xl border border-white/8">
+      <table className="w-full text-left">
+        <thead className="sticky top-0 bg-[#111019]">
+          <tr className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
+            <th className="px-3 py-2.5 font-normal">Date</th>
+            <th className="px-3 py-2.5 font-normal">Session</th>
+            <th className="px-3 py-2.5 text-right font-normal">Mark</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...course.sessions].reverse().map((session) => (
+            <tr key={session.id} className="border-t border-white/[0.06]">
+              <td className="px-3 py-2 text-[11.5px] text-body">
+                {new Date(session.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
+              </td>
+              <td className="px-3 py-2 text-[11.5px] text-muted">{session.description || '—'}</td>
+              <td className={cx('px-3 py-2 text-right font-mono text-[10.5px] uppercase', tone[session.status])}>{session.status}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex items-center justify-between border-t border-white/8 px-3 py-2.5">
+        <Pill>{stats.attended}/{stats.total} attended</Pill>
+        <a href={course.sourceUrl ?? '#'} target="_blank" rel="noreferrer" className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted hover:text-ink">
+          open in Moodle
+        </a>
+      </div>
+    </div>
+  )
+}

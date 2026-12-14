@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SIT Intelligence</string>
+    <string name="title_activity_main">SIT Intelligence</string>
+    <string name="package_name">in.edu.sit.intelligence</string>
+    <string name="custom_url_scheme">in.edu.sit.intelligence</string>
+</resources>

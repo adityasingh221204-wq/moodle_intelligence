@@ -1,0 +1,96 @@
+/* Shapes shared by the Worker scraper and the React app. Nothing here is
+   sample data: every field is filled from the live Moodle session. */
+
+export type SessionStatus = 'present' | 'absent' | 'late' | 'excused' | 'unmarked'
+
+export interface AttendanceSession {
+  /** Stable key, so a diff can tell a new session from a changed one. */
+  id: string
+  /** ISO date-time (or date only) as reported by Moodle. */
+  date: string
+  description: string
+  status: SessionStatus
+}
+
+export interface CourseAttendance {
+  courseId: string
+  courseName: string
+  sessions: AttendanceSession[]
+  /** The percentage the attendance plugin prints, if it prints one. */
+  officialPercent: number | null
+  /** Plugin summary counts, when shown. */
+  officialAttended: number | null
+  officialTotal: number | null
+  /** Link to the attendance page, for deep links. */
+  sourceUrl: string | null
+}
+
+export type SubmissionStatus =
+  | 'not-submitted'
+  | 'draft'
+  | 'submitted'
+  | 'graded'
+  | 'unknown'
+
+export interface Assignment {
+  id: string
+  courseId: string
+  courseName: string
+  name: string
+  /** ISO timestamp, or null when Moodle prints no due date. */
+  dueAt: string | null
+  status: SubmissionStatus
+  grade: string | null
+  url: string
+  kind: 'assignment' | 'quiz'
+}
+
+export interface Announcement {
+  id: string
+  courseId: string
+  courseName: string
+  title: string
+  /** Plain text snippet, tags removed. */
+  excerpt: string
+  postedAt: string | null
+  author: string | null
+  url: string
+}
+
+export interface Resource {
+  id: string
+  courseId: string
+  courseName: string
+  name: string
+  /** PDF, PPT, folder, page, URL… as printed in the module name. */
+  kind: string
+  url: string
+}
+
+export interface SyllabusBlock {
+  courseId: string
+  courseName: string
+  /** Classes per week, read from the timetable when available. */
+  weeklyClasses: number | null
+}
+
+export interface MoodleSnapshot {
+  fetchedAt: string
+  baseUrl: string
+  user: { fullName: string | null; username: string | null }
+  courses: SyllabusBlock[]
+  attendance: CourseAttendance[]
+  assignments: Assignment[]
+  announcements: Announcement[]
+  resources: Resource[]
+  /** Anything the parser could not read. Shown, not hidden. */
+  warnings: string[]
+}
+
+export interface SessionState {
+  authenticated: boolean
+  username: string | null
+  fullName: string | null
+  /** Sync has never run for this browser if false. */
+  lastSyncAt: string | null
+}

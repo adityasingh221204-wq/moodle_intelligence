@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sip-attendance-suite",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-09-29",
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "vars": {
+    // Where to scrape. Change only if the college moves the LMS.
+    "MOODLE_BASE_URL": "https://lms.sitpune.edu.in",
+    // Optional. Set with `wrangler secret put VAULT_KEY` (32 random bytes, base64).
+    "VAULT_KEY": ""
+  },
+  "observability": { "enabled": true }
+}
