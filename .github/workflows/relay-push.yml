@@ -12,9 +12,15 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Apply patch and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          cat .relay/p0.b64 .relay/p1.b64 .relay/p2.b64 .relay/p3.b64 .relay/p4.b64 | tr -d "\n" | base64 -d > /tmp/change.patch.xz
+          mkdir -p /tmp/relay
+          for i in $(seq -w 0 10); do
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/adityasingh221204-wq/moodle_intelligence/contents/.relay/t-$i.b64?ref=main" -o /tmp/relay/t-$i.b64
+          done
+          cat /tmp/relay/t-*.b64 | grep -v '^CHUNK' | tr -d '\n' | base64 -d > /tmp/change.patch.xz
           echo "3ba06d21f8b656d6e76e73eeec8be9c6ec4bf16ca9514fab11cc234bf5b4a3f1  /tmp/change.patch.xz" | sha256sum -c -
           xz -d -c /tmp/change.patch.xz > /tmp/change.patch
           echo "8a003584336b998e39534401287bf1bfb59ce8e9ec2eb4667274e39f8397ecfd  /tmp/change.patch" | sha256sum -c -
