@@ -1,6 +1,9 @@
 name: Relay push
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/relay-push.yml'
 permissions:
   contents: write
 jobs:
@@ -20,9 +23,18 @@ jobs:
           for i in $(seq -w 0 10); do
             curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/adityasingh221204-wq/moodle_intelligence/contents/.relay/t-$i.b64?ref=main" -o /tmp/relay/t-$i.b64
           done
-          cat /tmp/relay/t-*.b64 | grep -v '^CHUNK' | tr -d '\n' | base64 -d > /tmp/change.patch.xz
-          echo "3ba06d21f8b656d6e76e73eeec8be9c6ec4bf16ca9514fab11cc234bf5b4a3f1  /tmp/change.patch.xz" | sha256sum -c -
-          xz -d -c /tmp/change.patch.xz > /tmp/change.patch
+          python3 - <<'PY'
+          import base64, glob, lzma
+          parts = []
+          for f in sorted(glob.glob('/tmp/relay/t-*.b64')):
+              data = open(f, 'rb').read().decode()
+              data = ''.join(l for l in data.splitlines() if not l.startswith('CHUNK'))
+              parts.append(data)
+          b = ''.join(parts)
+          b += '=' * ((4 - len(b) % 4) % 4)
+          raw = base64.b64decode(b)
+          open('/tmp/change.patch', 'wb').write(lzma.decompress(raw, format=lzma.FORMAT_XZ))
+          PY
           echo "8a003584336b998e39534401287bf1bfb59ce8e9ec2eb4667274e39f8397ecfd  /tmp/change.patch" | sha256sum -c -
           git apply --index /tmp/change.patch
           git config user.name "Aditya Singh"
