@@ -8,6 +8,7 @@ import {
   LogOut,
   Pencil,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Trash2,
   Volume2,
@@ -26,6 +27,8 @@ import { CalendarSync } from '../../components/CalendarSync'
 import { TimetableUpload } from '../../components/TimetableUpload'
 import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { filterClasses } from '../../lib/timetable'
+import { isNativeApp, openNotificationSettings } from '../../lib/notify'
+import { permissionMessage } from '../../lib/notificationPlan'
 
 export function ToolsView({
   snapshot,
@@ -186,20 +189,26 @@ export function ToolsView({
           ))}
         </div>
 
-        <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-4">
+        <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/8 pt-4">
           <div>
-            <p className="text-[13px] text-ink">Web notifications</p>
-            <p className="mt-0.5 text-[11.5px] text-muted">
-              {permission === 'granted'
-                ? 'Allowed. Alerts arrive through the service worker.'
-                : permission === 'unsupported'
-                  ? 'This browser does not expose the Notification API.'
-                  : 'Ask the browser once, then alerts work in the background.'}
-            </p>
+            <p className="text-[13px] text-ink">{isNativeApp() ? 'Phone notifications' : 'Web notifications'}</p>
+            <p className="mt-0.5 text-[11.5px] text-muted">{permissionMessage(permission, isNativeApp())}</p>
           </div>
-          <Button size="sm" variant={permission === 'granted' ? 'outline' : 'primary'} onClick={onAskPermission} disabled={permission === 'granted' || permission === 'unsupported'}>
-            <BellRing className="size-3.5" /> {permission === 'granted' ? 'On' : 'Enable'}
-          </Button>
+          {permission === 'denied' && isNativeApp() ? (
+            <Button size="sm" variant="primary" onClick={() => void openNotificationSettings()}>
+              <Settings className="size-3.5" /> Open settings
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant={permission === 'granted' ? 'outline' : 'primary'}
+              onClick={onAskPermission}
+              disabled={permission !== 'default'}
+            >
+              <BellRing className="size-3.5" />
+              {permission === 'granted' ? 'On' : permission === 'denied' ? 'Blocked' : 'Enable'}
+            </Button>
+          )}
         </div>
       </GlassCard>
 

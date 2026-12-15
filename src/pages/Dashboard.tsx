@@ -35,7 +35,14 @@ import {
   urgencyQueue,
 } from '../lib/diff'
 import type { NotificationItem, Prefs } from '../lib/diff'
-import { askNotificationPermission, notificationPermission, registerServiceWorker, showAlert } from '../lib/notify'
+import {
+  askNotificationPermission,
+  checkNotificationPermission,
+  isNativeApp,
+  registerServiceWorker,
+  showAlert,
+  syncScheduledAlerts,
+} from '../lib/notify'
 import { navigate } from '../lib/router'
 import { AuthModal } from '../components/AuthModal'
 import { AndroidModal } from '../components/AndroidModal'
@@ -132,7 +139,16 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   useEffect(() => {
     const stored = Number(localStorage.getItem('sip:target'))
     if (stored >= 0.5 && stored <= 0.95) setTarget(stored)
-    setPermission(notificationPermission())
+    // Read the real notification state. In the Android app the first launch
+    // asks once; a clear no is respected for this session and the UI offers
+    // the phone settings page instead.
+    void (async () => {
+      const initial = await checkNotificationPermission()
+      setPermission(initial)
+      if (isNativeApp() && initial === 'default') {
+        setPermission(await askNotificationPermission())
+      }
+    })()
     setProfile(loadProfile())
     void registerServiceWorker()
     void loadNotifications().then((items) => {
@@ -146,6 +162,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         cacheRef.current = cached
         setSnapshot(cached.snapshot)
         snapshotRef.current = cached.snapshot
+        if (isNativeApp()) void syncScheduledAlerts(cached.snapshot.assignments)
       }
       setStatus('idle')
     })
@@ -189,6 +206,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         setCache(record)
         await writeCache(next)
         setStatus('idle')
+        // Hand upcoming deadline reminders to the phone OS so they arrive even
+        // when the app is closed.
+        if (isNativeApp()) void syncScheduledAlerts(next.assignments)
 
         const alerts: NotificationItem[] = changes.map((change) => ({
           ...change,
@@ -269,8 +289,12 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   }
 
   function changePrefs(value: Prefs) {
+    const turningOn = value.live && !prefsRef.current.live
     setPrefs(value)
     savePrefs(value)
+    // Turning realtime alerts on asks for permission. The helper never asks a
+    // second time in the same session after a no.
+    if (turningOn) void askNotificationPermission().then((next) => setPermission(next))
   }
 
   function changeProfile(value: Profile) {

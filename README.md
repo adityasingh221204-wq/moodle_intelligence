@@ -259,6 +259,8 @@ npm run android:build            # android/app/build/outputs/apk/debug/app-debug
 
 `npm run android:add` creates the `android/` folder from scratch on a new machine. `npm run android:assets` regenerates the SIT launcher icon and splash screens.
 
+Notifications in the Android app: the manifest declares `POST_NOTIFICATIONS`, and the app asks for it on first launch and when realtime alerts are switched on. The decision rules are in `src/lib/notificationPlan.ts`. Inside the app, alerts are posted with `@capacitor/local-notifications` (not the service worker), and deadline reminders (24h, 6h and 1h before due) are scheduled with the phone OS so they arrive with the app closed. When permission is denied, the app shows a line and an "Open notification settings" button backed by the small `NotificationSettingsPlugin` in `android/app/src/main/java/in/edu/sit/intelligence/`. The browser build keeps the service worker and Web Notification path. After a clear no, the app does not ask again in the same session.
+
 To publish a new APK, copy it over `public/downloads/sit-intelligence.apk` and deploy. That folder is git-ignored, so the APK is not stored in this repository. The live download is served at:
 
 - `https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-intelligence.apk`
@@ -279,7 +281,7 @@ The landing page Android dialog links to that file and shows a QR code. For a Pl
 - Attendance, work, updates, calendar connect, own events, alerts, profile, Moodle hub, the phone layout, the Android shell and the auto-update check are implemented.
 - Live Moodle scraping has been checked against the portal markup in code, but not verified with real SIT credentials in automated tests. Anything the parser cannot read is reported in the warnings strip instead of guessed.
 - The alerts drawer needs `DATABASE_URL` and the `alerts` migration to share history across devices.
-- The Android APK is debug-signed for sideloading. Push notifications while the app is closed are not wired yet.
+- The Android APK is debug-signed for sideloading. Deadline reminders are handed to the phone OS and arrive with the app closed; live alerts need the app open in the background. Server-sent push for the browser still needs the Web Push sender.
 - Web Push while the app is closed needs the sender listed in the roadmap.
 
 ## Licence

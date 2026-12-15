@@ -1,6 +1,23 @@
-/* Service worker registration and the in-app / OS notification bridge. */
+/* Service worker registration and the alert bridge.
+
+   Two places can show an alert:
+     - Browser: Notification API through the service worker (kept as before).
+     - Android app: Capacitor Local Notifications. The service worker path does
+       not show notifications inside the Android shell, so the app posts
+       through the native bridge and schedules upcoming deadline reminders with
+       the phone OS, so they arrive even when the app is closed.
+
+   Permission rules live in notificationPlan.ts (tested). */
+
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import type { Assignment } from '../shared/types'
+import { mapNativePermission, notificationId, permissionRequestAction, planDeadlineAlerts } from './notificationPlan'
+import type { AppPermission } from './notificationPlan'
+
+export type { AppPermission } from './notificationPlan'
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (isNativeApp()) return null
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null
   try {
     return await navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -9,14 +26,91 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
-export function notificationPermission(): NotificationPermission | 'unsupported' {
+export function isNativeApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform()
+  } catch {
+    return false
+  }
+}
+
+interface LocalNotificationsBridge {
+  checkPermissions(): Promise<{ display?: string }>
+  requestPermissions(): Promise<{ display?: string }>
+  schedule(options: { notifications: Record<string, unknown>[] }): Promise<unknown>
+  getPending(): Promise<{ notifications: { id: number; extra?: { kind?: string } | null }[] }>
+  cancel(options: { notifications: { id: number }[] }): Promise<void>
+}
+
+async function localBridge(): Promise<LocalNotificationsBridge> {
+  const mod = await import('@capacitor/local-notifications')
+  return mod.LocalNotifications as unknown as LocalNotificationsBridge
+}
+
+const SettingsPlugin = registerPlugin<{ open(): Promise<void> }>('NotificationSettings')
+
+const ASKED_KEY = 'sip:notifications-asked-v1'
+let nativePermission: AppPermission | null = null
+
+function askedInSession(): boolean {
+  try {
+    return sessionStorage.getItem(ASKED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markAskedInSession(): void {
+  try {
+    sessionStorage.setItem(ASKED_KEY, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Sync read. On the phone this is the last value from check/ask. */
+export function notificationPermission(): AppPermission {
+  if (isNativeApp()) return nativePermission ?? 'default'
   if (typeof Notification === 'undefined') return 'unsupported'
   return Notification.permission
 }
 
-export async function askNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+/** Read the real state. On the phone this asks the native bridge. */
+export async function checkNotificationPermission(): Promise<AppPermission> {
+  if (isNativeApp()) {
+    try {
+      nativePermission = mapNativePermission(await (await localBridge()).checkPermissions())
+    } catch {
+      nativePermission = 'default'
+    }
+    return nativePermission
+  }
+  return notificationPermission()
+}
+
+/**
+ * Ask for permission. Never asks twice in one session, and on the phone never
+ * re-asks after a clear no (the system would ignore it anyway): the UI sends
+ * the student to the phone settings instead.
+ */
+export async function askNotificationPermission(): Promise<AppPermission> {
+  if (isNativeApp()) {
+    const current = await checkNotificationPermission()
+    const action = permissionRequestAction({ native: true, current, askedInSession: askedInSession() })
+    if (action !== 'request') return current
+    markAskedInSession()
+    try {
+      nativePermission = mapNativePermission(await (await localBridge()).requestPermissions())
+    } catch {
+      nativePermission = current
+    }
+    return nativePermission
+  }
   if (typeof Notification === 'undefined') return 'unsupported'
-  if (Notification.permission !== 'default') return Notification.permission
+  const current: AppPermission = Notification.permission
+  const action = permissionRequestAction({ native: false, current, askedInSession: askedInSession() })
+  if (action !== 'request') return current
+  markAskedInSession()
   try {
     return await Notification.requestPermission()
   } catch {
@@ -24,8 +118,39 @@ export async function askNotificationPermission(): Promise<NotificationPermissio
   }
 }
 
-/** Show one alert through the service worker, so it survives a tab switch. */
+/** Open this app's notification settings page in the phone settings. */
+export async function openNotificationSettings(): Promise<boolean> {
+  if (!isNativeApp()) return false
+  try {
+    await SettingsPlugin.open()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Show one alert. Phone: native local notification. Browser: service worker. */
 export async function showAlert(title: string, body: string, url: string, tag: string): Promise<boolean> {
+  if (isNativeApp()) {
+    if ((await checkNotificationPermission()) !== 'granted') return false
+    try {
+      const local = await localBridge()
+      await local.schedule({
+        notifications: [
+          {
+            id: notificationId(`alert:${tag}`),
+            title,
+            body,
+            schedule: { at: new Date(Date.now() + 250), allowWhileIdle: true },
+            extra: { url, tag, kind: 'alert' },
+          },
+        ],
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
   if (notificationPermission() !== 'granted') return false
   const registration = await navigator.serviceWorker?.ready.catch(() => null)
   if (registration) {
@@ -41,4 +166,36 @@ export async function showAlert(title: string, body: string, url: string, tag: s
   }
   new Notification(title, { body, tag, icon: '/favicon.svg' })
   return true
+}
+
+/**
+ * Hand upcoming deadline reminders (24h, 6h and 1h before due) to the phone
+ * OS, so they arrive even when the app is closed. Old planned reminders are
+ * replaced on every sync. Doing nothing in the browser or without permission.
+ */
+export async function syncScheduledAlerts(assignments: Assignment[]): Promise<number> {
+  if (!isNativeApp()) return 0
+  if ((await checkNotificationPermission()) !== 'granted') return 0
+  try {
+    const local = await localBridge()
+    const pending = await local.getPending().catch(() => ({ notifications: [] }))
+    const planned = pending.notifications.filter((item) => item.extra?.kind === 'deadline-plan')
+    if (planned.length > 0) {
+      await local.cancel({ notifications: planned.map((item) => ({ id: item.id })) }).catch(() => undefined)
+    }
+    const plan = planDeadlineAlerts(assignments)
+    if (plan.length === 0) return 0
+    await local.schedule({
+      notifications: plan.map((item) => ({
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        schedule: { at: new Date(item.at), allowWhileIdle: true },
+        extra: { url: item.url, tag: item.tag, kind: 'deadline-plan' },
+      })),
+    })
+    return plan.length
+  } catch {
+    return 0
+  }
 }

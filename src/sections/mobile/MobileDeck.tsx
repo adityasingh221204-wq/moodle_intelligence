@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  BellOff,
   BellRing,
   CalendarClock,
   CalendarDays,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Radio,
   RefreshCw,
+  Settings2,
   ShieldCheck,
   SlidersHorizontal,
   TriangleAlert,
@@ -40,6 +42,7 @@ import type { Profile } from '../../lib/profile'
 import { displayNameOf, initialsOf } from '../../lib/profile'
 import { CalendarPanel } from '../../components/CalendarPanel'
 import { MoodleHub } from '../../components/MoodleHub'
+import { openNotificationSettings } from '../../lib/notify'
 import { cx } from '../../lib/cx'
 
 /*
@@ -903,21 +906,40 @@ function You({
               {permission === 'unsupported'
                 ? 'This device cannot show alerts.'
                 : permission === 'denied'
-                  ? 'Blocked in phone settings.'
-                  : prefs.live
-                    ? 'On · portal checked every minute'
-                    : 'Off · new alerts stay in the inbox'}
+                  ? 'Phone notifications are off for this app.'
+                  : permission === 'granted'
+                    ? prefs.live
+                      ? 'On · portal checked every minute'
+                      : 'Off · new alerts stay in the inbox'
+                    : 'Allow notifications to get alerts on your phone.'}
             </p>
           </div>
           <Switch checked={prefs.live} onChange={(value) => onPrefs({ ...prefs, live: value })} label="Realtime alerts" />
         </div>
-        {prefs.live && permission !== 'granted' && permission !== 'unsupported' ? (
+        {permission === 'denied' ? (
+          <div className="mt-3 rounded-[14px] bg-[#FFE0D8] px-3.5 py-2.5">
+            <p className="flex items-start gap-2 text-[12px] font-semibold text-[#9A2A16]">
+              <BellOff className="mt-0.5 size-3.5 shrink-0" /> Phone notifications are off for this app
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-[#9A2A16]/85">
+              Alerts still show in the in-app list. To get them on your phone, turn on “Allow notifications” for SIT
+              Intelligence in phone settings.
+            </p>
+            <button
+              type="button"
+              onClick={() => void openNotificationSettings()}
+              className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#14130F] text-[12.5px] font-semibold text-white"
+            >
+              <Settings2 className="size-3.5" /> Open notification settings
+            </button>
+          </div>
+        ) : prefs.live && permission !== 'granted' && permission !== 'unsupported' ? (
           <button
             type="button"
             onClick={onAskPermission}
             className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#14130F] text-[12.5px] font-semibold text-white"
           >
-            <BellRing className="size-3.5" /> Allow system notifications
+            <BellRing className="size-3.5" /> Allow notifications
           </button>
         ) : null}
         <div className="mt-3 border-t border-[#EFEADC] pt-1">

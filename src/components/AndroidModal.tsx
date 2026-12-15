@@ -77,7 +77,7 @@ cd android && ./gradlew assembleDebug`}</pre>
         {apk ? (
           <div className="w-full rounded-xl border border-white/10 bg-black/30 p-4 text-[11.5px] leading-relaxed text-muted">
             <p className="flex items-center gap-2 text-[12.5px] text-ink">
-              <Smartphone className="size-4 text-[#c9b8ff]" /> Android 7.0 or newer, about 4.5 MB.
+              <Smartphone className="size-4 text-[#c9b8ff]" /> Android 7.0 or newer, about 5 MB.
             </p>
             <p className="mt-2">
               Open the file on your phone and allow installs from this source when Android asks. Sign in with your

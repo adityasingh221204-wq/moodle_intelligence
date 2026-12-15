@@ -3,6 +3,7 @@ import { ArrowUpRight, BellOff, BellRing, CheckCheck, Radio, Settings2, X } from
 
 import type { NotificationItem, Prefs } from '../../lib/diff'
 import { cx } from '../../lib/cx'
+import { isNativeApp, openNotificationSettings } from '../../lib/notify'
 import { Button } from '../../components/ui'
 
 const kindColor: Record<string, string> = {
@@ -102,7 +103,9 @@ export function NotificationDrawer({
                       {permission === 'unsupported'
                         ? 'This device cannot show system alerts.'
                         : permission === 'denied'
-                          ? 'Blocked in settings. Allow notifications for this app.'
+                          ? isNativeApp()
+                            ? 'Phone notifications are off for this app.'
+                            : 'Blocked in browser settings. Allow notifications for this site.'
                           : live
                             ? `On · checks the portal every minute${prefs.quietHours.enabled ? ' (quiet hours pause sound)' : ''}`
                             : prefs.live
@@ -117,13 +120,21 @@ export function NotificationDrawer({
                   />
                 </div>
 
-                {prefs.live && permission !== 'granted' && permission !== 'unsupported' ? (
+                {permission === 'denied' && isNativeApp() ? (
+                  <button
+                    type="button"
+                    onClick={() => void openNotificationSettings()}
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#14130F] px-4 py-2.5 text-[12px] font-semibold text-white"
+                  >
+                    <Settings2 className="size-3.5" /> Open notification settings
+                  </button>
+                ) : prefs.live && permission === 'default' ? (
                   <button
                     type="button"
                     onClick={onAskPermission}
                     className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#14130F] px-4 py-2.5 text-[12px] font-semibold text-white"
                   >
-                    <BellRing className="size-3.5" /> Allow system notifications
+                    <BellRing className="size-3.5" /> Allow notifications
                   </button>
                 ) : null}
               </div>
@@ -262,7 +273,9 @@ export function NotificationDrawer({
                       ? 'On · portal checked every minute'
                       : 'Off · alerts stay in this centre'
                     : permission === 'denied'
-                      ? 'Blocked in the browser settings'
+                      ? isNativeApp()
+                        ? 'Phone notifications are off for this app'
+                        : 'Blocked in the browser settings'
                       : 'Allow notifications to switch this on'}
                 </p>
               </div>
@@ -274,13 +287,21 @@ export function NotificationDrawer({
               />
             </div>
 
-            {prefs.live && permission !== 'granted' && permission !== 'unsupported' ? (
+            {permission === 'denied' && isNativeApp() ? (
+              <button
+                type="button"
+                onClick={() => void openNotificationSettings()}
+                className="mx-4 mt-3 flex h-9 items-center justify-center gap-2 rounded-full border border-white/15 text-[12px] text-body hover:text-ink"
+              >
+                <Settings2 className="size-3.5" /> Open notification settings
+              </button>
+            ) : prefs.live && permission === 'default' ? (
               <button
                 type="button"
                 onClick={onAskPermission}
                 className="mx-4 mt-3 flex h-9 items-center justify-center gap-2 rounded-full border border-white/15 text-[12px] text-body hover:text-ink"
               >
-                <BellRing className="size-3.5" /> Allow system notifications
+                <BellRing className="size-3.5" /> Allow notifications
               </button>
             ) : null}
 
