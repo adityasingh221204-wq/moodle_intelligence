@@ -1,0 +1,1045 @@
+/* Weekly timetable model, sheet parser and "today" logic.
+
+   The timetable comes from two places:
+     - a .csv / .xlsx sheet the student uploads (parsed in the browser), and
+     - entries the Worker reads from the Moodle calendar.
+
+   Nothing here invents a class. Every row comes from the uploaded sheet or a
+   manual add. Rows without a batch apply to every batch; rows tagged with
+   another batch stay hidden. The timetable lives in this device's browser
+   storage, next to the profile and the events you add yourself. */
+
+export type SheetFormat = 'list' | 'day-grid' | 'period-grid'
+
+export interface TimetableClass {
+  id: string
+  /** 0 = Monday … 6 = Sunday. */
+  day: number
+  /** Local 24-hour "HH:MM", or '' when the sheet gives only a period. */
+  start: string
+  /** Local 24-hour "HH:MM", or ''. */
+  end: string
+  /** Period number or label as the sheet prints it, e.g. "P2" or "3". */
+  period: string
+  subject: string
+  teacher: string
+  room: string
+  /** '' = applies to every batch. */
+  batch: string
+  source: 'sheet' | 'manual'
+}
+
+export interface TimetableStore {
+  classes: TimetableClass[]
+  /** The batch the student picked. '' = not picked yet. */
+  batch: string
+  sheetName: string
+  uploadedAt: string | null
+  format: SheetFormat | null
+}
+
+export type ParseOk = {
+  ok: true
+  classes: TimetableClass[]
+  /** A sheet-level batch (from a "Batch | A1" row), if the sheet has one. */
+  sheetBatch: string
+  format: SheetFormat
+  warnings: string[]
+}
+
+export type ParseResult = ParseOk | { ok: false; errors: string[] }
+
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+export const STANDARD_BATCHES = ['A', 'B', 'C', 'A1', 'A2', 'A3']
+export const DEFAULT_CLASS_MINUTES = 60
+
+/* ------------------------------- days ---------------------------------- */
+
+export function dayIndex(value: string, allowNumeric = false): number | null {
+  const text = value.trim().toLowerCase().replace(/\(.*?\)/g, ' ').trim()
+  if (!text) return null
+  if (/^(mon|monday)\b/.test(text)) return 0
+  if (/^(tue|tues|tuesday)\b/.test(text)) return 1
+  if (/^(wed|weds|wednesday)\b/.test(text)) return 2
+  if (/^(thu|thur|thurs|thursday)\b/.test(text)) return 3
+  if (/^(fri|friday)\b/.test(text)) return 4
+  if (/^(sat|saturday)\b/.test(text)) return 5
+  if (/^(sun|sunday)\b/.test(text)) return 6
+  if (allowNumeric) {
+    const day = /^day\s*([1-7])$/.exec(text) ?? /^([1-7])$/.exec(text)
+    if (day) return Number(day[1]) - 1
+  }
+  return null
+}
+
+/* ------------------------------- time ---------------------------------- */
+
+/** Turn one time like "9:00", "09:00 AM", "9.30", "2" or "2 pm" into "HH:MM". */
+export function parseTimeValue(raw: string): string | null {
+  let text = raw.trim().toLowerCase()
+  if (!text) return null
+  text = text.replace(/(\d)\.(\d{2})(?!\d)/g, '$1:$2').replace(/\s+/g, ' ')
+  text = text.replace(/(\d)\s*([ap])\.?\s*m\.?$/g, '$1 $2m')
+  const match = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/.exec(text)
+  if (!match) return null
+  let hour = Number(match[1])
+  const minute = Number(match[2] ?? 0)
+  const mer = match[3]
+  if (minute > 59) return null
+  if (mer === 'am') {
+    if (hour < 1 || hour > 12) return null
+    if (hour === 12) hour = 0
+  } else if (mer === 'pm') {
+    if (hour < 1 || hour > 12) return null
+    if (hour < 12) hour += 12
+  } else {
+    if (hour > 23) return null
+    // A bare 1–6 on a college timetable means afternoon (13:00–18:00).
+    // 7–23 stay as written; write "7:00 am" for an early morning class.
+    if (hour >= 1 && hour <= 6) hour += 12
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+/** Turn "9:00-10:00", "9 am – 10 am", "9 to 10" or "09:00:00 - 10:00:00" into a range. */
+export function parseTimeRange(raw: string): { start: string; end: string } | null {
+  const text = raw
+    .trim()
+    .replace(/[–—]/g, '-')
+    .replace(/\s+(?:to|till|until)\s+/gi, ' - ')
+  if (!text.includes('-')) return null
+  const match = /^(.+?)\s*-\s*(.+)$/.exec(text)
+  if (!match) return null
+  const start = parseTimeValue(match[1])
+  const end = parseTimeValue(match[2])
+  if (!start || !end) return null
+  return { start, end }
+}
+
+export function looksLikePeriod(value: string): boolean {
+  const text = value.trim().toLowerCase()
+  if (!text) return false
+  return /^(p\.?\s*\d+[a-z]?|period\s*\d+|hour\s*\d+|h\.?\s*\d+|slot\s*\d+|lecture\s*\d+|\d{1,2}(st|nd|rd|th)?)$/.test(
+    text,
+  )
+}
+
+export function minutesOf(hhmm: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm)
+  if (!match) return null
+  const minutes = Number(match[1]) * 60 + Number(match[2])
+  return minutes >= 0 && minutes < 24 * 60 ? minutes : null
+}
+
+function periodNumber(period: string): number | null {
+  const match = /(\d{1,2})/.exec(period)
+  return match ? Number(match[1]) : null
+}
+
+/* ------------------------------ batches -------------------------------- */
+
+/** Normalise a batch token: "a-1" → "A1", "b 2" → "B2". */
+function cleanToken(value: string): string {
+  return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+export function batchTokens(batch: string): string[] {
+  return batch
+    .split(/[,/&|]+|\s+and\s+|\s+/i)
+    .map(cleanToken)
+    .filter(Boolean)
+}
+
+/** Does a class row (batch '' = everyone) belong to the chosen batch? */
+export function classMatchesBatch(rowBatch: string, chosen: string): boolean {
+  const tokens = batchTokens(rowBatch)
+  if (tokens.length === 0) return true
+  const choice = cleanToken(chosen)
+  if (!choice) return true
+  return tokens.some((token) => {
+    if (token === choice) return true
+    // A row for batch "A" also covers "A1", "A2", "A3"…
+    return choice.startsWith(token) && choice.length > token.length && /^\d+$/.test(choice.slice(token.length))
+  })
+}
+
+export function filterClasses(classes: TimetableClass[], chosen: string): TimetableClass[] {
+  return classes.filter((item) => classMatchesBatch(item.batch, chosen))
+}
+
+/** Batch chips: the standard A, B, C and A1–A3, then any extra batches in the sheet. */
+export function batchOptions(classes: TimetableClass[], chosen = ''): string[] {
+  const extra: string[] = []
+  for (const item of classes) {
+    for (const token of batchTokens(item.batch)) {
+      if (!STANDARD_BATCHES.includes(token) && !extra.includes(token)) extra.push(token)
+    }
+  }
+  const picked = cleanToken(chosen)
+  if (picked && !STANDARD_BATCHES.includes(picked) && !extra.includes(picked)) extra.push(picked)
+  extra.sort()
+  return [...STANDARD_BATCHES, ...extra]
+}
+
+/** The batch to keep after an upload: the old choice if valid, else the sheet's own batch. */
+export function defaultBatch(classes: TimetableClass[], sheetBatch: string, previous: string): string {
+  const counts = new Map<string, number>()
+  for (const item of classes) {
+    for (const token of batchTokens(item.batch)) counts.set(token, (counts.get(token) ?? 0) + 1)
+  }
+  const present = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  const prev = cleanToken(previous)
+  if (prev && (counts.has(prev) || present.length === 0)) return prev
+  if (sheetBatch) return cleanToken(sheetBatch)
+  if (present.length > 0) return present[0][0]
+  return prev || 'A'
+}
+
+/* ---------------------------- sorting / today -------------------------- */
+
+export function classSortValue(item: TimetableClass): number {
+  const start = minutesOf(item.start)
+  if (start !== null) return start
+  const period = periodNumber(item.period)
+  if (period !== null) return 10_000 + period * 10
+  return 20_000
+}
+
+export function sortClasses(list: TimetableClass[]): TimetableClass[] {
+  return [...list].sort((a, b) => {
+    const delta = classSortValue(a) - classSortValue(b)
+    if (delta !== 0) return delta
+    return a.subject.localeCompare(b.subject)
+  })
+}
+
+export function dayOfWeek(date: Date): number {
+  return (date.getDay() + 6) % 7
+}
+
+/** Minutes since midnight when the class ends, or null when no time is known. */
+export function classEndMinutes(item: TimetableClass): number | null {
+  const end = minutesOf(item.end)
+  if (end !== null) return end
+  const start = minutesOf(item.start)
+  return start === null ? null : start + DEFAULT_CLASS_MINUTES
+}
+
+export function isClassRunning(item: TimetableClass, now = new Date()): boolean {
+  const start = minutesOf(item.start)
+  const end = classEndMinutes(item)
+  if (start === null || end === null) return false
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  return minutes >= start && minutes < end
+}
+
+export interface TodaySchedule {
+  /** Today's classes for the chosen batch, in order. */
+  today: TimetableClass[]
+  /** The class running now or the next one later today. */
+  next: TimetableClass | null
+  /** True when `next` is running right now. */
+  nextIsNow: boolean
+  /** Today's classes after `next`. */
+  rest: TimetableClass[]
+  /** First class on the next day that has any (after the last class today). */
+  nextDayFirst: TimetableClass | null
+  nextDayOffset: number | null
+  nextDayLabel: string
+  nextDayClasses: TimetableClass[]
+}
+
+export function todaySchedule(classes: TimetableClass[], chosen: string, now = new Date()): TodaySchedule {
+  const filtered = filterClasses(classes, chosen)
+  const todayIdx = dayOfWeek(now)
+  const today = sortClasses(filtered.filter((item) => item.day === todayIdx))
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const ended = (item: TimetableClass) => {
+    const end = classEndMinutes(item)
+    return end !== null && minutes >= end
+  }
+  const nextIndex = today.findIndex((item) => !ended(item))
+  const next = nextIndex >= 0 ? today[nextIndex] : null
+  const rest = nextIndex >= 0 ? today.slice(nextIndex + 1) : []
+  const nextIsNow = next ? isClassRunning(next, now) : false
+
+  let nextDayFirst: TimetableClass | null = null
+  let nextDayOffset: number | null = null
+  let nextDayLabel = ''
+  let nextDayClasses: TimetableClass[] = []
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const day = (todayIdx + offset) % 7
+    const list = sortClasses(filtered.filter((item) => item.day === day))
+    if (list.length > 0) {
+      nextDayFirst = list[0]
+      nextDayOffset = offset
+      nextDayLabel = offset === 1 ? 'Tomorrow' : DAY_NAMES[day]
+      nextDayClasses = list
+      break
+    }
+  }
+
+  return { today, next, nextIsNow, rest, nextDayFirst, nextDayOffset, nextDayLabel, nextDayClasses }
+}
+
+/** Short label for one class: the time range if known, else the period, else "". */
+export function classTimeLabel(item: TimetableClass): string {
+  if (item.start && item.end) return `${item.start} – ${item.end}`
+  if (item.start) return item.start
+  if (item.period) {
+    return looksLikePeriod(item.period) && /^[a-z]/i.test(item.period) && !/^h(ou)?r/i.test(item.period)
+      ? item.period.toUpperCase()
+      : item.period
+  }
+  return ''
+}
+
+/** A readable description for the Today card: "9:00 – 10:00" or "Period P2" or "Time not set". */
+export function classWhenText(item: TimetableClass): string {
+  if (item.start && item.end) return `${item.start} – ${item.end}`
+  if (item.start) return item.start
+  if (item.period) return looksLikePeriod(item.period) ? `Period ${item.period.toUpperCase()}` : item.period
+  return 'Time not set'
+}
+
+/* ----------------------- weekly calendar instances --------------------- */
+
+export interface TimetableInstance {
+  cls: TimetableClass
+  start: Date
+  end: Date | null
+  allDay: boolean
+}
+
+/** Every weekly instance of the chosen batch's classes inside a window. */
+export function timetableInstances(
+  classes: TimetableClass[],
+  chosen: string,
+  options: { from?: Date; to?: Date } = {},
+): TimetableInstance[] {
+  const now = new Date()
+  const from = options.from ?? new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const to = options.to ?? new Date(now.getFullYear(), now.getMonth() + 4, 0, 23, 59, 59)
+  if (to.getTime() < from.getTime()) return []
+  const startDay = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  const out: TimetableInstance[] = []
+  const firstIdx = dayOfWeek(startDay)
+
+  for (const item of sortClasses(filterClasses(classes, chosen))) {
+    const offset = (item.day - firstIdx + 7) % 7
+    const cursor = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + offset)
+    const startMinutes = minutesOf(item.start)
+    const endMinutes = minutesOf(item.end)
+    while (cursor.getTime() <= to.getTime()) {
+      if (cursor.getTime() >= from.getTime()) {
+        if (startMinutes !== null) {
+          const start = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 0, startMinutes)
+          const endAt = endMinutes ?? startMinutes + DEFAULT_CLASS_MINUTES
+          const end = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 0, endAt)
+          out.push({ cls: item, start, end, allDay: false })
+        } else {
+          const noon = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 12, 0)
+          out.push({ cls: item, start: noon, end: null, allDay: true })
+        }
+        if (out.length >= 2000) return out
+      }
+      cursor.setDate(cursor.getDate() + 7)
+    }
+  }
+  return out.sort((a, b) => a.start.getTime() - b.start.getTime())
+}
+
+/* ------------------------------- storage ------------------------------- */
+
+const KEY = 'sip:timetable:v1'
+
+export function newClassId(): string {
+  return `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+export function emptyTimetable(): TimetableStore {
+  return { classes: [], batch: '', sheetName: '', uploadedAt: null, format: null }
+}
+
+function text(value: unknown, limit: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, limit) : ''
+}
+
+function cleanClass(raw: unknown): TimetableClass | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const subject = text(item.subject, 120)
+  const day = typeof item.day === 'number' && Number.isInteger(item.day) && item.day >= 0 && item.day <= 6 ? item.day : null
+  if (!subject || day === null) return null
+  const start = text(item.start, 5)
+  const end = text(item.end, 5)
+  return {
+    id: text(item.id, 48) || newClassId(),
+    day,
+    start: /^\d{2}:\d{2}$/.test(start) ? start : '',
+    end: /^\d{2}:\d{2}$/.test(end) ? end : '',
+    period: text(item.period, 24),
+    subject,
+    teacher: text(item.teacher, 80),
+    room: text(item.room, 80),
+    batch: text(item.batch, 40),
+    source: item.source === 'manual' ? 'manual' : 'sheet',
+  }
+}
+
+export function loadTimetable(): TimetableStore {
+  if (typeof localStorage === 'undefined') return emptyTimetable()
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return emptyTimetable()
+    const parsed = JSON.parse(raw) as Partial<TimetableStore>
+    const classes = Array.isArray(parsed.classes)
+      ? parsed.classes.map(cleanClass).filter((item): item is TimetableClass => item !== null).slice(0, 500)
+      : []
+    const format =
+      parsed.format === 'list' || parsed.format === 'day-grid' || parsed.format === 'period-grid' ? parsed.format : null
+    return {
+      classes,
+      batch: text(parsed.batch, 40),
+      sheetName: text(parsed.sheetName, 120),
+      uploadedAt: text(parsed.uploadedAt, 40) || null,
+      format,
+    }
+  } catch {
+    return emptyTimetable()
+  }
+}
+
+export function saveTimetable(store: TimetableStore): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...store, classes: store.classes.slice(0, 500) }))
+  } catch {
+    /* full or blocked storage: keep the timetable in memory for this visit */
+  }
+}
+
+export function upsertClass(store: TimetableStore, item: TimetableClass): TimetableStore {
+  const exists = store.classes.some((entry) => entry.id === item.id)
+  const classes = exists ? store.classes.map((entry) => (entry.id === item.id ? item : entry)) : [...store.classes, item]
+  return { ...store, classes: sortClasses(classes) }
+}
+
+export function removeClass(store: TimetableStore, id: string): TimetableStore {
+  return { ...store, classes: store.classes.filter((entry) => entry.id !== id) }
+}
+
+/* ------------------------------ raw cells ------------------------------ */
+
+function cleanCell(value: string): string {
+  return value.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim()
+}
+
+function headerText(value: string): string {
+  return cleanCell(value)
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[_/\\-]+/g, ' ')
+    .replace(/[:.#]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+type Field = 'day' | 'start' | 'end' | 'time' | 'period' | 'subject' | 'teacher' | 'room' | 'batch'
+
+const ALIASES: Record<Field, string[]> = {
+  day: ['day', 'days', 'weekday', 'weekdays'],
+  start: ['start', 'start time', 'starts', 'from', 'from time', 'begin', 'begin time', 'begins', 'start at'],
+  end: ['end', 'end time', 'ends', 'to', 'to time', 'finish', 'finishes', 'till', 'until', 'end at'],
+  time: ['time', 'timing', 'time slot', 'slot time', 'time range', 'class time', 'class timing', 'lecture time'],
+  period: [
+    'period',
+    'periods',
+    'period no',
+    'period number',
+    'p',
+    'hour',
+    'hours',
+    'hour no',
+    'hour number',
+    'hrs',
+    'lecture',
+    'lecture no',
+    'slot',
+    'slot no',
+    'period slot',
+    'period number slot',
+  ],
+  subject: [
+    'subject',
+    'subjects',
+    'course',
+    'courses',
+    'subject name',
+    'course name',
+    'subject course',
+    'course subject',
+    'class',
+    'class name',
+    'topic',
+    'paper',
+    'module',
+    'title',
+  ],
+  teacher: [
+    'teacher',
+    'teachers',
+    'faculty',
+    'faculty name',
+    'professor',
+    'prof',
+    'prof name',
+    'staff',
+    'teacher name',
+    'faculty member',
+    'mentor',
+    'class teacher',
+    'instructor',
+    'faculty teacher',
+    'taught by',
+    'resource person',
+  ],
+  room: ['room', 'room no', 'room number', 'room name', 'location', 'venue', 'classroom', 'class room', 'hall', 'lab', 'place', 'room location'],
+  batch: ['batch', 'batches', 'section', 'sec', 'group', 'sub batch', 'subbatch', 'sub group', 'div', 'division', 'batch section', 'section batch', 'group batch'],
+}
+
+function fieldForHeader(value: string): Field | null {
+  const head = headerText(value)
+  if (!head) return null
+  for (const field of Object.keys(ALIASES) as Field[]) {
+    if (ALIASES[field].includes(head)) return field
+  }
+  if (/^(day|weekday)\b/.test(head)) return 'day'
+  if (/teacher|faculty|professor|\bprof\b|mentor|instructor/.test(head)) return 'teacher'
+  if (/batch|section|division|\bdiv\b|\bgroup\b/.test(head)) return 'batch'
+  if (/room|location|venue|classroom|class room|\bhall\b|\blab\b/.test(head)) return 'room'
+  if (/subject|course|topic|paper|module/.test(head)) return 'subject'
+  if (/^(start|from|begin)\b/.test(head)) return 'start'
+  if (/^(end|to|till|until|finish)\b/.test(head)) return 'end'
+  if (/period|slot|hour|lecture|^p$/.test(head)) return 'period'
+  if (/time/.test(head)) return 'time'
+  return null
+}
+
+function columnLetter(index: number): string {
+  let n = index
+  let out = ''
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out
+    n = Math.floor(n / 26) - 1
+  } while (n >= 0)
+  return out
+}
+
+function hasField(columns: Partial<Record<Field, number>>, field: Field): boolean {
+  return columns[field] !== undefined
+}
+
+interface HeaderInfo {
+  index: number
+  row: string[]
+  columns: Partial<Record<Field, number>>
+  dayCols: { col: number; day: number }[]
+  periodCols: { col: number; header: string }[]
+  kind: SheetFormat
+  labelCol?: number
+}
+
+function looksLikePeriodHeader(value: string): boolean {
+  const head = cleanCell(value)
+  if (!head) return false
+  if (fieldForHeader(head) === 'period' || fieldForHeader(head) === 'time') return true
+  if (parseTimeRange(head)) return true
+  return /^(p\.?\s*\d+[a-z]?|period\s*\d+|hour\s*\d+|slot\s*\d+|lecture\s*\d+|\d{1,2}(st|nd|rd|th)?)$/i.test(head)
+}
+
+function detectHeader(rows: string[][]): { ok: true; info: HeaderInfo } | { ok: false; error: string } {
+  let best: (HeaderInfo & { score: number }) | null = null
+  const limit = Math.min(rows.length, 20)
+  for (let index = 0; index < limit; index += 1) {
+    const row = (rows[index] ?? []).map((cell) => cleanCell(cell ?? ''))
+    if (row.filter(Boolean).length < 2) continue
+
+    const columns: Partial<Record<Field, number>> = {}
+    row.forEach((cell, col) => {
+      const field = fieldForHeader(cell)
+      if (field && columns[field] === undefined) columns[field] = col
+    })
+    const dayCols: { col: number; day: number }[] = []
+    row.forEach((cell, col) => {
+      const day = dayIndex(cell)
+      if (day !== null) dayCols.push({ col, day })
+    })
+
+    // A grid whose columns are days: two or more day names across the header.
+    const firstDayCol = dayCols.length >= 2 ? Math.min(...dayCols.map((entry) => entry.col)) : -1
+    const labelCol = firstDayCol >= 0 ? row.findIndex((_, col) => col < firstDayCol && !dayCols.some((d) => d.col === col)) : -1
+    if (dayCols.length >= 2 && labelCol >= 0) {
+      const info: HeaderInfo = { index, row, columns, dayCols, periodCols: [], kind: 'day-grid', labelCol }
+      const score = dayCols.length + 2 + (hasField(columns, 'time') || hasField(columns, 'period') ? 1 : 0)
+      if (!best || score > best.score) best = { ...info, score }
+      continue
+    }
+
+    // A grid whose columns are periods, with days down the first column.
+    const dayHeaderCol = columns.day
+    if (dayHeaderCol !== undefined) {
+      const periodCols: { col: number; header: string }[] = []
+      row.forEach((cell, col) => {
+        if (col === dayHeaderCol || !cell) return
+        if (fieldForHeader(cell) === 'batch') return
+        if (looksLikePeriodHeader(cell)) periodCols.push({ col, header: cell })
+      })
+      // One "Hours" column next to a Subject column is a list, not a grid.
+      if (periodCols.length >= 1 && (periodCols.length >= 2 || !hasField(columns, 'subject'))) {
+        const info: HeaderInfo = { index, row, columns, dayCols: [], periodCols, kind: 'period-grid', labelCol: dayHeaderCol }
+        const score = periodCols.length + 2
+        if (!best || score > best.score) best = { ...info, score }
+        continue
+      }
+    }
+
+    // A list of rows: Subject plus Day / Start / Time / Period.
+    const fieldCount = Object.keys(columns).length
+    if (hasField(columns, 'subject') && (hasField(columns, 'day') || hasField(columns, 'start') || hasField(columns, 'time') || hasField(columns, 'period'))) {
+      const info: HeaderInfo = { index, row, columns, dayCols: [], periodCols: [], kind: 'list' }
+      const score = fieldCount
+      if (!best || score > best.score) best = { ...info, score }
+    }
+  }
+  if (!best) {
+    return {
+      ok: false,
+      error:
+        'No header row found. Add a row with column names like Day, Start, End, Subject, Teacher, Room, Batch — or a grid with days or periods across the top.',
+    }
+  }
+  return { ok: true, info: best }
+}
+
+/* ------------------------------ cell parts ----------------------------- */
+
+const PLACEHOLDER = /^(-|—|–|x|xx|free|lunch|break|recess|nil|none|na|n\/a|no class)$/i
+
+function isPlaceholder(value: string): boolean {
+  return PLACEHOLDER.test(value.trim())
+}
+
+function isRoomText(value: string): boolean {
+  const text = value.trim()
+  if (!text) return false
+  if (/^(room|lab|hall|class ?room|venue|floor|block|building)\b/i.test(text)) return true
+  if (/\b(room|lab|hall)\b/i.test(text)) return true
+  return /^[A-Za-z]{0,4}[- ]?\d{2,4}[A-Za-z]?$/.test(text)
+}
+
+/** Read one grid cell: "Maths" or "Maths / Mr Rao / Room 101" or lines under each other. */
+export function parseCellParts(raw: string): { subject: string; teacher: string; room: string } {
+  let work = raw.replace(/\r/g, '\n').trim()
+  let teacher = ''
+  let room = ''
+
+  // Explicit labels win: "Teacher: Mr Rao", "Room: C-204".
+  work = work.replace(/\b(?:teacher|faculty|prof(?:essor)?|by)\s*[:\-]\s*([^\n|;]+?)(?=\s*(?:\n|\||;|$|,\s*(?:room|lab|location|venue)\b))/gi, (_, name: string) => {
+    if (!teacher) teacher = name.trim()
+    return ''
+  })
+  work = work.replace(/\b(?:room|location|venue|lab|hall)\s*[:\-]\s*([^\n|;]+?)(?=\s*(?:\n|\||;|$|,\s*(?:teacher|faculty|prof)\b))/gi, (_, place: string) => {
+    if (!room) room = place.trim()
+    return ''
+  })
+
+  let parts = work
+    .split(/\r?\n|\||;/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+
+  if (parts.length === 1) {
+    const single = parts[0]
+    const segments = single
+      .split(/\s+[-–—]\s+|\s+\/\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+    if (segments.length >= 2) {
+      parts = segments
+    } else if (/\s+@\s+/.test(single)) {
+      const [subject, place] = single.split(/\s+@\s+/)
+      return { subject: subject.trim(), teacher: '', room: room || place.trim() }
+    } else {
+      // "Maths (Room 101)" or "Maths (Lab 2)"
+      const paren = /^(.*?)\s*\((.*?)\)\s*$/.exec(single)
+      if (paren && isRoomText(paren[2]) && !teacher) {
+        return { subject: paren[1].trim() || single, teacher: '', room: room || paren[2].trim() }
+      }
+    }
+  }
+
+  let subject = ''
+  for (const part of parts) {
+    if (!subject) {
+      subject = part
+      continue
+    }
+    if (!teacher && !isRoomText(part)) {
+      teacher = part
+      continue
+    }
+    if (!room && isRoomText(part)) {
+      room = part
+      continue
+    }
+    if (!room) {
+      room = part
+      continue
+    }
+    subject = `${subject} · ${part}`
+  }
+  return { subject: subject.trim(), teacher: teacher.trim(), room: room.trim() }
+}
+
+/* ------------------------------- parsing ------------------------------- */
+
+function buildRowGetter(columns: Partial<Record<Field, number>>, row: string[]) {
+  return (field: Field): string => {
+    const col = columns[field]
+    return col === undefined ? '' : (row[col] ?? '').trim()
+  }
+}
+
+function validateTimes(
+  rowNumber: number,
+  start: string,
+  end: string,
+  errors: string[],
+): void {
+  const startMin = minutesOf(start)
+  const endMin = minutesOf(end)
+  if (startMin !== null && endMin !== null && endMin <= startMin) {
+    errors.push(`Row ${rowNumber}: the end time (${end}) is not after the start time (${start}).`)
+  }
+}
+
+/** Read a timetable from a table of strings (first sheet of a workbook, or a CSV). */
+export function parseTimetableRows(rawRows: string[][]): ParseResult {
+  const rows = rawRows.map((row) => (Array.isArray(row) ? row.map((cell) => cleanCell(String(cell ?? ''))) : []))
+  if (rows.filter((row) => row.some(Boolean)).length === 0) {
+    return { ok: false, errors: ['The sheet is empty. Add a header row and at least one class.'] }
+  }
+
+  const header = detectHeader(rows)
+  if (!header.ok) return { ok: false, errors: [header.error] }
+  const info = header.info
+  const dataRows = rows.slice(info.index + 1)
+  if (dataRows.filter((row) => row.some(Boolean)).length === 0) {
+    return { ok: false, errors: ['The header row was found, but there are no class rows under it.'] }
+  }
+
+  if (info.kind === 'day-grid') return parseDayGrid(info, dataRows)
+  if (info.kind === 'period-grid') return parsePeriodGrid(info, dataRows)
+  return parseList(info, dataRows)
+}
+
+function finish(classes: TimetableClass[], sheetBatch: string, format: SheetFormat, warnings: string[], errors: string[]): ParseResult {
+  if (errors.length > 0) {
+    const shown = errors.slice(0, 12)
+    if (errors.length > 12) shown.push(`…and ${errors.length - 12} more problems in the sheet.`)
+    return { ok: false, errors: shown }
+  }
+  if (classes.length === 0) {
+    return {
+      ok: false,
+      errors: ['No classes were found in the sheet. Check that the timetable rows are under the header row and not empty.'],
+    }
+  }
+  return { ok: true, classes, sheetBatch, format, warnings }
+}
+
+function parseList(info: HeaderInfo, dataRows: string[][]): ParseResult {
+  const columns = { ...info.columns }
+  // A column called "Hours" or "Time" may hold either a clock time or a period number; look at the values.
+  for (const field of ['time', 'period'] as const) {
+    const col = columns[field]
+    if (col === undefined) continue
+    const sample = dataRows
+      .map((row) => (row[col] ?? '').trim())
+      .filter(Boolean)
+      .slice(0, 8)
+    if (sample.length === 0) continue
+    const timeish = sample.filter((value) => /\d{1,2}[:.]\d{2}/.test(value) || /\d\s*(am|pm)\b/i.test(value) || parseTimeRange(value)).length
+    if (timeish >= Math.ceil(sample.length / 2)) {
+      if (field === 'period') {
+        delete columns.period
+        if (columns.time === undefined && columns.start === undefined) columns.time = col
+      }
+    } else if (field === 'time') {
+      delete columns.time
+      if (columns.period === undefined) columns.period = col
+    }
+  }
+
+  if (!hasField(columns, 'subject')) {
+    return { ok: false, errors: ['No Subject (or Course) column was found in the header row.'] }
+  }
+
+  const errors: string[] = []
+  const classes: TimetableClass[] = []
+  const headerName = (field: Field) => {
+    const col = columns[field]
+    return col === undefined ? field : `column ${columnLetter(col)} (${info.row[col] || field})`
+  }
+  let carriedDay: number | null = null
+  let sheetBatch = ''
+
+  dataRows.forEach((row, offset) => {
+    const rowNumber = info.index + 2 + offset
+    if (!row.some(Boolean)) return
+    const get = buildRowGetter(columns, row)
+    const dayRaw = get('day')
+    const subjectRaw = get('subject')
+    const startRaw = get('start')
+    const endRaw = get('end')
+    const timeRaw = get('time')
+    const periodRaw = get('period')
+    const hasTiming = Boolean(startRaw || endRaw || timeRaw || periodRaw)
+
+    let day = carriedDay
+    if (dayRaw) {
+      const parsed = dayIndex(dayRaw, true)
+      if (parsed === null) {
+        if (/^(batch|section|group|division|div)\b/i.test(dayRaw) && subjectRaw) {
+          sheetBatch = subjectRaw
+          return
+        }
+        errors.push(`Row ${rowNumber}, ${headerName('day')}: "${dayRaw}" is not a day. Use Mon, Tue, Wed, Thu, Fri, Sat or Sun.`)
+        return
+      }
+      day = parsed
+      carriedDay = parsed
+      // A row that only names the day works as a heading for the rows under it.
+      if (!subjectRaw && !hasTiming && !get('teacher') && !get('room') && !get('batch')) return
+    }
+    if (day === null) {
+      errors.push(`Row ${rowNumber}, ${headerName('day')}: the day is empty. Fill it in, or put a day on the row above.`)
+      return
+    }
+    if (!subjectRaw) {
+      const others = row.filter(Boolean).length
+      if (!hasTiming && !get('teacher') && !get('room') && !get('batch') && others <= 1) return
+      errors.push(`Row ${rowNumber}, ${headerName('subject')}: the subject is empty.`)
+      return
+    }
+
+    let start = ''
+    let end = ''
+    let period = ''
+    let rowOk = true
+
+    if (startRaw) {
+      const range = parseTimeRange(startRaw)
+      if (range) {
+        start = range.start
+        end = range.end
+      } else {
+        const parsed = parseTimeValue(startRaw)
+        if (parsed) start = parsed
+        else {
+          errors.push(`Row ${rowNumber}, ${headerName('start')}: "${startRaw}" is not a time. Write 9:00 or 09:00.`)
+          rowOk = false
+        }
+      }
+    }
+    if (endRaw) {
+      const parsed = parseTimeValue(endRaw)
+      if (parsed) end = parsed
+      else {
+        errors.push(`Row ${rowNumber}, ${headerName('end')}: "${endRaw}" is not a time. Write 10:00 or 10:00 am.`)
+        rowOk = false
+      }
+    }
+    if (timeRaw) {
+      const range = parseTimeRange(timeRaw)
+      if (range) {
+        if (!start) start = range.start
+        if (!end) end = range.end
+      } else {
+        const single = parseTimeValue(timeRaw)
+        if (single) {
+          if (!start) start = single
+        } else if (looksLikePeriod(timeRaw)) {
+          if (!period) period = timeRaw
+        } else {
+          errors.push(`Row ${rowNumber}, ${headerName('time')}: "${timeRaw}" is not a time or period. Write 9:00-10:00 or P2.`)
+          rowOk = false
+        }
+      }
+    }
+    if (periodRaw) {
+      if (looksLikePeriod(periodRaw)) {
+        period = periodRaw
+      } else if (parseTimeRange(periodRaw)) {
+        const range = parseTimeRange(periodRaw)
+        if (range) {
+          if (!start) start = range.start
+          if (!end) end = range.end
+        }
+      } else {
+        errors.push(`Row ${rowNumber}, ${headerName('period')}: "${periodRaw}" is not a time or period. Write 9:00-10:00 or P2.`)
+        rowOk = false
+      }
+    }
+    if (!rowOk) return
+    validateTimes(rowNumber, start, end, errors)
+
+    classes.push({
+      id: `sheet-${rowNumber}`,
+      day,
+      start,
+      end,
+      period: period.slice(0, 24),
+      subject: subjectRaw.slice(0, 120),
+      teacher: get('teacher').slice(0, 80),
+      room: get('room').slice(0, 80),
+      batch: get('batch').slice(0, 40),
+      source: 'sheet',
+    })
+  })
+
+  return finish(classes, sheetBatch, 'list', [], errors)
+}
+
+function parseDayGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
+  const labelCol = info.labelCol as number
+  const errors: string[] = []
+  const classes: TimetableClass[] = []
+  let sheetBatch = ''
+  let skipped = 0
+
+  dataRows.forEach((row, offset) => {
+    const rowNumber = info.index + 2 + offset
+    if (!row.some(Boolean)) return
+    const label = (row[labelCol] ?? '').trim()
+    const cells = info.dayCols.map((entry) => ({ ...entry, text: (row[entry.col] ?? '').trim() }))
+    const hasCells = cells.some((cell) => cell.text && !isPlaceholder(cell.text))
+
+    // A "Batch | A1" row labels the whole grid.
+    if (/^(batch|section|group|division|div)\b/i.test(label)) {
+      const value = row.slice(labelCol + 1).find(Boolean)
+      if (value) sheetBatch = value
+      return
+    }
+    if (/^(lunch|break|recess|free|tea|gaps?)\b/i.test(label)) {
+      skipped += 1
+      return
+    }
+    if (!hasCells) {
+      if (label && !/^(time|period|slot)\b/i.test(label)) skipped += 1
+      return
+    }
+    if (!label) {
+      errors.push(`Row ${rowNumber}, column ${columnLetter(labelCol)}: the time or period is empty for this row of classes.`)
+      return
+    }
+
+    let start = ''
+    let end = ''
+    let period = ''
+    const range = parseTimeRange(label)
+    if (range) {
+      start = range.start
+      end = range.end
+    } else {
+      period = label.slice(0, 24)
+    }
+
+    for (const cell of cells) {
+      if (!cell.text || isPlaceholder(cell.text)) continue
+      const parts = parseCellParts(cell.text)
+      if (!parts.subject) continue
+      classes.push({
+        id: `sheet-${rowNumber}-${cell.col}`,
+        day: cell.day,
+        start,
+        end,
+        period,
+        subject: parts.subject.slice(0, 120),
+        teacher: parts.teacher.slice(0, 80),
+        room: parts.room.slice(0, 80),
+        batch: '',
+        source: 'sheet',
+      })
+    }
+  })
+
+  const withBatch = sheetBatch
+    ? classes.map((item) => (item.batch ? item : { ...item, batch: sheetBatch }))
+    : classes
+  const warnings = skipped > 0 ? [`Skipped ${skipped} break or empty row${skipped === 1 ? '' : 's'} in the grid.`] : []
+  return finish(withBatch, sheetBatch, 'day-grid', warnings, errors)
+}
+
+function parsePeriodGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
+  const dayCol = info.labelCol as number
+  const errors: string[] = []
+  const classes: TimetableClass[] = []
+  let sheetBatch = ''
+  let batchCol: number | undefined
+  info.row.forEach((cell, col) => {
+    if (col !== dayCol && fieldForHeader(cell) === 'batch') batchCol = col
+  })
+
+  const periodCols = info.periodCols.map((entry) => {
+    const range = parseTimeRange(entry.header)
+    return {
+      col: entry.col,
+      header: entry.header,
+      start: range?.start ?? '',
+      end: range?.end ?? '',
+      period: range ? '' : entry.header.slice(0, 24),
+    }
+  })
+
+  dataRows.forEach((row, offset) => {
+    const rowNumber = info.index + 2 + offset
+    if (!row.some(Boolean)) return
+    const dayRaw = (row[dayCol] ?? '').trim()
+    if (/^(batch|section|group|division|div)\b/i.test(dayRaw)) {
+      const value = row.slice(dayCol + 1).find(Boolean)
+      if (value) sheetBatch = value
+      return
+    }
+    if (/^(lunch|break|recess|note|notes|remark|remarks)\b/i.test(dayRaw)) return
+    const day = dayIndex(dayRaw, true)
+    if (day === null) {
+      errors.push(`Row ${rowNumber}, column ${columnLetter(dayCol)} (${info.row[dayCol] || 'Day'}): "${dayRaw}" is not a day. Use Mon, Tue, Wed, Thu, Fri, Sat or Sun.`)
+      return
+    }
+    const rowBatch = batchCol !== undefined ? (row[batchCol] ?? '').trim() : ''
+    for (const period of periodCols) {
+      const text = (row[period.col] ?? '').trim()
+      if (!text || isPlaceholder(text)) continue
+      const parts = parseCellParts(text)
+      if (!parts.subject) continue
+      classes.push({
+        id: `sheet-${rowNumber}-${period.col}`,
+        day,
+        start: period.start,
+        end: period.end,
+        period: period.period,
+        subject: parts.subject.slice(0, 120),
+        teacher: parts.teacher.slice(0, 80),
+        room: parts.room.slice(0, 80),
+        batch: (rowBatch || sheetBatch).slice(0, 40),
+        source: 'sheet',
+      })
+    }
+  })
+
+  const format: SheetFormat = 'period-grid'
+  return finish(classes, sheetBatch, format, [], errors)
+}

@@ -41,6 +41,18 @@ SIT Pune students see their attendance on Moodle as one printed percentage per c
 - Your own events are kept in this browser only (`localStorage`), never sent to SIT or Google.
 - A bad link shows the exact message: "This calendar link did not work. Check it and paste it again."
 
+### Timetable (today, uploaded sheet and Moodle calendar)
+
+- Upload a weekly timetable sheet on web Tools or phone You: `.csv` or `.xlsx`. The sheet is parsed in the browser (SheetJS is loaded only for `.xlsx`); it is never sent to a server.
+- Layouts accepted: a list of rows (Day, Start, End, Subject, Teacher / Class Teacher / Faculty, Room / Location, Batch, Hours / Period — loose names and title rows are fine), a grid with days across the top and a time/period column on the left, or a grid with periods across the top and days down the side. Grid cells may hold `Maths / Mr Rao / Room 101` or three lines: subject, teacher, room.
+- If the sheet cannot be read, the panel lists the exact row and column: for example `Row 6, column A (Day): "Funday" is not a day.`
+- Batch picker: A, B, C and A1–A3 (plus any extra batch in the sheet). Rows without a batch apply to every batch; rows for another batch stay hidden; a row for `A` also covers `A1`–`A3`. The choice is saved with the timetable.
+- Add, edit or delete one class by hand when the sheet has a gap. Uploading a new sheet replaces sheet rows and keeps classes added by hand.
+- Today card at the top of the home screen on web and phone: next class with time, subject, room, teacher and batch, then the rest of today. After the last class it shows the first class of the next day that has one. With no timetable it shows an empty state with an Upload button.
+- Weekly classes appear on the Calendar / Dates tab with their own teal dot (`#0EA5A4`), next to Moodle deadlines and Google Calendar events; the day list shows time, teacher, batch and room. The `.ics` export includes the weekly classes as repeating events.
+- Dated entries from the Moodle calendar page (`/calendar/view.php?view=upcoming`) are read during sync and shown in the Today card and on the Calendar tab (pink dot, "Moodle event"). If the page is missing or uses another layout, sync adds a warning and continues.
+- Timetable and batch live in this browser only (`localStorage`, key `sip:timetable:v1`), like the profile and own events. Signing out does not erase them. Clearing site data does.
+
 ### Realtime alerts
 
 - The notification bell keeps an alert history in Postgres, with a local mirror so the drawer still opens offline.

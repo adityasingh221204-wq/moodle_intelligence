@@ -40,11 +40,17 @@ import { navigate } from '../lib/router'
 import { AuthModal } from '../components/AuthModal'
 import { AndroidModal } from '../components/AndroidModal'
 import { CalendarPanel } from '../components/CalendarPanel'
+import { TodayCard } from '../components/TodayCard'
+import type { TimetablePanelProps } from '../components/TimetableUpload'
 import { ProfileModal } from '../components/ProfileModal'
 import { displayNameOf, initialsOf, loadProfile, saveProfile } from '../lib/profile'
 import type { Profile } from '../lib/profile'
 import type { CalendarEventDto, CalendarFeedResponse } from '../lib/api'
 import { eventTimeLabel, eventsFromFeed, nextCalendarEvent } from '../lib/calendar'
+import { readTimetableFile } from '../lib/sheet'
+import type { TimetableUploadResult } from '../lib/sheet'
+import { defaultBatch, loadTimetable, removeClass, saveTimetable, sortClasses, upsertClass } from '../lib/timetable'
+import type { TimetableClass, TimetableStore } from '../lib/timetable'
 import { Button, EmptyState, Modal, Pill, Skeleton, Spinner } from '../components/ui'
 import { cx } from '../lib/cx'
 import { AttendanceView } from '../sections/dashboard/AttendanceView'
@@ -66,6 +72,13 @@ const tabs: { key: Tab; label: string; icon: typeof LayoutGrid }[] = [
 
 const POLL_MS = 5 * 60 * 1000
 const LIVE_POLL_MS = 60 * 1000
+
+/** Load the saved timetable and make sure a batch is picked when classes exist. */
+function initialTimetable(): TimetableStore {
+  const store = loadTimetable()
+  if (store.classes.length > 0 && !store.batch) return { ...store, batch: defaultBatch(store.classes, '', '') }
+  return store
+}
 
 export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [session, setSession] = useState<(SessionState & { vault: 'secret' | 'fallback' }) | null>(null)
@@ -91,7 +104,11 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [calendarLoading, setCalendarLoading] = useState(false)
   const [calendarSaving, setCalendarSaving] = useState(false)
   const [calendarError, setCalendarError] = useState<string | null>(null)
+  const [timetable, setTimetable] = useState<TimetableStore>(initialTimetable)
+  const [timetableResult, setTimetableResult] = useState<TimetableUploadResult | null>(null)
+  const [timetableUploading, setTimetableUploading] = useState(false)
 
+  const timetableRef = useRef<TimetableStore>(timetable)
   const snapshotRef = useRef<MoodleSnapshot | null>(null)
   const cacheRef = useRef<CachedSnapshot | null>(null)
   const authRef = useRef(false)
@@ -99,6 +116,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const prefsRef = useRef<Prefs>(prefs)
   const syncingRef = useRef(false)
 
+  useEffect(() => {
+    timetableRef.current = timetable
+  }, [timetable])
   useEffect(() => {
     notificationsRef.current = notifications
   }, [notifications])
@@ -305,6 +325,74 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     void loadCalendar()
   }, [loadCalendar])
 
+  const commitTimetable = useCallback((next: TimetableStore) => {
+    timetableRef.current = next
+    setTimetable(next)
+    saveTimetable(next)
+  }, [])
+
+  const applyTimetableFile = useCallback(
+    async (file: File) => {
+      setTimetableUploading(true)
+      try {
+        const result = await readTimetableFile(file)
+        if (!result.ok) {
+          setTimetableResult({ fileName: result.fileName, ok: false, errors: result.errors, warnings: [], count: 0 })
+          return
+        }
+        const previous = timetableRef.current
+        // Sheet rows replace the old sheet rows; classes added by hand stay.
+        const manual = previous.classes.filter((item) => item.source === 'manual')
+        const classes = sortClasses([...result.classes, ...manual])
+        const batch = defaultBatch(classes, result.sheetBatch, previous.batch)
+        commitTimetable({
+          classes,
+          batch,
+          sheetName: result.fileName,
+          uploadedAt: new Date().toISOString(),
+          format: result.format,
+        })
+        setTimetableResult({ fileName: result.fileName, ok: true, errors: [], warnings: result.warnings, count: classes.length })
+      } finally {
+        setTimetableUploading(false)
+      }
+    },
+    [commitTimetable],
+  )
+
+  const changeTimetableBatch = useCallback(
+    (batch: string) => commitTimetable({ ...timetableRef.current, batch }),
+    [commitTimetable],
+  )
+
+  const saveTimetableClass = useCallback(
+    (item: TimetableClass) => {
+      const store = timetableRef.current
+      const classes = upsertClass(store, item).classes
+      commitTimetable({
+        ...store,
+        classes,
+        batch: store.batch || defaultBatch(classes, '', ''),
+      })
+    },
+    [commitTimetable],
+  )
+
+  const deleteTimetableClass = useCallback(
+    (id: string) => commitTimetable(removeClass(timetableRef.current, id)),
+    [commitTimetable],
+  )
+
+  const timetablePanel: TimetablePanelProps = {
+    store: timetable,
+    result: timetableResult,
+    uploading: timetableUploading,
+    onFile: applyTimetableFile,
+    onBatch: changeTimetableBatch,
+    onSaveClass: saveTimetableClass,
+    onDeleteClass: deleteTimetableClass,
+  }
+
   async function askPermission() {
     setPermission(await askNotificationPermission())
   }
@@ -455,6 +543,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           onSaveCalendar={saveCalendar}
           onRemoveCalendar={removeCalendar}
           onRefreshCalendar={() => void loadCalendar()}
+          timetablePanel={timetablePanel}
         />
         {overlays}
       </>
@@ -700,6 +789,16 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
             {tab === 'overview' ? (
               <>
+                <TodayCard
+                  classes={timetable.classes}
+                  batch={timetable.batch}
+                  moodleEvents={data.calendarEvents ?? []}
+                  uploading={timetableUploading}
+                  result={timetableResult}
+                  onFile={applyTimetableFile}
+                  goCalendar={() => setTab('calendar')}
+                  goTimetable={() => setTab('tools')}
+                />
                 <NextUp
                   assignments={data.assignments}
                   calendarEvents={calendarFeed?.events ?? []}
@@ -719,7 +818,12 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
             {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
 
             {tab === 'calendar' ? (
-              <CalendarPanel snapshot={data} feed={calendarFeed?.events ?? []} />
+              <CalendarPanel
+                snapshot={data}
+                feed={calendarFeed?.events ?? []}
+                timetable={timetable.classes}
+                batch={timetable.batch}
+              />
             ) : null}
 
             {tab === 'updates' ? (
@@ -755,6 +859,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                 syncing={status === 'syncing'}
                 vaultMode={session?.vault ?? 'fallback'}
                 lastSync={lastSync}
+                timetablePanel={timetablePanel}
               />
             ) : null}
 

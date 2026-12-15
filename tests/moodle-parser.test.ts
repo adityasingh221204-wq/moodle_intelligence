@@ -7,6 +7,7 @@ import coursePlainHtml from './fixtures/course-plain.html?raw'
 import dashboardHtml from './fixtures/dashboard.html?raw'
 import forumHtml from './fixtures/forum.html?raw'
 import loginHtml from './fixtures/login.html?raw'
+import moodleCalendarHtml from './fixtures/moodle-calendar.html?raw'
 import quizHtml from './fixtures/quiz.html?raw'
 import {
   loginPage,
@@ -207,6 +208,7 @@ describe('scrape with fixture pages', () => {
       [`${BASE}/mod/assign/index.php?id=12`]: assignHtml,
       [`${BASE}/mod/quiz/index.php?id=12`]: quizHtml,
       [`${BASE}/mod/forum/view.php?id=130`]: forumHtml,
+      [`${BASE}/calendar/view.php?view=upcoming`]: moodleCalendarHtml,
     }
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -263,8 +265,19 @@ describe('scrape with fixture pages', () => {
       'ER diagrams',
     ])
 
-    // One dashboard call, two course pages, and one call per module page.
-    expect(fetchMock).toHaveBeenCalledTimes(7)
+    // One dashboard call, two course pages, one call per module page, and the calendar page.
+    expect(fetchMock).toHaveBeenCalledTimes(8)
+    expect(snapshot.calendarEvents.map((event) => event.title)).toContain('DBMS Unit Test')
+  })
+
+  it('skips the calendar quietly with a warning when its page is not there', async () => {
+    mockFetch({ [`${BASE}/calendar/view.php?view=upcoming`]: respond('Not found', 404) })
+    const snapshot = await scrape(credentials)
+    expect(snapshot.calendarEvents).toEqual([])
+    expect(snapshot.warnings).toContain(
+      'The Moodle calendar page could not be read, so portal calendar entries were skipped.',
+    )
+    expect(snapshot.assignments).toHaveLength(4)
   })
 
   it('records a warning and keeps the rest when one page fails', async () => {

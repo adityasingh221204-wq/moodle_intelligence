@@ -23,6 +23,9 @@ import { cx } from '../../lib/cx'
 import { Button, Eyebrow, GlassCard, Pill, Toggle } from '../../components/ui'
 import { MoodleHub } from '../../components/MoodleHub'
 import { CalendarSync } from '../../components/CalendarSync'
+import { TimetableUpload } from '../../components/TimetableUpload'
+import type { TimetablePanelProps } from '../../components/TimetableUpload'
+import { filterClasses } from '../../lib/timetable'
 
 export function ToolsView({
   snapshot,
@@ -48,6 +51,7 @@ export function ToolsView({
   onSaveCalendar,
   onRemoveCalendar,
   onRefreshCalendar,
+  timetablePanel,
 }: {
   snapshot: MoodleSnapshot | null
   target: number
@@ -72,8 +76,10 @@ export function ToolsView({
   onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
+  timetablePanel: TimetablePanelProps
 }) {
   const name = displayNameOf(profile, session)
+  const classCount = filterClasses(timetablePanel.store.classes, timetablePanel.store.batch).length
   const baseUrl = snapshot?.baseUrl ?? 'https://lms.sitpune.edu.in'
   const graded = useMemo(() => (snapshot?.assignments ?? []).filter((item) => item.status === 'graded'), [snapshot])
   const byCourse = useMemo(() => {
@@ -150,6 +156,10 @@ export function ToolsView({
           onRemove={onRemoveCalendar}
           onRefresh={onRefreshCalendar}
         />
+      </div>
+
+      <div className="xl:col-span-2">
+        <TimetableUpload {...timetablePanel} />
       </div>
 
       <GlassCard className="p-6" hover={false}>
@@ -312,15 +322,19 @@ export function ToolsView({
         <div className="mt-4 space-y-2.5">
           <button
             type="button"
-            onClick={() => snapshot && downloadIcs(snapshot)}
+            onClick={() =>
+              snapshot &&
+              downloadIcs(snapshot, { timetable: timetablePanel.store.classes, batch: timetablePanel.store.batch })
+            }
             disabled={!snapshot}
             className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-left transition-colors hover:border-white/25 disabled:opacity-40"
           >
             <Download className="size-4 text-[#c9b8ff]" />
             <span className="flex-1">
-              <span className="block text-[12.5px] text-ink">Export deadlines as .ics</span>
+              <span className="block text-[12.5px] text-ink">Export deadlines and classes as .ics</span>
               <span className="block text-[10.5px] text-muted">
-                {snapshot?.assignments.filter((item) => item.dueAt).length ?? 0} events with a 6-hour alarm
+                {snapshot?.assignments.filter((item) => item.dueAt).length ?? 0} deadlines with a 6-hour alarm
+                {classCount > 0 ? ` · ${classCount} weekly class${classCount === 1 ? '' : 'es'}` : ''}
               </span>
             </span>
             <CalendarDays className="size-4 text-muted" />

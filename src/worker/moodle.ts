@@ -16,6 +16,7 @@ import type {
   Assignment,
   AttendanceSession,
   CourseAttendance,
+  MoodleCalendarEvent,
   MoodleSnapshot,
   Resource,
   SessionStatus,
@@ -436,6 +437,168 @@ export function parseCourses(html: string, base: string): { id: string; name: st
   return [...courses.entries()].map(([id, name]) => ({ id, name }))
 }
 
+const MONTH_WORDS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+function clockFromText(hourText: string, minuteText: string | undefined, mer: string | undefined): { h: number; m: number } | null {
+  let hour = Number(hourText)
+  const minute = Number(minuteText ?? 0)
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute > 59) return null
+  const period = mer?.toLowerCase()
+  if (period === 'am') {
+    if (hour < 1 || hour > 12) return null
+    if (hour === 12) hour = 0
+  } else if (period === 'pm') {
+    if (hour < 1 || hour > 12) return null
+    if (hour < 12) hour += 12
+  } else if (hour > 23) {
+    return null
+  }
+  return { h: hour, m: minute }
+}
+
+/**
+ * Read a Moodle calendar date line. Moodle prints things like
+ * "Tuesday, 16 December, 10:00 AM" (no year), "16 Dec 2026 09:00 - 10:00"
+ * or an all-day "25 December". Returns null when no date can be found.
+ */
+export function parseCalendarWhen(
+  raw: string,
+  now = new Date(),
+): { start: string; end: string | null; allDay: boolean } | null {
+  const line = text(raw)
+  if (!line) return null
+  let year: number | null = null
+  let month: number | null = null
+  let day: number | null = null
+
+  let match = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(line)
+  if (match) {
+    year = Number(match[1])
+    month = Number(match[2]) - 1
+    day = Number(match[3])
+  }
+  if (month === null) {
+    match = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/.exec(line)
+    if (match) {
+      day = Number(match[1])
+      month = Number(match[2]) - 1
+      year = Number(match[3])
+      if (year < 100) year += 2000
+    }
+  }
+  if (month === null) {
+    match = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(\d{4})?\b/i.exec(line)
+    if (match) {
+      day = Number(match[1])
+      month = MONTH_WORDS.indexOf(match[2].toLowerCase())
+      year = match[3] ? Number(match[3]) : null
+    }
+  }
+  if (month === null) {
+    match = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?\b/i.exec(line)
+    if (match) {
+      month = MONTH_WORDS.indexOf(match[1].toLowerCase())
+      day = Number(match[2])
+      year = match[3] ? Number(match[3]) : null
+    }
+  }
+  if (month === null || month < 0 || month > 11 || day === null || day < 1 || day > 31) return null
+
+  let fullYear = year ?? now.getFullYear()
+  if (year === null) {
+    // A date more than half a year in the past is next year's date.
+    const probe = new Date(fullYear, month, day, 23, 59)
+    if (probe.getTime() < now.getTime() - 180 * 86_400_000) fullYear += 1
+  }
+
+  const times: { h: number; m: number }[] = []
+  const timeRe = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})(?::\d{2})?\b/gi
+  let clockMatch: RegExpExecArray | null
+  while ((clockMatch = timeRe.exec(line)) !== null && times.length < 2) {
+    const clock = clockMatch[3]
+      ? clockFromText(clockMatch[1], clockMatch[2], clockMatch[3])
+      : clockFromText(clockMatch[4], clockMatch[5], undefined)
+    if (clock) times.push(clock)
+  }
+
+  if (times.length === 0) {
+    const noon = new Date(fullYear, month, day, 12, 0, 0)
+    return { start: noon.toISOString(), end: null, allDay: true }
+  }
+  const start = new Date(fullYear, month, day, times[0].h, times[0].m, 0)
+  let end: Date | null = null
+  if (times.length > 1) {
+    const candidate = new Date(fullYear, month, day, times[1].h, times[1].m, 0)
+    if (candidate.getTime() > start.getTime()) end = candidate
+  }
+  return { start: start.toISOString(), end: end ? end.toISOString() : null, allDay: false }
+}
+
+/**
+ * Read the Moodle calendar page (upcoming view). Forgiving on purpose: it
+ * looks for event blocks with a title link and a date line, and skips
+ * anything it cannot understand instead of throwing. Moodle themes differ,
+ * so a page with no match simply returns an empty list.
+ */
+export function parseCalendarEvents(html: string, base: string, now = new Date()): MoodleCalendarEvent[] {
+  const $ = cheerio.load(html)
+  const blocks = $('[data-eventid], .event-list-item, .event, .calendar-event')
+
+  const out: MoodleCalendarEvent[] = []
+  const seen = new Set<string>()
+  blocks.each((_, element) => {
+    const $block = $(element)
+    // Use the innermost event block so a wrapper never doubles an event.
+    if ($block.find('[data-eventid], .event-list-item, .event, .calendar-event').length > 0) return
+    const blockText = text($block.text())
+    const link = (() => {
+      const preferred = $block
+        .find('h1 a[href], h2 a[href], h3 a[href], h4 a[href], h5 a[href], .name a[href], a[href*="event.php"], a[href*="calendar/view.php"], a[href*="/mod/"]')
+        .first()
+      return preferred.length > 0 ? preferred : $block.find('a[href]').first()
+    })()
+    const title = text(link.text()) || text($block.find('h1, h2, h3, h4, h5, .name, .eventname').first().text())
+    if (!title) return
+
+    let when: { start: string; end: string | null; allDay: boolean } | null = null
+    const timeAttr = $block.find('time[datetime]').first().attr('datetime')
+    if (timeAttr) {
+      const parsed = Date.parse(timeAttr)
+      if (!Number.isNaN(parsed)) {
+        when = { start: new Date(parsed).toISOString(), end: null, allDay: !/\d{1,2}:\d{2}/.test(timeAttr) }
+      }
+    }
+    if (!when) {
+      const dateText = text($block.find('.date, .eventdate, .event-date, [data-region="event-date"]').first().text())
+      if (dateText) when = parseCalendarWhen(dateText, now)
+    }
+    if (!when) when = parseCalendarWhen(blockText, now)
+    if (!when) return
+
+    const url = absolute(base, link.attr('href')) ?? ''
+    const courseName = text($block.find('.course, .coursename, .course-name, .coursefullname').first().text()) || null
+    const location = text($block.find('.location, .event-location').first().text()) || null
+    const description = text($block.find('.description, .event-description').first().text()).slice(0, 300) || null
+    const rawId = $block.attr('data-eventid') || idFromUrl(url, 'id') || url || title
+    const id = `cal-${rawId}`.slice(0, 90)
+    const key = `${id}@${when.start}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({
+      id,
+      title: title.slice(0, 180),
+      start: when.start,
+      end: when.end,
+      allDay: when.allDay,
+      courseName,
+      location,
+      url,
+      description,
+    })
+  })
+  return out.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, 80)
+}
+
 /** Fetch everything for an authenticated jar. */
 export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> {
   const base = credentials.baseUrl.replace(/\/$/, '')
@@ -528,6 +691,17 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
     }
   }
 
+  // Dated class and event entries from the Moodle calendar. If the page is
+  // not there or uses another layout, skip it with a warning; never crash.
+  let calendarEvents: MoodleCalendarEvent[] = []
+  try {
+    const calendarHtml = await fetcher.get(`${base}/calendar/view.php?view=upcoming`)
+    calendarEvents = parseCalendarEvents(calendarHtml, base)
+  } catch (error) {
+    if (error instanceof MoodleError && error.code === 'session') throw error
+    warnings.push('The Moodle calendar page could not be read, so portal calendar entries were skipped.')
+  }
+
   const syllabus: SyllabusBlock[] = courses.map((course) => ({
     courseId: course.id,
     courseName: course.name,
@@ -548,6 +722,7 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
     assignments: assignments.sort((a, b) => (Date.parse(a.dueAt ?? '') || 0) - (Date.parse(b.dueAt ?? '') || 0)),
     announcements: uniqueAnnouncements,
     resources: resources.filter((item, index, all) => all.findIndex((x) => x.url === item.url) === index),
+    calendarEvents,
     warnings,
   }
 }

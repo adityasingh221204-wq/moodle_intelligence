@@ -33,6 +33,9 @@ import type { Prefs } from '../../lib/diff'
 import { urgencyQueue } from '../../lib/diff'
 import { eventTimeLabel, eventsFromFeed, nextCalendarEvent } from '../../lib/calendar'
 import { CalendarSync } from '../../components/CalendarSync'
+import { TimetableUpload } from '../../components/TimetableUpload'
+import type { TimetablePanelProps } from '../../components/TimetableUpload'
+import { TodayCard } from '../../components/TodayCard'
 import type { Profile } from '../../lib/profile'
 import { displayNameOf, initialsOf } from '../../lib/profile'
 import { CalendarPanel } from '../../components/CalendarPanel'
@@ -81,6 +84,7 @@ export interface MobileDeckProps {
   onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
+  timetablePanel: TimetablePanelProps
 }
 
 const paper = 'bg-[#F4F1E8]'
@@ -193,13 +197,21 @@ export function MobileDeck(props: MobileDeckProps) {
                 goWork={() => setTab('work')}
                 calendarEvents={props.calendarFeed?.events ?? []}
                 goCalendar={() => setTab('calendar')}
+                timetablePanel={props.timetablePanel}
+                goYou={() => setTab('you')}
               />
             ) : null}
 
             {tab === 'work' ? <Work assignments={data?.assignments ?? []} onFocus={props.onFocus} /> : null}
 
             {tab === 'calendar' ? (
-              <CalendarPanel snapshot={data} mobile feed={props.calendarFeed?.events ?? []} />
+              <CalendarPanel
+                snapshot={data}
+                mobile
+                feed={props.calendarFeed?.events ?? []}
+                timetable={props.timetablePanel.store.classes}
+                batch={props.timetablePanel.store.batch}
+              />
             ) : null}
 
             {tab === 'updates' ? (
@@ -236,6 +248,7 @@ export function MobileDeck(props: MobileDeckProps) {
                 onSaveCalendar={props.onSaveCalendar}
                 onRemoveCalendar={props.onRemoveCalendar}
                 onRefreshCalendar={props.onRefreshCalendar}
+                timetablePanel={props.timetablePanel}
               />
             ) : null}
           </motion.main>
@@ -294,6 +307,8 @@ function Home({
   goWork,
   calendarEvents,
   goCalendar,
+  timetablePanel,
+  goYou,
 }: {
   signedIn: boolean
   loading: boolean
@@ -312,6 +327,8 @@ function Home({
   goWork: () => void
   calendarEvents: CalendarEventDto[]
   goCalendar: () => void
+  timetablePanel: TimetablePanelProps
+  goYou: () => void
 }) {
   if (loading) {
     return (
@@ -417,6 +434,18 @@ function Home({
           </button>
         </div>
       ) : null}
+
+      <TodayCard
+        classes={timetablePanel.store.classes}
+        batch={timetablePanel.store.batch}
+        moodleEvents={data.calendarEvents ?? []}
+        mobile
+        uploading={timetablePanel.uploading}
+        result={timetablePanel.result}
+        onFile={timetablePanel.onFile}
+        goCalendar={goCalendar}
+        goTimetable={goYou}
+      />
 
       <section className="relative overflow-hidden rounded-[30px] bg-[#14130F] p-5 text-white">
         <div className="flex items-start justify-between">
@@ -797,6 +826,7 @@ function You({
   onSaveCalendar,
   onRemoveCalendar,
   onRefreshCalendar,
+  timetablePanel,
 }: {
   session: (SessionState & { vault: 'secret' | 'fallback' }) | null
   target: number
@@ -826,6 +856,7 @@ function You({
   onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
+  timetablePanel: TimetablePanelProps
 }) {
   const name = displayNameOf(profile, session)
   return (
@@ -963,6 +994,8 @@ function You({
         onRemove={onRemoveCalendar}
         onRefresh={onRefreshCalendar}
       />
+
+      <TimetableUpload {...timetablePanel} mobile />
 
       <section className={cx(card, 'divide-y divide-[#EFEADC]')}>
         <Row icon={privacy ? EyeOff : Eye} label="Privacy blur" hint="Hide numbers in screenshots" onClick={onPrivacy} value={privacy ? 'On' : 'Off'} />

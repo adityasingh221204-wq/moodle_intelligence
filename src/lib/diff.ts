@@ -308,8 +308,15 @@ function stamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
 
-/** A real .ics built from the live snapshot: deadlines and new-material dates. */
-export function buildIcs(snapshot: MoodleSnapshot): string {
+import { DEFAULT_CLASS_MINUTES, dayOfWeek, filterClasses, minutesOf, sortClasses } from './timetable'
+import type { TimetableClass } from './timetable'
+
+/** A real .ics built from the live snapshot: deadlines, notices and weekly timetable classes. */
+export function buildIcs(
+  snapshot: MoodleSnapshot,
+  options: { timetable?: TimetableClass[]; batch?: string; now?: Date } = {},
+): string {
+  const now = options.now ?? new Date()
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -340,12 +347,54 @@ export function buildIcs(snapshot: MoodleSnapshot): string {
       'END:VEVENT',
     )
   }
+  // Weekly timetable classes from the uploaded sheet. Each class repeats every
+  // week on its day; a class without a time is added as an all-day event.
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const todayIndex = dayOfWeek(today)
+  const classLines: string[] = []
+  for (const item of sortClasses(filterClasses(options.timetable ?? [], options.batch ?? ''))) {
+    let offset = (item.day - todayIndex + 7) % 7
+    const startMinutes = minutesOf(item.start)
+    if (offset === 0 && startMinutes !== null && startMinutes <= now.getHours() * 60 + now.getMinutes()) offset = 7
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
+    const details = [
+      item.teacher ? `Teacher: ${item.teacher}` : '',
+      item.room ? `Room: ${item.room}` : '',
+      item.batch ? `Batch: ${item.batch}` : '',
+      'From the uploaded timetable',
+    ]
+      .filter(Boolean)
+      .join(' — ')
+    classLines.push('BEGIN:VEVENT', `UID:timetable-${escapeIcs(item.id)}@sit-intelligence`, `DTSTAMP:${stamp(new Date())}`)
+    if (startMinutes !== null) {
+      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, startMinutes)
+      const endMinutes = minutesOf(item.end) ?? startMinutes + DEFAULT_CLASS_MINUTES
+      const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, endMinutes)
+      classLines.push(`DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`)
+    } else {
+      const dateStamp = `${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, '0')}${String(day.getDate()).padStart(2, '0')}`
+      const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+      const nextStamp = `${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}${String(next.getDate()).padStart(2, '0')}`
+      classLines.push(`DTSTART;VALUE=DATE:${dateStamp}`, `DTEND;VALUE=DATE:${nextStamp}`)
+    }
+    classLines.push(
+      'RRULE:FREQ=WEEKLY;COUNT=40',
+      `SUMMARY:${escapeIcs(item.subject)}`,
+      `DESCRIPTION:${escapeIcs(details)}`,
+    )
+    if (item.room) classLines.push(`LOCATION:${escapeIcs(item.room)}`)
+    classLines.push('END:VEVENT')
+  }
+  lines.push(...classLines)
   lines.push('END:VCALENDAR')
   return lines.join('\r\n')
 }
 
-export function downloadIcs(snapshot: MoodleSnapshot): void {
-  const blob = new Blob([buildIcs(snapshot)], { type: 'text/calendar;charset=utf-8' })
+export function downloadIcs(
+  snapshot: MoodleSnapshot,
+  options?: { timetable?: TimetableClass[]; batch?: string },
+): void {
+  const blob = new Blob([buildIcs(snapshot, options)], { type: 'text/calendar;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url

@@ -67,6 +67,19 @@ export interface Resource {
   url: string
 }
 
+export interface MoodleCalendarEvent {
+  id: string
+  title: string
+  /** ISO timestamp of the start. */
+  start: string
+  end: string | null
+  allDay: boolean
+  courseName: string | null
+  location: string | null
+  url: string
+  description: string | null
+}
+
 export interface SyllabusBlock {
   courseId: string
   courseName: string
@@ -83,6 +96,8 @@ export interface MoodleSnapshot {
   assignments: Assignment[]
   announcements: Announcement[]
   resources: Resource[]
+  /** Dated entries read from the Moodle calendar page (upcoming view). */
+  calendarEvents: MoodleCalendarEvent[]
   /** Anything the parser could not read. Shown, not hidden. */
   warnings: string[]
 }

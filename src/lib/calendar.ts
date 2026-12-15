@@ -3,11 +3,16 @@
    Moodle or the calendar prints a date. */
 
 import type { CalendarEventDto } from './api'
-import type { MoodleSnapshot } from '../shared/types'
+import type { MoodleCalendarEvent, MoodleSnapshot } from '../shared/types'
 import { localEventInstant } from './localEvents'
 import type { LocalEvent } from './localEvents'
+import { timetableInstances } from './timetable'
+import type { TimetableClass } from './timetable'
 
-export type EventKind = 'deadline' | 'quiz' | 'notice' | 'class' | 'exam' | 'personal'
+export type EventKind = 'deadline' | 'quiz' | 'notice' | 'class' | 'exam' | 'personal' | 'timetable' | 'event'
+
+/** Own dot colour for weekly timetable classes. */
+export const TIMETABLE_COLOUR = '#0EA5A4'
 
 export interface CalendarEvent {
   id: string
@@ -20,17 +25,22 @@ export interface CalendarEvent {
   url: string
   /** Deadline items only. */
   submitted?: boolean
-  /** Where the event came from: Moodle, a subscribed calendar, or you. */
-  source: 'moodle' | 'calendar' | 'local'
+  /** Where the event came from: Moodle, a subscribed calendar, your timetable, or you. */
+  source: 'moodle' | 'calendar' | 'local' | 'timetable'
   location?: string | null
   allDay?: boolean
+  /** Timetable classes only: the teacher and the batch printed by the sheet. */
+  teacher?: string | null
+  batch?: string | null
 }
 
 const EXAM_WORDS = /exam|viva|mid.?sem|end.?sem|test|practical|assessment/i
 
-export function eventsFromSnapshot(
-  snapshot: Pick<MoodleSnapshot, 'assignments' | 'announcements'> | null,
-): CalendarEvent[] {
+type SnapshotEvents = Pick<MoodleSnapshot, 'assignments' | 'announcements'> & {
+  calendarEvents?: MoodleCalendarEvent[]
+}
+
+export function eventsFromSnapshot(snapshot: SnapshotEvents | null): CalendarEvent[] {
   if (!snapshot) return []
   const events: CalendarEvent[] = []
   for (const item of snapshot.assignments) {
@@ -60,6 +70,23 @@ export function eventsFromSnapshot(
       kind: 'notice',
       url: item.url,
       source: 'moodle',
+    })
+  }
+  // Dated entries read from the Moodle calendar page (classes, tests, events).
+  for (const item of snapshot.calendarEvents ?? []) {
+    const time = Date.parse(item.start)
+    if (Number.isNaN(time)) continue
+    events.push({
+      id: `mcal:${item.id}`,
+      at: new Date(time).toISOString(),
+      end: item.end,
+      title: item.title,
+      course: item.courseName?.trim() || 'Moodle calendar',
+      kind: 'event',
+      url: item.url,
+      source: 'moodle',
+      location: item.location,
+      allDay: item.allDay,
     })
   }
   return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -110,13 +137,44 @@ export function eventsFromLocal(list: LocalEvent[]): CalendarEvent[] {
 }
 
 export function mergeEvents(
-  snapshot: Pick<MoodleSnapshot, 'assignments' | 'announcements'> | null,
+  snapshot: SnapshotEvents | null,
   feed: CalendarEventDto[],
   local: LocalEvent[] = [],
+  timetable: TimetableClass[] = [],
+  batch = '',
+  now = new Date(),
 ): CalendarEvent[] {
-  return [...eventsFromSnapshot(snapshot), ...eventsFromFeed(feed), ...eventsFromLocal(local)].sort(
-    (a, b) => Date.parse(a.at) - Date.parse(b.at),
-  )
+  return [
+    ...eventsFromSnapshot(snapshot),
+    ...eventsFromFeed(feed),
+    ...eventsFromLocal(local),
+    ...eventsFromTimetable(timetable, batch, now),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
+
+/** Weekly timetable classes as repeating calendar events for the visible window. */
+export function eventsFromTimetable(
+  classes: TimetableClass[],
+  batch: string,
+  now = new Date(),
+): CalendarEvent[] {
+  if (classes.length === 0) return []
+  const from = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const to = new Date(now.getFullYear(), now.getMonth() + 4, 0, 23, 59, 59)
+  return timetableInstances(classes, batch, { from, to }).map(({ cls, start, end, allDay }) => ({
+    id: `timetable:${cls.id}:${dayKey(start)}`,
+    at: start.toISOString(),
+    end: end ? end.toISOString() : null,
+    title: cls.subject,
+    course: cls.teacher || (cls.batch ? `Batch ${cls.batch}` : 'Timetable'),
+    kind: 'timetable',
+    url: '',
+    source: 'timetable',
+    location: cls.room || null,
+    allDay,
+    teacher: cls.teacher || null,
+    batch: cls.batch || batch || null,
+  }))
 }
 
 /** The nearest calendar event that has not finished yet. */
@@ -191,6 +249,8 @@ export function eventLabel(kind: EventKind): string {
   if (kind === 'class') return 'Calendar'
   if (kind === 'exam') return 'Exam'
   if (kind === 'personal') return 'Mine'
+  if (kind === 'timetable') return 'Class'
+  if (kind === 'event') return 'Moodle event'
   return 'Due'
 }
 

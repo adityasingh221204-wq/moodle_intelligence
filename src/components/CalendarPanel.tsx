@@ -25,6 +25,7 @@ import {
 } from '../lib/localEvents'
 import type { LocalEvent } from '../lib/localEvents'
 import {
+  TIMETABLE_COLOUR,
   dayKey,
   eventLabel,
   eventTimeLabel,
@@ -34,6 +35,8 @@ import {
   monthGrid,
 } from '../lib/calendar'
 import type { CalendarEvent } from '../lib/calendar'
+import { filterClasses } from '../lib/timetable'
+import type { TimetableClass } from '../lib/timetable'
 import { cx } from '../lib/cx'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -45,20 +48,30 @@ const kindTone: Record<CalendarEvent['kind'], string> = {
   class: '#2D6BF0',
   exam: '#C026D3',
   personal: '#D97706',
+  timetable: TIMETABLE_COLOUR,
+  event: '#DB2777',
 }
 
 export function CalendarPanel({
   snapshot,
   mobile = false,
   feed = [],
+  timetable = [],
+  batch = '',
 }: {
   snapshot: MoodleSnapshot | null
   mobile?: boolean
   feed?: CalendarEventDto[]
+  timetable?: TimetableClass[]
+  batch?: string
 }) {
   const [owned, setOwned] = useState<LocalEvent[]>(() => loadLocalEvents())
   const [editor, setEditor] = useState<{ event: LocalEvent | null } | null>(null)
-  const events = useMemo(() => mergeEvents(snapshot, feed, owned), [snapshot, feed, owned])
+  const events = useMemo(
+    () => mergeEvents(snapshot, feed, owned, timetable, batch),
+    [snapshot, feed, owned, timetable, batch],
+  )
+  const classCount = useMemo(() => filterClasses(timetable, batch).length, [timetable, batch])
   const byDay = useMemo(() => groupByDay(events), [events])
   const now = new Date()
   const [cursor, setCursor] = useState(() => ({ year: now.getFullYear(), month: now.getMonth() }))
@@ -78,7 +91,9 @@ export function CalendarPanel({
     'deadline',
     'quiz',
     'notice',
+    ...(events.some((event) => event.kind === 'event') ? (['event'] as const) : []),
     ...(feed.length > 0 ? (['class', 'exam'] as const) : []),
+    ...(events.some((event) => event.kind === 'timetable') ? (['timetable'] as const) : []),
     ...(owned.length > 0 ? (['personal'] as const) : []),
   ]
 
@@ -217,7 +232,7 @@ export function CalendarPanel({
           {kinds.map((kind) => (
             <span key={kind} className="flex items-center gap-1.5">
               <span className="size-1.5 rounded-full" style={{ background: kindTone[kind] }} />
-              {kind === 'deadline' ? 'Due' : kind === 'quiz' ? 'Quiz' : kind === 'notice' ? 'Notice' : eventLabel(kind)}
+              {kind === 'deadline' ? 'Due' : kind === 'quiz' ? 'Quiz' : kind === 'notice' ? 'Notice' : kind === 'timetable' ? 'Class' : eventLabel(kind)}
             </span>
           ))}
           <span className="ml-auto">{monthCount} this month</span>
@@ -292,7 +307,11 @@ export function CalendarPanel({
                       {event.submitted ? ' · submitted' : ''}
                     </p>
                     <p className={cx('mt-0.5 text-[13px] font-semibold leading-snug', ink)}>{event.title}</p>
-                    <p className={cx('mt-0.5 truncate text-[11px]', soft)}>{event.course}</p>
+                    <p className={cx('mt-0.5 truncate text-[11px]', soft)}>
+                      {event.source === 'timetable'
+                        ? [event.teacher, event.batch ? `Batch ${event.batch}` : ''].filter(Boolean).join(' · ') || 'Timetable'
+                        : event.course}
+                    </p>
                     {event.source !== 'moodle' && event.location ? (
                       <p className={cx('mt-0.5 flex items-center gap-1 text-[11px]', soft)}>
                         <MapPin className="size-3 shrink-0" />
@@ -363,7 +382,7 @@ export function CalendarPanel({
 
         <button
           type="button"
-          onClick={() => snapshot && downloadIcs(snapshot)}
+          onClick={() => snapshot && downloadIcs(snapshot, { timetable, batch })}
           disabled={!snapshot}
           className={cx(
             'mt-3 flex w-full items-center gap-3 rounded-[16px] border px-3.5 py-3 text-left disabled:opacity-40',
@@ -372,9 +391,10 @@ export function CalendarPanel({
         >
           <Download className="size-4 shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className={cx('block text-[12px] font-semibold', ink)}>Add every deadline to your phone calendar</span>
+            <span className={cx('block text-[12px] font-semibold', ink)}>Add deadlines and classes to your phone calendar</span>
             <span className={cx('block text-[10.5px]', soft)}>
-              .ics file · {(snapshot?.assignments ?? []).filter((item) => item.dueAt).length} events with a 6-hour alarm
+              .ics file · {(snapshot?.assignments ?? []).filter((item) => item.dueAt).length} deadlines with a 6-hour alarm
+              {classCount > 0 ? ` · ${classCount} weekly class${classCount === 1 ? '' : 'es'}` : ''}
             </span>
           </span>
           <CalendarDays className="size-4 shrink-0 opacity-60" />
