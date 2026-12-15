@@ -1,0 +1,25 @@
+name: import-source
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unpack source
+        run: |
+          curl -fsSL https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/source.tar.gz -o /tmp/source.tar.gz
+          tar -xzf /tmp/source.tar.gz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "Aditya Singh"
+          git config user.email "adityasingh221204@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Add tests, CI workflow, error pages and robustness fixes"
+          git push origin HEAD:main
