@@ -36,6 +36,18 @@ export function installUpdateCheck(): () => void {
         sessionStorage.removeItem(MARKER)
         return
       }
+      // If the student is typing in a field, wait for the next check instead
+      // of throwing the half-filled form away.
+      const active = document.activeElement as HTMLElement | null
+      if (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable)
+      ) {
+        return
+      }
       // Reload once per pair of builds, so a stuck cache cannot loop.
       const mark = `${__BUILD_ID__}>${data.build}`
       if (sessionStorage.getItem(MARKER) === mark) return

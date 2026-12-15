@@ -114,13 +114,13 @@ class Fetcher {
   }
 }
 
-function loginPage(html: string): boolean {
+export function loginPage(html: string): boolean {
   // A password field plus a login token is the reliable signal. A theme can
   // rename its buttons, but it cannot render a password box on a normal page.
   return /<input[^>]+type=["']password["']/i.test(html) && /login\/index\.php|logintoken/i.test(html)
 }
 
-function parseSesskey(html: string): string | null {
+export function parseSesskey(html: string): string | null {
   const patterns = [/"sesskey":"([^"]+)"/, /name="sesskey"\s+value="([^"]+)"/, /sesskey=([A-Za-z0-9]+)/]
   for (const pattern of patterns) {
     const hit = pattern.exec(html)
@@ -229,7 +229,7 @@ export async function login(baseUrl: string, username: string, password: string)
 
 const DATE_HINT = /(\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})/i
 
-function parseDate(value: string): string | null {
+export function parseDate(value: string): string | null {
   const raw = text(value)
   if (!raw) return null
   const hit = DATE_HINT.exec(raw)
@@ -243,7 +243,7 @@ function parseDate(value: string): string | null {
   return Number.isNaN(fallback) ? null : new Date(fallback).toISOString()
 }
 
-function statusFromLetter(raw: string): SessionStatus {
+export function statusFromLetter(raw: string): SessionStatus {
   const value = raw.trim().toLowerCase()
   if (value.startsWith('p')) return 'present'
   if (value.startsWith('a')) return value.startsWith('at') ? 'unmarked' : 'absent'
@@ -252,18 +252,19 @@ function statusFromLetter(raw: string): SessionStatus {
   return 'unmarked'
 }
 
-function submissionStatus(value: string): SubmissionStatus {
+export function submissionStatus(value: string): SubmissionStatus {
   const v = value.toLowerCase()
   if (!v) return 'unknown'
   if (/graded|released/.test(v)) return 'graded'
   if (/draft/.test(v)) return 'draft'
-  if (/submitted|for grading/.test(v)) return 'submitted'
+  // Check the negative forms before "submitted": "Not submitted" contains it.
   if (/no submission|not submitted|not attempted|no attempt/.test(v)) return 'not-submitted'
+  if (/submitted|for grading/.test(v)) return 'submitted'
   return 'unknown'
 }
 
 /** Read one attendance page: plugin percentage and every session row. */
-function parseAttendance(
+export function parseAttendance(
   html: string,
   courseId: string,
   courseName: string,
@@ -326,7 +327,7 @@ function parseAttendance(
   }
 }
 
-function parseAssignments(
+export function parseAssignments(
   html: string,
   courseId: string,
   courseName: string,
@@ -366,7 +367,7 @@ function parseAssignments(
   return list
 }
 
-function parseForum(html: string, courseId: string, courseName: string, base: string): Announcement[] {
+export function parseForum(html: string, courseId: string, courseName: string, base: string): Announcement[] {
   const $ = cheerio.load(html)
   const list: Announcement[] = []
   const seen = new Set<string>()
@@ -393,7 +394,7 @@ function parseForum(html: string, courseId: string, courseName: string, base: st
   return list
 }
 
-function parseResources(html: string, courseId: string, courseName: string, base: string): Resource[] {
+export function parseResources(html: string, courseId: string, courseName: string, base: string): Resource[] {
   const $ = cheerio.load(html)
   const list: Resource[] = []
   const seen = new Set<string>()
@@ -413,7 +414,7 @@ function parseResources(html: string, courseId: string, courseName: string, base
   return list
 }
 
-function parseCourses(html: string, base: string): { id: string; name: string }[] {
+export function parseCourses(html: string, base: string): { id: string; name: string }[] {
   const $ = cheerio.load(html)
   const courses = new Map<string, string>()
   $('a[href*="course/view.php?id="]').each((_, node) => {

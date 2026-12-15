@@ -59,6 +59,28 @@ const MAX_AGE = 60 * 60 * 24 * 30
 
 app.use('/api/*', bodyLimit({ maxSize: 24 * 1024, onError: (c) => c.json({ error: 'Request is too large.' }, 413) }))
 
+// A state-changing call must come from this same site. Requests without an
+// Origin header (curl, server checks) still work; browsers always send one on
+// cross-site POST requests.
+app.use('/api/*', async (c, next) => {
+  const method = c.req.method
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    const origin = c.req.header('origin')
+    if (origin) {
+      let originUrl = ''
+      try {
+        originUrl = new URL(origin).origin
+      } catch {
+        originUrl = ''
+      }
+      if (originUrl !== new URL(c.req.url).origin) {
+        return c.json({ error: 'This request came from another site.' }, 403, { 'cache-control': 'no-store' })
+      }
+    }
+  }
+  await next()
+})
+
 app.get('/api/health', (c) => c.json({ ok: true, at: new Date().toISOString() }))
 
 function cookieOptions(c: { req: { url: string } }) {

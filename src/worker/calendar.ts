@@ -85,17 +85,41 @@ export function cleanCalendarUrl(input: string): { url: string } | { error: stri
   return { url: parsed.toString() }
 }
 
+const MAX_REDIRECTS = 4
+
 export async function fetchCalendar(url: string): Promise<CalendarFeed> {
-  let response: Response
-  try {
-    response = await fetch(url, {
-      headers: { 'user-agent': UA, accept: 'text/calendar, text/plain, */*' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(12_000),
-    })
-  } catch {
-    throw new Error(BAD_LINK)
+  let response: Response | null = null
+  let current = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    try {
+      response = await fetch(current, {
+        headers: { 'user-agent': UA, accept: 'text/calendar, text/plain, */*' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(12_000),
+      })
+    } catch {
+      throw new Error(BAD_LINK)
+    }
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location')
+      if (!location) throw new Error(BAD_LINK)
+      let next: string
+      try {
+        next = new URL(location, current).toString()
+      } catch {
+        throw new Error(BAD_LINK)
+      }
+      // Every hop must pass the same public-https check, so a public link
+      // cannot bounce the Worker to a private address.
+      const checked = cleanCalendarUrl(next)
+      if ('error' in checked) throw new Error(BAD_LINK)
+      current = checked.url
+      response = null
+      continue
+    }
+    break
   }
+  if (!response) throw new Error(BAD_LINK)
   if (!response.ok) throw new Error(BAD_LINK)
 
   const declared = Number(response.headers.get('content-length') ?? 0)

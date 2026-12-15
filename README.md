@@ -108,6 +108,7 @@ Routes:
 | `/` | Landing page with live status, feature overview, the maths and the Android download |
 | `/app` | Desktop dashboard: Attendance, Work, Calendar, Updates, Tools |
 | `/m` | Phone layout: Home, Work, Dates, Updates, You |
+| `/404`, `/403`, `/500`, `/503` | Themed error pages with the matching code; any unknown path shows the 404 page |
 
 Worker API:
 
@@ -164,12 +165,23 @@ npm run db:migrate               # applies db/migrations/*.sql in name order
 
 Migrations are additive only. The script is safe to run again.
 
-### Checks and build
+### Checks, tests and build
 
 ```sh
 npm run typecheck
+npm test                         # Vitest: unit and fixture tests under tests/
 npm run build                    # vite build, then strips hidden files and source maps from dist
 ```
+
+Tests cover the attendance maths, the Moodle parser (against HTML fixtures in `tests/fixtures/`), the iCal reader, calendar merging and the error page routes. To add a test, place it in `tests/` with a `.test.ts` name.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. It installs from the lockfile with `npm ci`, then runs typecheck, tests and build in that order. A red check means one of the three failed.
+
+### Error pages
+
+Unknown paths show a themed 404 page, and `/403`, `/500` and `/503` show their own code. The phone layout (`/m/...`) keeps the paper theme. A crash while drawing a screen is caught by an error boundary and shows the 500 page with a reload button.
 
 ### Deploy
 

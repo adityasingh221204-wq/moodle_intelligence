@@ -1,8 +1,14 @@
 // The service worker behind Web Push alerts and the offline shell.
-const CACHE = 'sip-shell-v1'
+const CACHE = 'sip-shell-v2'
+const SHELLS = ['/', '/app', '/m']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/manifest.webmanifest', '/favicon.svg'])))
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(['/manifest.webmanifest', '/favicon.svg', ...SHELLS]))
+      .catch(() => undefined),
+  )
   self.skipWaiting()
 })
 
@@ -13,12 +19,20 @@ self.addEventListener('activate', (event) => {
   self.clients.claim()
 })
 
+/** The closest saved page for a path: /m or /app first, then the landing page. */
+async function offlinePage(pathname) {
+  const shell = pathname.startsWith('/m') ? '/m' : pathname.startsWith('/app') ? '/app' : '/'
+  return (await caches.match(shell)) ?? (await caches.match('/'))
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
+  // The build stamp must always come from the network, never from the cache.
+  if (url.pathname === '/version.json') return
 
   event.respondWith(
     fetch(request)
@@ -29,7 +43,15 @@ self.addEventListener('fetch', (event) => {
         }
         return response
       })
-      .catch(() => caches.match(request).then((hit) => hit ?? caches.match('/'))),
+      .catch(async () => {
+        const hit = await caches.match(request)
+        if (hit) return hit
+        if (request.mode === 'navigate') {
+          const page = await offlinePage(url.pathname)
+          if (page) return page
+        }
+        return Response.error()
+      }),
   )
 })
 

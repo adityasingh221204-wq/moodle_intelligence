@@ -257,8 +257,17 @@ export function parseIcs(
                   ? DAY
                   : 30 * 60_000
             const rule = ruleProperty ? parseRule(ruleProperty.value) : null
-            const instances =
+            // EXDATE lists single instances the calendar cancelled.
+            const excluded = new Set<number>()
+            for (const exdate of properties.filter((property) => property.name === 'EXDATE')) {
+              for (const value of exdate.value.split(',')) {
+                const parsedEx = parseDateValue({ name: 'EXDATE', params: exdate.params, value: value.trim() })
+                if (parsedEx) excluded.add(parsedEx.time)
+              }
+            }
+            const instances = (
               rule && rule.freq ? expand(startValue.time, rule, windowStart, windowEnd) : [startValue.time]
+            ).filter((time) => !excluded.has(time))
 
             for (const time of instances) {
               if (time < windowStart || time > windowEnd) continue
