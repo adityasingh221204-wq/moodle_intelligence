@@ -43,7 +43,8 @@ import { CalendarPanel } from '../components/CalendarPanel'
 import { ProfileModal } from '../components/ProfileModal'
 import { displayNameOf, initialsOf, loadProfile, saveProfile } from '../lib/profile'
 import type { Profile } from '../lib/profile'
-import type { CalendarFeedResponse } from '../lib/api'
+import type { CalendarEventDto, CalendarFeedResponse } from '../lib/api'
+import { eventTimeLabel, eventsFromFeed, nextCalendarEvent } from '../lib/calendar'
 import { Button, EmptyState, Modal, Pill, Skeleton, Spinner } from '../components/ui'
 import { cx } from '../lib/cx'
 import { AttendanceView } from '../sections/dashboard/AttendanceView'
@@ -271,15 +272,20 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     }
   }, [])
 
-  const saveCalendar = useCallback(async (url: string) => {
+  const saveCalendar = useCallback(async (url: string): Promise<boolean> => {
     setCalendarSaving(true)
     setCalendarError(null)
     try {
       const feed = await api.saveCalendar(url)
+      if (feed.error) {
+        setCalendarError(feed.error)
+        return false
+      }
       setCalendarFeed(feed)
-      if (feed.error) setCalendarError(feed.error)
+      return true
     } catch (caught) {
       setCalendarError((caught as ApiError).message)
+      return false
     } finally {
       setCalendarSaving(false)
     }
@@ -315,6 +321,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     setNotifications([])
     notificationsRef.current = []
     forgetNotifications()
+    // The calendar link lives in the same sealed vault, so it leaves with the session.
+    setCalendarFeed({ connected: false, events: [] })
+    setCalendarError(null)
   }
 
   const data = snapshot ?? cache?.snapshot ?? null
@@ -690,13 +699,21 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
             ) : null}
 
             {tab === 'overview' ? (
-              <AttendanceView
-                attendance={attendance}
-                target={target}
-                onTargetChange={changeTarget}
-                isNew={(key) => newKeys.has(key)}
-                onOpenCourse={setCourseModal}
-              />
+              <>
+                <NextUp
+                  assignments={data.assignments}
+                  calendarEvents={calendarFeed?.events ?? []}
+                  onOpenWork={() => setTab('work')}
+                  onOpenCalendar={() => setTab('calendar')}
+                />
+                <AttendanceView
+                  attendance={attendance}
+                  target={target}
+                  onTargetChange={changeTarget}
+                  isNew={(key) => newKeys.has(key)}
+                  onOpenCourse={setCourseModal}
+                />
+              </>
             ) : null}
 
             {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
@@ -769,6 +786,73 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       </main>
 
       {overlays}
+    </div>
+  )
+}
+
+function NextUp({
+  assignments,
+  calendarEvents,
+  onOpenWork,
+  onOpenCalendar,
+}: {
+  assignments: Assignment[]
+  calendarEvents: CalendarEventDto[]
+  onOpenWork: () => void
+  onOpenCalendar: () => void
+}) {
+  const now = Date.now()
+  const nextDue =
+    [...assignments]
+      .filter(
+        (item) =>
+          item.dueAt && item.status !== 'submitted' && item.status !== 'graded' && Date.parse(item.dueAt) >= now,
+      )
+      .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))[0] ?? null
+  const nextEvent = nextCalendarEvent(eventsFromFeed(calendarEvents), now)
+  if (!nextDue && !nextEvent) return null
+
+  const cardCls =
+    'glass flex w-full items-start gap-3 rounded-[20px] border border-white/8 p-4 text-left transition-colors hover:border-white/20'
+
+  return (
+    <div className="mb-5 grid gap-3 sm:grid-cols-2">
+      {nextDue && nextDue.dueAt ? (
+        <button type="button" onClick={onOpenWork} className={cardCls}>
+          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#FF5E3A' }} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">Next deadline</span>
+            <span className="mt-1 block truncate text-[13.5px] font-medium text-ink">{nextDue.name}</span>
+            <span className="mt-0.5 block truncate text-[11px] text-muted">
+              {nextDue.courseName} ·{' '}
+              {new Date(nextDue.dueAt).toLocaleString(undefined, {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          </span>
+          <CalendarClock className="size-4 shrink-0 text-muted" />
+        </button>
+      ) : null}
+      {nextEvent ? (
+        <button type="button" onClick={onOpenCalendar} className={cardCls}>
+          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#2D6BF0' }} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">
+              Next on calendar
+            </span>
+            <span className="mt-1 block truncate text-[13.5px] font-medium text-ink">{nextEvent.title}</span>
+            <span className="mt-0.5 block truncate text-[11px] text-muted">
+              {new Date(nextEvent.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })},{' '}
+              {eventTimeLabel(nextEvent)}
+              {nextEvent.location ? ` · ${nextEvent.location}` : ''}
+            </span>
+          </span>
+          <CalendarDays className="size-4 shrink-0 text-muted" />
+        </button>
+      ) : null}
     </div>
   )
 }

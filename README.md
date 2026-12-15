@@ -1,32 +1,147 @@
 # SIT Intelligence
 
-A private command deck for the SIT Pune Moodle (`lms.sitpune.edu.in`). It signs
-in with a real student session, reads the live pages, and computes what the
-portal does not show: attendance from marked sessions, safe misses, mandatory
-classes, a 48-hour deadline radar, and a diff of every new notice, file and
-grade.
+SIT Intelligence is a private web and Android dashboard for the SIT Pune Moodle portal (`lms.sitpune.edu.in`). It signs in with a real student session, reads the live portal pages, and shows attendance, deadlines, notices, files and an external iCal calendar in one place.
 
-**There is no sample data.** Until a real session is connected, every panel is
-empty and says why.
+The app runs as a React single-page app served by a Cloudflare Worker. The Worker logs in to Moodle, scrapes the portal with Cheerio, seals the session in an encrypted cookie, parses subscribed iCal feeds on the server, and stores the alert history in Postgres. There is no sample data: until a real Moodle session is connected, every panel stays empty and says why. It is a personal student tool and is not affiliated with SIT Pune.
 
-## Stack
+## The problem it solves
 
-- **App:** React 19 + TypeScript + Tailwind 4, Vite, Three.js / React Three
-  Fiber hero, Lenis smooth scroll, custom magnetic cursor.
-- **Server:** a Cloudflare Worker (Hono) that logs in to Moodle, scrapes with
-  Cheerio, computes nothing the client cannot verify, and seals the session in
-  an AES-256-GCM cookie.
-- **Android:** Capacitor config for the same build, with push and local
-  notification plugin settings.
+SIT Pune students see their attendance on Moodle as one printed percentage per course, next to a long table of marked sessions. It is hard to tell how many classes you can still miss, how many you must attend to recover, or whether the portal figure matches the sessions underneath. Deadlines, quizzes and notices are spread across courses, and nothing warns you before a deadline is close. SIT Intelligence reads the same pages you can already open, does the arithmetic in the open, and keeps one list of what is due and what is next on your calendar.
 
-## Run it
+## Features
+
+### Attendance and deadlines
+
+- Two figures per course: the percentage the attendance plugin prints, and the percentage the marked session rows prove, with the gap labelled.
+- Safe misses: `floor((A - t * N) / t)`, floored at zero. Mandatory classes: `ceil((t * N - A) / (1 - t))`, ceiled, so one short answer cannot sink you.
+- Present and late count as attended. Excused sessions leave the denominator. Unmarked sessions are shown and never counted.
+- A what-if simulator on each course: attend or miss the next N classes and see the projection against your threshold.
+- Deadline radar for unsubmitted work at 48, 24, 6 and 1 hour, one alert per bucket.
+- Export every Moodle deadline as a real `.ics` file with a 6-hour alarm.
+
+### Work tasks
+
+- The Work tab lists assignments and quizzes that Moodle reports, grouped by overdue, next 7 days and later.
+- Each task shows its course, due time and submission status, with a focus room that links back to Moodle.
+- Grades appear when Moodle releases them, grouped by course in the marks vault.
+
+### Notices and files
+
+- Course announcements and circulars are listed with course, author, date and a short excerpt.
+- New notices, new files, new tasks, grade releases and attendance changes are detected by comparing each sync with the previous snapshot.
+- New rows carry a NEW badge on the first sync after they appear.
+
+### Calendar (Moodle and Google iCal)
+
+- The Calendar tab (web) and Dates tab (phone) merge Moodle deadlines and notices with events from any subscribed iCal feed.
+- Colour-coded dots: Due, Quiz, Notice for Moodle; Calendar and Exam for feed events; Mine for events you add yourself.
+- The day list shows the title, time and location when the event has them, with an "Add to Google Calendar" link.
+- Connect a calendar by its secret iCal address. Google, Outlook, Apple and any other `https` or `webcal` iCal link work. The Worker fetches and parses the feed, expands repeating events, and caches the result for 10 minutes.
+- The link is read-only: nothing is ever written back to the calendar. It is stored in the same encrypted vault cookie as the Moodle session, shown only as a masked label, and removed on sign-out or with Remove.
+- Your own events are kept in this browser only (`localStorage`), never sent to SIT or Google.
+- A bad link shows the exact message: "This calendar link did not work. Check it and paste it again."
+
+### Realtime alerts
+
+- The notification bell keeps an alert history in Postgres, with a local mirror so the drawer still opens offline.
+- Granular switches for announcements, deadlines and grades, study material, attendance, and quiet hours live in Tools (web) and You (phone).
+- Alerts use the browser Notification API and service worker when allowed. The app checks the portal every minute with realtime alerts on, and every five minutes otherwise, while the page is visible.
+
+### Profile editing
+
+- Set a display name, programme and batch. The profile is stored in this browser and used on the greeting and avatar; Moodle keeps the official record.
+- A privacy blur hides numbers in screenshots on both surfaces.
+
+### The Moodle hub links
+
+- One panel of links that open real `lms.sitpune.edu.in` pages in a new tab: dashboard, courses, calendar, grades, messages, announcements, private files and profile.
+- The same links are on the web Tools tab and the phone You tab.
+
+### Installable phone app
+
+- The phone layout lives at `/m` with its own paper theme, bottom tab bar, large numbers and thumb-sized cards: Home, Work, Dates, Updates and You.
+- The site is a PWA (manifest and service worker), and an Android app wraps the same live URL in a Capacitor shell. The APK is side-loadable and its download sits on the landing page with a QR code.
+
+### Automatic update on deploy
+
+- Each web build carries a build id, written into the bundle and served at `/version.json`.
+- An open page compares its own id with the server copy and reloads itself once when the server has a newer build. The phone app loads the deployed site in its native shell, so a website change reaches the phone with no new APK.
+- Only native changes (icon, splash, app name, permissions, Capacitor plugins) need a rebuilt APK.
+
+## Screenshots
+
+Screenshot files are not tracked in this repository. They are kept out of git (see the `shots/` entry in `.gitignore`) to keep the clone small. To see the current screens, open the live deployment:
+
+- Web landing page: `https://moodle-tracker-y6bl0m-preview.freebuff.site/`
+- Web dashboard: `https://moodle-tracker-y6bl0m-preview.freebuff.site/app`
+- Phone layout: `https://moodle-tracker-y6bl0m-preview.freebuff.site/m`
+
+## Tech stack
+
+- **Server:** Cloudflare Worker with Hono, Cheerio for Moodle HTML parsing, `pg` for Postgres. Bundled by the Cloudflare Vite plugin.
+- **Frontend:** React 19, Vite 8, TypeScript, Tailwind CSS 4, Lucide icons. The landing page uses Three.js, React Three Fiber and Lenis.
+- **Database:** Postgres for the notification centre (table `alerts`, migration in `db/migrations/001_alerts.sql`). There is no D1 binding in this build.
+- **Android:** Capacitor 7 wraps the live web app in a native shell (`in.edu.sit.intelligence`, target SDK 35, debug-signed for sideloading).
+- **Hosting:** Freebuff Sites preview environment, using `deploy.json` as the deploy manifest.
+
+## Architecture
+
+```
+src/
+  worker/      Cloudflare Worker API: Moodle login and scrape, encryption, calendar fetch and iCal parsing, alerts in Postgres
+  components/  Shared React UI: calendar panel and editor, connect-calendar panel, auth and profile dialogs, Moodle hub, Android dialog
+  sections/    Tab views: dashboard views (attendance, work, updates, tools, notifications) and the phone deck
+  pages/       Route pages: Landing and Dashboard (desktop and phone)
+  lib/         Client helpers: API client, calendar model, local events, snapshot diff and .ics export, profile, alerts prefs, update check, external links
+  shared/      Types and attendance maths shared by client and Worker
+db/
+  migrations/  Additive SQL migrations for Postgres
+scripts/       Post-build cleanup, database migration runner, Android icon and splash generator
+android/       Capacitor Android project (Gradle, manifest, icons, splash, MainActivity)
+public/        Static files served with the build: service worker, manifest, favicon
+```
+
+Routes:
+
+| Path | What it is |
+|---|---|
+| `/` | Landing page with live status, feature overview, the maths and the Android download |
+| `/app` | Desktop dashboard: Attendance, Work, Calendar, Updates, Tools |
+| `/m` | Phone layout: Home, Work, Dates, Updates, You |
+
+Worker API:
+
+| Route | Does |
+|---|---|
+| `GET /api/health` | Liveness check |
+| `GET /api/session` | Reads the encrypted session cookie |
+| `POST /api/login` | Logs in to Moodle and seals the session in the vault cookie |
+| `POST /api/logout` | Deletes the vault cookie |
+| `GET /api/sync` | Scrapes the live portal and returns a snapshot; renews a dead session silently |
+| `GET /api/calendar` | Returns the cached or fresh calendar feed for the saved link, masked |
+| `POST /api/calendar` | Checks a pasted iCal address, fetches it, saves it in the vault cookie |
+| `POST /api/calendar/remove` | Forgets the saved calendar link |
+| `GET /api/alerts` | Lists stored alerts, newest first |
+| `POST /api/alerts` | Stores new alerts |
+| `POST /api/alerts/read` | Marks one or all alerts as read |
+| `GET /api/push/key` | Returns the VAPID public key when configured |
+
+The cookie is `sip_vault`: HttpOnly, Secure, SameSite=Lax, 30 days, encrypted with AES-256-GCM and a random 12-byte IV. It holds the Moodle credentials and the calendar link. A tampered cookie fails closed. Passwords are never logged and never stored server-side.
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 20.19 or newer (or 22.12 and newer) with npm.
+- Optional for the alerts database: a Postgres connection string.
+- For the Android build only: a JDK and the Android SDK (Android Studio), plus the Gradle wrapper in `android/`.
+
+### Install and run
 
 ```sh
-npm install
-cp .dev.vars.example .dev.vars   # add VAULT_KEY
+npm ci
+cp .dev.vars.example .dev.vars   # add VAULT_KEY for local runs
 npm run dev                      # http://localhost:3000
-npm run typecheck
-npm run build
 ```
 
 Generate a vault key:
@@ -35,128 +150,114 @@ Generate a vault key:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-Deploy with `wrangler deploy`, then set the secret:
+### Environment files
+
+- `.dev.vars.example` is the template for local development with the Cloudflare Vite plugin. Copy it to `.dev.vars` (git-ignored).
+- `.env.example` is the template for `npm run db:migrate`. Copy it to `.env` (git-ignored) and fill `DATABASE_URL`.
+
+### Database
 
 ```sh
-wrangler secret put VAULT_KEY
+cp .env.example .env             # add DATABASE_URL
+npm run db:migrate               # applies db/migrations/*.sql in name order
 ```
 
-## Routes
+Migrations are additive only. The script is safe to run again.
 
-| Path | What it is |
-|---|---|
-| `/` | Kinetic landing page: 3D prism hero, bento showcase, the maths, the 48-hour ladder, security model, Android gateway |
-| `/app` | Command deck: attendance, work, updates, tools |
+### Checks and build
 
-## API (Worker)
+```sh
+npm run typecheck
+npm run build                    # vite build, then strips hidden files and source maps from dist
+```
 
-| Route | Does |
-|---|---|
-| `GET /api/health` | Liveness for the UI status dot |
-| `GET /api/session` | Reads and decrypts the session cookie |
-| `POST /api/login` | Logs in to Moodle (`logintoken` → POST → `MoodleSession`, `sesskey`), seals the result |
-| `POST /api/logout` | Deletes the cookie |
-| `GET /api/sync` | Scrapes courses, attendance, assignments, quizzes, forums and files; refreshes dead sessions silently |
-| `GET /api/push/key` | VAPID public key, when configured |
+### Deploy
 
-The cookie is `sip_vault`: HttpOnly, Secure, SameSite=Lax, 30 days, AES-256-GCM
-with a random 12-byte IV. A tampered cookie fails closed. Passwords are never
-logged and never stored server-side.
-
-## Attendance maths (`src/shared/attendance.ts`)
-
-- Present and late count as attended. Excused sessions leave the denominator.
-  Unmarked sessions are shown separately and never counted.
-- Safe misses: `floor((A − t·N) / t)`, clamped at 0.
-- Mandatory classes: `ceil((t·N − A) / (1 − t))`, clamped at 0.
-- Two figures per course: the percentage the plugin prints, and the percentage
-  the session rows prove, with the gap labelled.
-- What-if simulator: attend or miss the next N classes and watch the projection
-  against your threshold.
-
-## Sync, diff and alerts
-
-The deck syncs on sign-in, on manual refresh, every five minutes while visible,
-and when the tab regains focus. Each sync is compared with the previous snapshot
-(stored in IndexedDB, on the device only):
-
-- new announcement, assignment, quiz, file → alert
-- changed submission or grade → alert
-- new or changed attendance mark → alert
-- unsubmitted work inside 48 h → escalation at 48, 24, 6 and 1 hour, one alert
-  per bucket
-
-Alerts go through the service worker, so they use the OS notification tray.
-Granular toggles (announcements, deadlines, material, attendance) and quiet hours
-live in **Tools**.
-
-**Web Push while the app is closed** needs a server-side sender: a Worker route
-plus a queue (Cloudflare Queues or Cron Triggers) that calls `web-push` with the
-VAPID keys and a stored subscription. That storage is not in this build, so
-alerts here fire when the app is open or running in the background. Set
-`VAPID_PUBLIC_KEY` to expose the endpoint and finish that sender.
-
-## Android
+Build the app, then deploy the build output to the Sites preview environment with `deploy.json`:
 
 ```sh
 npm run build
-npm run android:add
-npm run android:sync
-npm run android:build     # android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-For FCM, add `android/app/google-services.json` from Firebase, then wire
-`@capacitor/push-notifications`.
+The deploy uses `deploy.json` (entry `dist/sip_attendance_suite/index.js`, assets `dist/client`). On Freebuff Sites, call the site deploy tool with the site id and this manifest. On your own Cloudflare account, `npx wrangler deploy` uses `wrangler.jsonc` instead.
 
-The built app is `public/downloads/sit-intelligence.apk` (4.4 MB, package
-`in.edu.sit.intelligence`, target SDK 35, debug-signed for sideloading). The
-landing page gateway serves that file and its QR code. The app loads the
-deployed web app in a native shell (`server.url` in `capacitor.config.ts`), so
-the session cookie and the Worker API stay same-origin. Change that URL, then
-`npm run android:sync` and `npm run android:build`, to point the app at another
-deployment.
+## Configuration and secrets
 
-For a Play Store upload, use a release keystore instead of the debug key:
+All values come from Worker bindings or secrets. None is written into source or into a committed file.
+
+| Variable | Where to set it | What it does | When it is unset |
+|---|---|---|---|
+| `VAULT_KEY` | `.dev.vars` locally; `npx wrangler secret put VAULT_KEY` or Sites Secrets in production | AES-256-GCM key that seals the `sip_vault` cookie (Moodle session and calendar link). Use at least 16 characters; 32 random bytes in base64 is recommended. | The Worker derives a fixed fallback key from source. The app still runs, but `/api/session` reports `vault: "fallback"` and the UI shows a warning to set a real key. |
+| `DATABASE_URL` | `.env` for migrations; `npx wrangler secret put DATABASE_URL` or Sites Secrets in production | Postgres connection string for the `alerts` table. | Alert routes answer 503 with a clear message. The in-app alert list still works from the browser mirror, but rows are not shared across devices and read state is local. |
+| `MOODLE_BASE_URL` | `wrangler.jsonc` vars (default `https://lms.sitpune.edu.in`) | Base URL the Worker logs in to and scrapes. | Falls back to `https://lms.sitpune.edu.in` in code. |
+| `VAPID_PUBLIC_KEY` | `.dev.vars` or Worker secret | Public key for Web Push while the app is closed. | `/api/push/key` reports `enabled: false` with a hint. In-app alerts are not affected. The push sender is not built yet. |
+| `VAPID_PRIVATE_KEY` | Listed in `.dev.vars.example` | Reserved for the future Web Push sender. | Not read by the current Worker code. |
+
+Set secrets on a deployed Worker with:
 
 ```sh
-keytool -genkey -v -keystore sit-release.keystore -alias sit -keyalg RSA -keysize 2048 -validity 10000
-cd android && ./gradlew bundleRelease   # android/app/build/outputs/bundle/release/
+npx wrangler secret put VAULT_KEY
+npx wrangler secret put DATABASE_URL
 ```
 
-## Honest limits
+On Freebuff Sites, add the same names in Sites, Secrets, then redeploy. Changing `VAULT_KEY` invalidates existing cookies, so users sign in once more.
 
-- The parser targets standard Moodle markup (attendance plugin, assign/quiz
-  index, forum discussions, course resources). SIT's theme may differ; anything
-  it cannot read is reported in the warnings strip instead of guessed.
-- Moodle can block datacentre IPs or demand a CAPTCHA. Both are reported with a
-  clear message; complete the CAPTCHA in a browser and retry.
-- Calendar export is a real `.ics` download generated from your live data. A
-  subscribed, auto-updating feed needs a stored snapshot, so it is not offered
-  here. Detected dates in announcements are marked provisional and confirmed by
-  you with one tap.
+## Google Calendar setup
 
-## Calendar
+The calendar feature is read-only and free. It needs no Google Cloud project, no API key, no OAuth and no Google sign-in. It uses the calendar's secret iCal address, which Google gives to every calendar. The same panel accepts Outlook, Apple and any other iCal link.
 
-Connect Google, Outlook or Apple Calendar with its secret iCal address
-(**Settings → pick the calendar → Secret address in iCal format**). The Worker
-fetches and parses the feed server side, keeps the link sealed in its own
-cookie, and shows it back only as a masked label. The feed is read-only.
+To get the link for Google Calendar:
 
-You can also add your own events in the Calendar tab. They stay in this
-browser and are never sent to SIT or Google.
+1. Open `https://calendar.google.com` on a computer and sign in.
+2. Click the gear icon, then Settings.
+3. On the left, under "Settings for my calendars", click the calendar you want.
+4. Scroll down to "Secret address in iCal format" and copy the address.
+5. On the web, open Tools and paste it into "Connect Google Calendar". On the phone, open You and paste it into the Google Calendar panel. Press Save link.
 
-## Phone app and auto update
+Notes:
 
-The phone layout is the `/m` route. The Android app loads that live URL in a
-native shell, so a website change needs no new APK. Each build carries a build
-number, served at `/version.json`; an open page compares it with its own and
-reloads itself when the server has a newer build. Only native changes (icon,
-splash, app name, permissions, plugins) need a new APK.
+- "Add calendar, From URL" is a different page. That page adds a calendar to Google. Do not paste the secret address there.
+- Outlook: Settings, Calendar, Shared calendars, Publish a calendar, then copy the ICS link.
+- Apple Calendar: click the calendar name, Share Calendar, Public Calendar, then copy the `webcal://` link and paste it as it is.
+- The secret address works like a password for that calendar's read-only copy. The app hides it, keeps it sealed in the vault cookie, and fetches it only from the server because a browser cannot call the Google URL directly.
+- After saving, the panel shows a masked label such as `calendar.google.com/...` and a Remove button. Removing clears the link from the cookie and the cached feed.
+- The Worker reads VEVENT blocks (SUMMARY, DTSTART, DTEND, RRULE, LOCATION, DESCRIPTION), expands repeating events inside a one-year window, and caches each feed for 10 minutes.
 
-## Deploy
+## Android app
 
-The app is live at
-`https://moodle-tracker-y6bl0m-preview.freebuff.site` (preview environment).
-Build with `npm run build`, then deploy the output with `deploy.json` to the
-Sites preview environment. Add `VAULT_KEY` in Sites → Secrets so the session
-cookie is sealed with your own key.
+The APK is built from the Capacitor project in `android/`. The app loads the deployed phone layout (`https://moodle-tracker-y6bl0m-preview.freebuff.site/m`) inside a native WebView, so the session cookie and the Worker API stay same-origin and website deploys reach the phone without a new APK.
+
+```sh
+npm run build
+npm run android:sync             # npx cap sync android, removes the web copy of downloads
+npm run android:build            # android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`npm run android:add` creates the `android/` folder from scratch on a new machine. `npm run android:assets` regenerates the SIT launcher icon and splash screens.
+
+To publish a new APK, copy it over `public/downloads/sit-intelligence.apk` and deploy. That folder is git-ignored, so the APK is not stored in this repository. The live download is served at:
+
+- `https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-intelligence.apk`
+
+The landing page Android dialog links to that file and shows a QR code. For a Play Store upload, use a release keystore and `npm run android:bundle` instead of the debug key.
+
+## Roadmap
+
+- Web Push sender with VAPID keys and a queue, so alerts arrive while the app is closed.
+- Firebase Cloud Messaging in the Android build for background notifications.
+- More tolerant Moodle parsing for theme and markup changes, with clearer warnings.
+- Release signing flow for a Play Store upload.
+- Optional weekly timetable view built from Moodle calendar pages.
+
+## Project status
+
+- The web app is live on the preview deployment (`https://moodle-tracker-y6bl0m-preview.freebuff.site`).
+- Attendance, work, updates, calendar connect, own events, alerts, profile, Moodle hub, the phone layout, the Android shell and the auto-update check are implemented.
+- Live Moodle scraping has been checked against the portal markup in code, but not verified with real SIT credentials in automated tests. Anything the parser cannot read is reported in the warnings strip instead of guessed.
+- The alerts drawer needs `DATABASE_URL` and the `alerts` migration to share history across devices.
+- The Android APK is debug-signed for sideloading. Push notifications while the app is closed are not wired yet.
+- Web Push while the app is closed needs the sender listed in the roadmap.
+
+## Licence
+
+No licence file is included in this repository. This is a private project for personal use only. SIT Intelligence is an independent student tool and is not affiliated with or endorsed by SIT Pune.

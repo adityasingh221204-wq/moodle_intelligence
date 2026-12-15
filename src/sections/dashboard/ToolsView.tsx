@@ -69,7 +69,7 @@ export function ToolsView({
   calendarLoading: boolean
   calendarSaving: boolean
   calendarError: string | null
-  onSaveCalendar: (url: string) => Promise<void>
+  onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
 }) {

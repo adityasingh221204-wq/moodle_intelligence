@@ -78,7 +78,7 @@ export interface MobileDeckProps {
   calendarLoading: boolean
   calendarSaving: boolean
   calendarError: string | null
-  onSaveCalendar: (url: string) => Promise<void>
+  onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
 }
@@ -823,7 +823,7 @@ function You({
   calendarLoading: boolean
   calendarSaving: boolean
   calendarError: string | null
-  onSaveCalendar: (url: string) => Promise<void>
+  onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
 }) {

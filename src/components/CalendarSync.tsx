@@ -25,7 +25,7 @@ export function CalendarSync({
   saving: boolean
   error: string | null
   mobile?: boolean
-  onSave: (url: string) => Promise<void>
+  onSave: (url: string) => Promise<boolean>
   onRemove: () => Promise<void>
   onRefresh: () => void
 }) {
@@ -66,8 +66,8 @@ export function CalendarSync({
       setLocalError('Paste the secret iCal address first.')
       return
     }
-    await onSave(value.trim())
-    setValue('')
+    const ok = await onSave(value.trim())
+    if (ok) setValue('')
   }
 
   return (
@@ -130,12 +130,12 @@ export function CalendarSync({
               onClick={() => void onRemove()}
               aria-label="Remove calendar link"
               className={cx(
-                'grid size-8 shrink-0 place-items-center rounded-full border',
+                'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold',
                 theme.chip,
                 mobile ? 'text-[#9A2A16]' : 'text-[#ffb3a8]',
               )}
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-3" /> Remove
             </button>
           </div>
 
@@ -211,8 +211,8 @@ export function CalendarSync({
                 <li>1. Open calendar.google.com on a computer.</li>
                 <li>2. Click the gear, then Settings.</li>
                 <li>3. On the left, under “Settings for my calendars”, click your calendar.</li>
-                <li>4. Scroll down to “Secret address in iCal format” and click Copy.</li>
-                <li>5. Paste it above.</li>
+                <li>4. Scroll down to “Secret address in iCal format” and copy it.</li>
+                <li>5. Paste it above. The link is private: keep it to yourself.</li>
               </ol>
               <p className={cx('flex items-start gap-2 rounded-lg px-2 py-1.5', theme.tint)}>
                 <TriangleAlert className='mt-0.5 size-3 shrink-0' />

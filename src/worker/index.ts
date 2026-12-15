@@ -39,22 +39,27 @@ type Env = {
 
 type Variables = { vaultMode: 'secret' | 'fallback' }
 
+interface SavedCalendar {
+  url: string
+  savedAt: string
+}
+
+/* The encrypted vault cookie holds the Moodle session and the subscribed
+   calendar link together, so both stay private and go away on sign-out. */
+interface VaultPayload {
+  credentials: Credentials | null
+  calendar: SavedCalendar | null
+}
+
 const app = new Hono<{ Bindings: Env; Variables: Variables }>()
 const COOKIE = 'sip_vault'
-const CALENDAR_COOKIE = 'sip_cal'
+/** Older builds saved the calendar link in its own cookie; still read and then clear it. */
+const LEGACY_CALENDAR_COOKIE = 'sip_cal'
 const MAX_AGE = 60 * 60 * 24 * 30
 
 app.use('/api/*', bodyLimit({ maxSize: 24 * 1024, onError: (c) => c.json({ error: 'Request is too large.' }, 413) }))
 
 app.get('/api/health', (c) => c.json({ ok: true, at: new Date().toISOString() }))
-
-async function readVault(c: { env: Env }): Promise<{ credentials: Credentials | null; key: CryptoKey; mode: 'secret' | 'fallback' }> {
-  const { key, mode } = await vaultKey(c.env)
-  const token = getCookie(c as never, COOKIE)
-  if (!token) return { credentials: null, key, mode }
-  const credentials = await decryptJson<Credentials>(key, token)
-  return { credentials, key, mode }
-}
 
 function cookieOptions(c: { req: { url: string } }) {
   const secure = new URL(c.req.url).protocol === 'https:'
@@ -65,6 +70,32 @@ function cookieOptions(c: { req: { url: string } }) {
     path: '/',
     maxAge: MAX_AGE,
   }
+}
+
+async function readVault(c: { env: Env }): Promise<{
+  credentials: Credentials | null
+  calendar: SavedCalendar | null
+  key: CryptoKey
+  mode: 'secret' | 'fallback'
+}> {
+  const { key, mode } = await vaultKey(c.env)
+  const token = getCookie(c as never, COOKIE)
+  if (!token) return { credentials: null, calendar: null, key, mode }
+  const raw = await decryptJson<Credentials | VaultPayload>(key, token)
+  if (!raw) return { credentials: null, calendar: null, key, mode }
+  // Cookies written before the calendar moved in hold only the credentials.
+  if ('credentials' in raw) {
+    return { credentials: raw.credentials ?? null, calendar: raw.calendar ?? null, key, mode }
+  }
+  return { credentials: raw, calendar: null, key, mode }
+}
+
+async function writeVault(
+  c: { env: Env; req: { url: string } },
+  key: CryptoKey,
+  payload: VaultPayload,
+): Promise<void> {
+  setCookie(c as never, COOKIE, await encryptJson(key, payload), cookieOptions(c))
 }
 
 app.get('/api/session', async (c) => {
@@ -80,6 +111,7 @@ app.get('/api/session', async (c) => {
 })
 
 app.post('/api/login', async (c) => {
+  const existing = await readVault(c)
   const body = (await c.req.json().catch(() => null)) as
     | { username?: string; password?: string }
     | null
@@ -92,9 +124,8 @@ app.post('/api/login', async (c) => {
   const baseUrl = (c.env.MOODLE_BASE_URL ?? 'https://lms.sitpune.edu.in').replace(/\/$/, '')
   try {
     const credentials = await login(baseUrl, body.username, body.password)
-    const { key, mode } = await vaultKey(c.env)
-    const token = await encryptJson(key, credentials)
-    setCookie(c, COOKIE, token, cookieOptions(c))
+    const { key, mode } = existing
+    await writeVault(c, key, { credentials, calendar: existing.calendar })
     return c.json(
       {
         ok: true,
@@ -118,25 +149,26 @@ app.post('/api/login', async (c) => {
 
 app.post('/api/logout', (c) => {
   deleteCookie(c, COOKIE, { path: '/' })
+  deleteCookie(c, LEGACY_CALENDAR_COOKIE, { path: '/' })
   return c.json({ ok: true })
 })
 
 app.get('/api/sync', async (c) => {
-  const { credentials, key, mode } = await readVault(c)
+  const { credentials, calendar, key, mode } = await readVault(c)
   if (!credentials) return c.json({ error: 'Sign in to Moodle first.', code: 'unauthenticated' }, 401)
 
   try {
     const snapshot = await scrape(credentials)
     // Persist refreshed cookies (Moodle rotates MoodleSession silently).
     const refreshed: Credentials = { ...credentials, savedAt: new Date().toISOString() }
-    setCookie(c, COOKIE, await encryptJson(key, refreshed), cookieOptions(c))
+    await writeVault(c, key, { credentials: refreshed, calendar })
     return c.json({ ...snapshot, vault: mode }, 200, { 'cache-control': 'no-store' })
   } catch (error) {
     if (error instanceof MoodleError && error.code === 'session') {
       try {
         const fresh = await login(credentials.baseUrl, credentials.username, credentials.password)
         const snapshot = await scrape(fresh)
-        setCookie(c, COOKIE, await encryptJson(key, fresh), cookieOptions(c))
+        await writeVault(c, key, { credentials: fresh, calendar })
         return c.json({ ...snapshot, vault: mode, refreshed: true }, 200, { 'cache-control': 'no-store' })
       } catch (retry) {
         if (retry instanceof MoodleError) {
@@ -155,23 +187,31 @@ app.get('/api/sync', async (c) => {
 
 /* ----------------------------- calendar feed ---------------------------- */
 
-interface SavedCalendar {
-  url: string
-  savedAt: string
-}
-
-async function readCalendar(c: { env: Env }): Promise<{ saved: SavedCalendar | null; key: CryptoKey }> {
-  const { key } = await vaultKey(c.env)
-  const token = getCookie(c as never, CALENDAR_COOKIE)
-  if (!token) return { saved: null, key }
-  const saved = await decryptJson<SavedCalendar>(key, token)
-  if (!saved || typeof saved.url !== 'string') return { saved: null, key }
-  return { saved, key }
+async function readCalendar(c: { env: Env }): Promise<{
+  saved: SavedCalendar | null
+  key: CryptoKey
+  credentials: Credentials | null
+}> {
+  const vault = await readVault(c)
+  if (vault.calendar) return { saved: vault.calendar, key: vault.key, credentials: vault.credentials }
+  const legacy = getCookie(c as never, LEGACY_CALENDAR_COOKIE)
+  if (legacy) {
+    const old = await decryptJson<SavedCalendar>(vault.key, legacy)
+    if (old && typeof old.url === 'string') {
+      return { saved: old, key: vault.key, credentials: vault.credentials }
+    }
+  }
+  return { saved: null, key: vault.key, credentials: vault.credentials }
 }
 
 app.get('/api/calendar', async (c) => {
-  const { saved } = await readCalendar(c)
+  const { saved, key, credentials } = await readCalendar(c)
   if (!saved) return c.json({ connected: false, events: [] }, 200, { 'cache-control': 'no-store' })
+  if (getCookie(c, LEGACY_CALENDAR_COOKIE)) {
+    // Move an old separate cookie into the vault on the first read.
+    await writeVault(c, key, { credentials, calendar: saved })
+    deleteCookie(c, LEGACY_CALENDAR_COOKIE, { path: '/' })
+  }
 
   const cached = cachedFeed(saved.url)
   if (cached) return c.json({ ...cached, cached: true }, 200, { 'cache-control': 'no-store' })
@@ -202,9 +242,10 @@ app.post('/api/calendar', async (c) => {
 
   try {
     const feed = await fetchCalendar(cleaned.url)
-    const { key } = await vaultKey(c.env)
+    const { key, credentials } = await readVault(c)
     const saved: SavedCalendar = { url: cleaned.url, savedAt: new Date().toISOString() }
-    setCookie(c, CALENDAR_COOKIE, await encryptJson(key, saved), cookieOptions(c))
+    await writeVault(c, key, { credentials, calendar: saved })
+    deleteCookie(c, LEGACY_CALENDAR_COOKIE, { path: '/' })
     return c.json(feed, 200, { 'cache-control': 'no-store' })
   } catch (error) {
     const message = error instanceof Error && error.message !== BAD_LINK ? error.message : BAD_LINK
@@ -213,9 +254,14 @@ app.post('/api/calendar', async (c) => {
 })
 
 app.post('/api/calendar/remove', async (c) => {
-  const { saved } = await readCalendar(c)
+  const { saved, key, credentials } = await readCalendar(c)
   if (saved) forgetFeed(saved.url)
-  deleteCookie(c, CALENDAR_COOKIE, { path: '/' })
+  deleteCookie(c, LEGACY_CALENDAR_COOKIE, { path: '/' })
+  if (credentials) {
+    await writeVault(c, key, { credentials, calendar: null })
+  } else {
+    deleteCookie(c, COOKIE, { path: '/' })
+  }
   return c.json({ ok: true, connected: false }, 200, { 'cache-control': 'no-store' })
 })
 
