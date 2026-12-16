@@ -92,11 +92,11 @@ export function WorkView({
         {urgent.length > 0 ? (
           <div className="mt-5 grid gap-3 md:grid-cols-2">
             {urgent.map(({ assignment, hoursLeft, bucket }) => (
-              <div key={assignment.id} className="relative overflow-hidden rounded-2xl border border-[#ff6f59]/25 bg-[#ff6f59]/[0.06] p-4">
-                <div className="absolute -right-8 -top-8 size-24 rounded-full bg-[#ff6f59]/20 blur-2xl" />
+              <div key={assignment.id} className="relative overflow-hidden rounded-2xl border border-[#e03131]/25 bg-[#e03131]/[0.06] p-4">
+                <div className="absolute -right-8 -top-8 size-24 rounded-full bg-[#e03131]/20 blur-2xl" />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#ffb3a8]">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#f2efe8]">
                       {bucket}h escalation · {assignment.kind}
                     </p>
                     <p className="mt-1.5 truncate text-[13.5px] text-ink">{assignment.name}</p>
@@ -164,7 +164,7 @@ export function WorkView({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {assignment.grade ? <span className="private font-mono text-[11px] text-[#d3c2ff]">{assignment.grade}</span> : null}
+              {assignment.grade ? <span className="private font-mono text-[11px] text-[#f2efe8]">{assignment.grade}</span> : null}
               <Pill tone={statusTone[assignment.status]}>{statusLabel[assignment.status]}</Pill>
               <span className="hidden w-28 text-right font-mono text-[10px] text-muted sm:block">
                 {countdown(assignment.dueAt, now)}
@@ -248,8 +248,8 @@ export function FocusRoom({
             />
             <defs>
               <linearGradient id="focus-grad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#8b5cff" />
-                <stop offset="1" stopColor="#38e8ff" />
+                <stop offset="0" stopColor="#e03131" />
+                <stop offset="1" stopColor="#f2efe8" />
               </linearGradient>
             </defs>
           </svg>
@@ -284,11 +284,11 @@ export function FocusRoom({
           <p className="flex items-center gap-2 text-[12.5px] text-ink">
             {assignment?.status === 'submitted' || assignment?.status === 'graded' ? (
               <>
-                <CheckCircle2 className="size-4 text-[#4ade80]" /> {assignment?.status}
+                <CheckCircle2 className="size-4 text-[#f2efe8]" /> {assignment?.status}
               </>
             ) : (
               <>
-                <AlarmClock className="size-4 text-[#ff6f59]" />{' '}
+                <AlarmClock className="size-4 text-[#e03131]" />{' '}
                 {assignment ? statusLabel[assignment.status] : ''}
               </>
             )}

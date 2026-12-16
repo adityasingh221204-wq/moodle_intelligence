@@ -24,7 +24,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   TriangleAlert,
-  User,
 } from 'lucide-react'
 
 import type { Assignment, CourseAttendance, MoodleSnapshot, SessionState } from '../../shared/types'
@@ -44,6 +43,9 @@ import { CalendarPanel } from '../../components/CalendarPanel'
 import { MoodleHub } from '../../components/MoodleHub'
 import { openNotificationSettings } from '../../lib/notify'
 import { cx } from '../../lib/cx'
+import { MobileDock, NextClassChip, type AccessKey } from '../../components/AccessBar'
+import { AboutCard } from '../../components/AboutCard'
+import { APP_VERSION, APP_VERSION_LABEL } from '../../lib/version'
 
 /*
   The phone app screen. Deliberately not the website: paper surfaces, chunky
@@ -51,7 +53,13 @@ import { cx } from '../../lib/cx'
   deck. Same live data, same Worker API, different shape for a thumb.
 */
 
-type Tab = 'home' | 'work' | 'calendar' | 'updates' | 'you'
+type Tab = 'home' | 'timetable' | 'work' | 'calendar' | 'updates' | 'you'
+
+function initialMobileTab(): Tab {
+  const raw = new URLSearchParams(window.location.search).get('tab')
+  if (raw === 'timetable' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'you') return raw
+  return 'home'
+}
 
 export interface MobileDeckProps {
   session: (SessionState & { vault: 'secret' | 'fallback' }) | null
@@ -90,28 +98,22 @@ export interface MobileDeckProps {
   timetablePanel: TimetablePanelProps
 }
 
-const paper = 'bg-[#F4F1E8]'
-const card = 'rounded-[26px] border border-[#E1DBCD] bg-white'
-const ink = 'text-[#14130F]'
-const soft = 'text-[#6E6A5E]'
+const paper = 'bg-[#f2efe8]'
+const card = 'rounded-[26px] border border-[#0a0a0a] bg-white'
+const ink = 'text-[#0a0a0a]'
+const soft = 'text-[#56524a]'
 
-const tabBar: { key: Tab; label: string; icon: typeof Inbox }[] = [
-  { key: 'home', label: 'Home', icon: Inbox },
-  { key: 'work', label: 'Work', icon: CalendarClock },
-  { key: 'calendar', label: 'Dates', icon: CalendarDays },
-  { key: 'updates', label: 'Updates', icon: Megaphone },
-  { key: 'you', label: 'You', icon: User },
-]
 
 function toneFor(percent: number | null, target: number) {
-  if (percent === null) return { text: '#6E6A5E', chip: 'bg-[#EDE8DA] text-[#6E6A5E]', bar: '#B9B2A0', label: 'No data' }
-  if (percent >= target * 100) return { text: '#155E43', chip: 'bg-[#DFF5E6] text-[#155E43]', bar: '#18A06F', label: 'Safe' }
-  if (percent >= target * 100 - 8) return { text: '#8A4B08', chip: 'bg-[#FFEBC7] text-[#8A4B08]', bar: '#F2A93B', label: 'Watch' }
-  return { text: '#9A2A16', chip: 'bg-[#FFE0D8] text-[#9A2A16]', bar: '#FF5E3A', label: 'At risk' }
+  if (percent === null) return { text: '#56524a', chip: 'bg-[#e9e5dc] text-[#56524a]', bar: '#6f6a60', label: 'No data' }
+  if (percent >= target * 100) return { text: '#0a0a0a', chip: 'bg-[#e9e5dc] text-[#0a0a0a]', bar: '#0a0a0a', label: 'Safe' }
+  if (percent >= target * 100 - 8) return { text: '#0a0a0a', chip: 'bg-[#e9e5dc] text-[#0a0a0a]', bar: '#0a0a0a', label: 'Watch' }
+  return { text: '#e03131', chip: 'bg-[#f3d9d6] text-[#e03131]', bar: '#e03131', label: 'At risk' }
 }
 
 export function MobileDeck(props: MobileDeckProps) {
-  const [tab, setTab] = useState<Tab>('home')
+  const [tab, setTab] = useState<Tab>(initialMobileTab)
+  const [calendarAnchor, setCalendarAnchor] = useState<'dates' | 'calendar'>('dates')
   const { session, data, status, privacy, target } = props
   const signedIn = Boolean(session?.authenticated)
 
@@ -125,11 +127,51 @@ export function MobileDeck(props: MobileDeckProps) {
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
   const greeting = displayNameOf(props.profile, session).split(' ')[0]
 
-  // The phone app is light; the site is obsidian. Keep the system bar in step.
+  const openAccess = (key: AccessKey) => {
+    const scrollTo = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 110)
+    if (key === 'today') {
+      setTab('home')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'timetable') {
+      setTab('timetable')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'work') {
+      setTab('work')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'dates') {
+      setCalendarAnchor('dates')
+      setTab('calendar')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'calendar') {
+      setCalendarAnchor('calendar')
+      setTab('calendar')
+      scrollTo('mobile-calendar')
+    } else {
+      setTab('you')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  const dockActive: AccessKey | null =
+    tab === 'home'
+      ? 'today'
+      : tab === 'timetable'
+        ? 'timetable'
+        : tab === 'work'
+          ? 'work'
+          : tab === 'calendar'
+            ? calendarAnchor === 'calendar'
+              ? 'calendar'
+              : 'dates'
+            : tab === 'you'
+              ? 'you'
+              : null
+
+  // The phone app is bone paper; the site header is near-black. Keep the system bar in step.
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]')
     const previous = meta?.getAttribute('content') ?? null
-    meta?.setAttribute('content', '#F4F1E8')
+    meta?.setAttribute('content', '#f2efe8')
     return () => {
       if (previous) meta?.setAttribute('content', previous)
     }
@@ -139,7 +181,7 @@ export function MobileDeck(props: MobileDeckProps) {
     <div className={cx('min-h-[100svh] font-sans', paper, privacy && 'privacy-on')}>
       <div className="mx-auto flex min-h-[100svh] w-full max-w-[520px] flex-col pb-[calc(96px+env(safe-area-inset-bottom))]">
         <header className="flex items-center gap-2.5 px-5 pt-[calc(14px+env(safe-area-inset-top))]">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#14130F] text-[10px] font-bold tracking-wide text-[#D8FF4F]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#0a0a0a] text-[10px] font-bold tracking-wide text-[#e03131]">
             SIT
           </span>
           <div className="min-w-0 flex-1">
@@ -153,7 +195,7 @@ export function MobileDeck(props: MobileDeckProps) {
             onClick={props.onSync}
             disabled={!signedIn || status === 'syncing'}
             aria-label="Sync now"
-            className="grid size-10 place-items-center rounded-full border border-[#E1DBCD] bg-white text-[#14130F] disabled:opacity-40"
+            className="grid size-10 place-items-center rounded-full border border-[#0a0a0a] bg-white text-[#0a0a0a] disabled:opacity-40"
           >
             <RefreshCw className={cx('size-4', status === 'syncing' && 'animate-spin')} />
           </button>
@@ -161,16 +203,27 @@ export function MobileDeck(props: MobileDeckProps) {
             type="button"
             onClick={props.onBell}
             aria-label={`Alerts, ${props.unread} unread`}
-            className="relative grid size-10 place-items-center rounded-full border border-[#E1DBCD] bg-white text-[#14130F]"
+            className="relative grid size-10 place-items-center rounded-full border border-[#0a0a0a] bg-white text-[#0a0a0a]"
           >
             <Bell className="size-4" />
             {props.unread > 0 ? (
-              <span className="absolute -right-1 -top-1 grid min-w-[18px] place-items-center rounded-full bg-[#FF5E3A] px-1 text-[10px] font-bold text-white">
+              <span className="absolute -right-1 -top-1 grid min-w-[18px] place-items-center rounded-full bg-[#e03131] px-1 text-[10px] font-bold text-white">
                 {props.unread > 9 ? '9+' : props.unread}
               </span>
             ) : null}
           </button>
         </header>
+
+        <div className="px-5 pt-3">
+          <NextClassChip
+            classes={props.timetablePanel.store.classes}
+            batch={props.timetablePanel.store.batch}
+            onClick={() => {
+              setTab('timetable')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          />
+        </div>
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.main
@@ -205,16 +258,44 @@ export function MobileDeck(props: MobileDeckProps) {
               />
             ) : null}
 
+            {tab === 'timetable' ? (
+              <div id="timetable" className="space-y-4">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">02 / TIMETABLE</p>
+                  <h1 className="mt-1 font-display text-[42px] leading-none text-[#0a0a0a]">Timetable</h1>
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#56524a]">
+                    Real SIT master Excel upload, batch labs and the sheet picker. The same timetable that drives Today.
+                  </p>
+                </div>
+                <TodayCard
+                  classes={props.timetablePanel.store.classes}
+                  batch={props.timetablePanel.store.batch}
+                  moodleEvents={data?.calendarEvents ?? []}
+                  uploading={props.timetablePanel.uploading}
+                  result={props.timetablePanel.result}
+                  onFile={props.timetablePanel.onFile}
+                  goCalendar={() => setTab('calendar')}
+                  goTimetable={() => document.getElementById('timetable-upload')?.scrollIntoView({ behavior: 'smooth' })}
+                />
+                <div id="timetable-upload" className="scroll-mt-24">
+                  <TimetableUpload {...props.timetablePanel} mobile />
+                </div>
+              </div>
+            ) : null}
+
             {tab === 'work' ? <Work assignments={data?.assignments ?? []} onFocus={props.onFocus} /> : null}
 
             {tab === 'calendar' ? (
-              <CalendarPanel
-                snapshot={data}
-                mobile
-                feed={props.calendarFeed?.events ?? []}
-                timetable={props.timetablePanel.store.classes}
-                batch={props.timetablePanel.store.batch}
-              />
+              <div id="mobile-dates" className="scroll-mt-24">
+                <CalendarPanel
+                  snapshot={data}
+                  mobile
+                  feed={props.calendarFeed?.events ?? []}
+                  timetable={props.timetablePanel.store.classes}
+                  batch={props.timetablePanel.store.batch}
+                />
+                <span id="mobile-calendar" className="block scroll-mt-28" aria-hidden />
+              </div>
             ) : null}
 
             {tab === 'updates' ? (
@@ -252,40 +333,14 @@ export function MobileDeck(props: MobileDeckProps) {
                 onRemoveCalendar={props.onRemoveCalendar}
                 onRefreshCalendar={props.onRefreshCalendar}
                 timetablePanel={props.timetablePanel}
+                onUpdates={() => setTab('updates')}
               />
             ) : null}
           </motion.main>
         </AnimatePresence>
       </div>
 
-      <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E1DBCD] bg-[#F4F1E8]/95 backdrop-blur-xl"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div className="mx-auto flex w-full max-w-[520px] items-stretch gap-1 px-3 py-2">
-          {tabBar.map(({ key, label, icon: Icon }) => {
-            const active = tab === key
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                aria-current={active ? 'page' : undefined}
-                className={cx(
-                  'relative flex h-14 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] transition-colors',
-                  active ? 'bg-[#14130F] text-white' : 'text-[#6E6A5E]',
-                )}
-              >
-                <Icon className="size-[19px]" strokeWidth={active ? 2.2 : 1.8} />
-                {label}
-                {key === 'work' && urgencyQueue(data?.assignments ?? []).length > 0 ? (
-                  <span className="absolute right-3 top-2.5 size-1.5 rounded-full bg-[#FF5E3A]" />
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      <MobileDock active={dockActive} onSelect={openAccess} badgeKeys={{ work: urgencyQueue(data?.assignments ?? []).length > 0 }} />
     </div>
   )
 }
@@ -336,9 +391,9 @@ function Home({
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-56 animate-pulse rounded-[26px] bg-[#EAE5D8]" />
-        <div className="h-20 animate-pulse rounded-[26px] bg-[#EAE5D8]" />
-        <div className="h-20 animate-pulse rounded-[26px] bg-[#EAE5D8]" />
+        <div className="h-56 animate-pulse rounded-[26px] bg-[#e6e1d5]" />
+        <div className="h-20 animate-pulse rounded-[26px] bg-[#e6e1d5]" />
+        <div className="h-20 animate-pulse rounded-[26px] bg-[#e6e1d5]" />
       </div>
     )
   }
@@ -346,15 +401,15 @@ function Home({
   if (!signedIn && !data) {
     return (
       <div className="pt-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E1DBCD] bg-white px-3 py-1.5 text-[11px] font-medium text-[#14130F]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0a0a0a] bg-white px-3 py-1.5 text-[11px] font-medium text-[#0a0a0a]">
           <ShieldCheck className="size-3.5" /> No sample data, ever
         </span>
-        <h1 className="mt-5 text-[40px] font-semibold leading-[0.95] tracking-[-0.03em] text-[#14130F]">
+        <h1 className="mt-5 text-[40px] font-semibold leading-[0.95] tracking-[-0.03em] text-[#0a0a0a]">
           Your attendance,
           <br />
           <span className="font-display text-[46px] italic font-normal tracking-[-0.01em]">without the guesswork.</span>
         </h1>
-        <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-[#6E6A5E]">
+        <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-[#56524a]">
           Sign in to the SIT Moodle portal once. The app reads your real classes, deadlines and notices, then tells you
           how many you can still miss.
         </p>
@@ -362,7 +417,7 @@ function Home({
         <button
           type="button"
           onClick={onSignIn}
-          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-[20px] bg-[#14130F] text-[15.5px] font-semibold text-white active:scale-[0.99]"
+          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-[20px] bg-[#0a0a0a] text-[15.5px] font-semibold text-white active:scale-[0.99]"
         >
           <LogIn className="size-5" /> Connect Moodle
         </button>
@@ -373,11 +428,11 @@ function Home({
             { icon: SlidersHorizontal, title: 'Your own margin', body: 'Set 75% or any target, and see the bunks you have left.' },
             { icon: Eye, title: 'Private by default', body: 'The session is sealed on the server, not kept in a database.' },
           ].map(({ icon: Icon, title, body }) => (
-            <div key={title} className="flex gap-3 rounded-[20px] border border-[#E1DBCD] bg-white p-4">
-              <Icon className="mt-0.5 size-[18px] shrink-0 text-[#4B31E8]" />
+            <div key={title} className="flex gap-3 rounded-[20px] border border-[#0a0a0a] bg-white p-4">
+              <Icon className="mt-0.5 size-[18px] shrink-0 text-[#0a0a0a]" />
               <div>
-                <p className="text-[14px] font-semibold text-[#14130F]">{title}</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#6E6A5E]">{body}</p>
+                <p className="text-[14px] font-semibold text-[#0a0a0a]">{title}</p>
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#56524a]">{body}</p>
               </div>
             </div>
           ))}
@@ -390,14 +445,14 @@ function Home({
     return (
       <div className="pt-4">
         <div className={cx(card, 'p-5')}>
-          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#6E6A5E]">Waiting for the first scan</p>
-          <p className="mt-2 text-[15px] leading-relaxed text-[#14130F]">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#56524a]">Waiting for the first scan</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-[#0a0a0a]">
             You are signed in, but no snapshot has arrived yet. Run a scan to pull your courses.
           </p>
           <button
             type="button"
             onClick={onSync}
-            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-[#14130F] text-[14.5px] font-semibold text-white"
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-[#0a0a0a] text-[14.5px] font-semibold text-white"
           >
             <RefreshCw className="size-4" /> Scan Moodle now
           </button>
@@ -421,7 +476,7 @@ function Home({
         <button
           type="button"
           onClick={onSignIn}
-          className="flex w-full items-center gap-2 rounded-[18px] bg-[#FFEBC7] px-4 py-3 text-left text-[12.5px] leading-snug text-[#6B3C05]"
+          className="flex w-full items-center gap-2 rounded-[18px] bg-[#e9e5dc] px-4 py-3 text-left text-[12.5px] leading-snug text-[#0a0a0a]"
         >
           <TriangleAlert className="size-4 shrink-0" />
           Offline copy. Tap to sign in and refresh from Moodle.
@@ -429,7 +484,7 @@ function Home({
       ) : null}
 
       {error ? (
-        <div className="flex items-center gap-2 rounded-[18px] bg-[#FFE0D8] px-4 py-3 text-[12.5px] text-[#9A2A16]">
+        <div className="flex items-center gap-2 rounded-[18px] bg-[#f3d9d6] px-4 py-3 text-[12.5px] text-[#e03131]">
           <TriangleAlert className="size-4 shrink-0" />
           <span className="flex-1">{error}</span>
           <button type="button" onClick={onRetry} className="font-semibold underline">
@@ -450,7 +505,7 @@ function Home({
         goTimetable={goYou}
       />
 
-      <section className="relative overflow-hidden rounded-[30px] bg-[#14130F] p-5 text-white">
+      <section className="relative overflow-hidden rounded-[30px] bg-[#0a0a0a] p-5 text-white">
         <div className="flex items-start justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">Attendance</p>
           <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-medium text-white/70">
@@ -459,10 +514,10 @@ function Home({
         </div>
 
         <div className="mt-1 flex items-end gap-1">
-          <span className="font-display text-[68px] leading-[0.9] tracking-[-0.03em] text-[#D8FF4F]">
+          <span className="font-display text-[68px] leading-[0.9] tracking-[-0.03em] text-[#e03131]">
             {percent === null ? '—' : percent.toFixed(0)}
           </span>
-          <span className="mb-2 font-display text-[26px] leading-none text-[#D8FF4F]/80">%</span>
+          <span className="mb-2 font-display text-[26px] leading-none text-[#e03131]/80">%</span>
         </div>
         <p className="mt-1 text-[12.5px] text-white/60">
           {totals.attended} of {totals.total} marked classes
@@ -478,13 +533,13 @@ function Home({
               style={{
                 background:
                   session.status === 'present'
-                    ? '#D8FF4F'
+                    ? '#e03131'
                     : session.status === 'late'
-                      ? '#7FD8FF'
+                      ? '#f2efe8'
                       : session.status === 'absent'
-                        ? '#FF5E3A'
+                        ? '#e03131'
                         : session.status === 'excused'
-                          ? '#9F8CFF'
+                          ? '#e03131'
                           : 'rgba(255,255,255,0.16)',
               }}
             />
@@ -492,7 +547,7 @@ function Home({
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <div className="rounded-[20px] bg-[#D8FF4F] px-4 py-3 text-[#14130F]">
+          <div className="rounded-[20px] bg-[#e03131] px-4 py-3 text-[#0a0a0a]">
             <p className="text-[34px] font-semibold leading-none">{totals.safeBunks}</p>
             <p className="mt-1 text-[11.5px] font-medium leading-tight">safe bunks left</p>
           </div>
@@ -541,7 +596,7 @@ function Home({
                     </span>
                   </div>
                 </div>
-                <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#EFEADC]">
+                <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#d0cabd]">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${Math.min(100, stats.percent ?? 0)}%`, background: t.bar }}
@@ -565,7 +620,7 @@ function Home({
         <>
           <div className="flex items-center justify-between px-1 pt-4">
             <h2 className={cx('text-[16px] font-semibold', ink)}>Next due</h2>
-            <button type="button" onClick={goWork} className="flex items-center gap-1 text-[12px] font-semibold text-[#4B31E8]">
+            <button type="button" onClick={goWork} className="flex items-center gap-1 text-[12px] font-semibold text-[#0a0a0a]">
               All work <ArrowRight className="size-3.5" />
             </button>
           </div>
@@ -588,11 +643,11 @@ function Home({
           onClick={goCalendar}
           className={cx(card, 'flex w-full items-center gap-3 p-4 text-left active:scale-[0.995]')}
         >
-          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#E8EEFF] text-[#2D6BF0]">
+          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#f2efe8] text-[#0a0a0a]">
             <CalendarDays className="size-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6E6A5E]">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#56524a]">
               Next on calendar · {new Date(nextEvent.at).toLocaleDateString([], { day: 'numeric', month: 'short' })},{' '}
               {eventTimeLabel(nextEvent)}
             </span>
@@ -601,7 +656,7 @@ function Home({
               {nextEvent.location || nextEvent.course}
             </span>
           </span>
-          <ArrowRight className="size-4 shrink-0 text-[#B9B2A0]" />
+          <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
         </button>
       ) : null}
 
@@ -629,11 +684,11 @@ function DeadlineCard({
     <button
       type="button"
       onClick={onFocus}
-      className={cx('relative w-full overflow-hidden rounded-[22px] border p-4 text-left active:scale-[0.995]', urgent ? 'border-[#FF5E3A]/40 bg-[#FFF3EF]' : 'border-[#E1DBCD] bg-white')}
+      className={cx('relative w-full overflow-hidden rounded-[22px] border p-4 text-left active:scale-[0.995]', urgent ? 'border-[#e03131]/40 bg-[#f2efe8]' : 'border-[#0a0a0a] bg-white')}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={cx('truncate text-[10.5px] font-semibold uppercase tracking-[0.14em]', urgent ? 'text-[#9A2A16]' : 'text-[#6E6A5E]')}>
+          <p className={cx('truncate text-[10.5px] font-semibold uppercase tracking-[0.14em]', urgent ? 'text-[#e03131]' : 'text-[#56524a]')}>
             {hoursLeft === null
               ? `No date · ${assignment.courseName}`
               : hoursLeft < 0
@@ -649,7 +704,7 @@ function DeadlineCard({
               : 'Moodle shows no due date'}
           </p>
         </div>
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#14130F] text-white">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-white">
           <ArrowUpRight className="size-4" />
         </span>
       </div>
@@ -693,7 +748,7 @@ function Work({ assignments, onFocus }: { assignments: Assignment[]; onFocus: (a
         <section key={group.key} className="space-y-2.5">
           <div className="flex items-center gap-2">
             <h2 className={cx('text-[13px] font-semibold uppercase tracking-[0.12em]', soft)}>{group.title}</h2>
-            <span className="rounded-full bg-[#14130F] px-1.5 py-0.5 text-[10px] font-semibold text-white">{group.rows.length}</span>
+            <span className="rounded-full bg-[#0a0a0a] px-1.5 py-0.5 text-[10px] font-semibold text-white">{group.rows.length}</span>
           </div>
           {group.rows.map((assignment) => (
             <DeadlineCard
@@ -728,7 +783,7 @@ function Updates({
     <div className="space-y-4">
       <h1 className={cx('text-[28px] font-semibold leading-tight tracking-[-0.02em]', ink)}>Updates</h1>
 
-      <div className="flex rounded-full bg-[#EAE5D8] p-1">
+      <div className="flex rounded-full bg-[#e6e1d5] p-1">
         {(['notices', 'files'] as const).map((key) => (
           <button
             key={key}
@@ -736,7 +791,7 @@ function Updates({
             onClick={() => setTab(key)}
             className={cx(
               'h-9 flex-1 rounded-full text-[13px] font-semibold capitalize transition-colors',
-              tab === key ? 'bg-white text-[#14130F] shadow-sm' : 'text-[#6E6A5E]',
+              tab === key ? 'bg-white text-[#0a0a0a] shadow-sm' : 'text-[#56524a]',
             )}
           >
             {key} ({key === 'notices' ? announcements.length : resources.length})
@@ -757,7 +812,7 @@ function Updates({
                 rel="noreferrer"
                 className={cx(card, 'block p-4 active:scale-[0.995]')}
               >
-                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#4B31E8]">{item.courseName}</p>
+                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0a0a0a]">{item.courseName}</p>
                 <p className={cx('mt-1.5 text-[14.5px] font-semibold leading-snug', ink)}>{item.title}</p>
                 {item.excerpt ? <p className={cx('mt-1 line-clamp-3 text-[12.5px] leading-relaxed', soft)}>{item.excerpt}</p> : null}
                 <p className={cx('mt-2 text-[11px]', soft)}>
@@ -778,9 +833,9 @@ function Updates({
               href={item.url}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-3 rounded-[20px] border border-[#E1DBCD] bg-white p-3.5"
+              className="flex items-center gap-3 rounded-[20px] border border-[#0a0a0a] bg-white p-3.5"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#EFEADC] text-[#14130F]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
                 <FileText className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
@@ -789,7 +844,7 @@ function Updates({
                   {item.kind} · {item.courseName}
                 </span>
               </span>
-              <ArrowUpRight className="size-4 shrink-0 text-[#6E6A5E]" />
+              <ArrowUpRight className="size-4 shrink-0 text-[#56524a]" />
             </a>
           ))}
         </div>
@@ -830,6 +885,7 @@ function You({
   onRemoveCalendar,
   onRefreshCalendar,
   timetablePanel,
+  onUpdates,
 }: {
   session: (SessionState & { vault: 'secret' | 'fallback' }) | null
   target: number
@@ -860,6 +916,7 @@ function You({
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
   timetablePanel: TimetablePanelProps
+  onUpdates: () => void
 }) {
   const name = displayNameOf(profile, session)
   return (
@@ -868,7 +925,7 @@ function You({
 
       <div className={cx(card, 'p-4')}>
         <div className="flex items-center gap-3.5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#14130F] text-[15px] font-semibold text-[#D8FF4F]">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#e03131]">
             {initialsOf(name) || '?'}
           </span>
           <div className="min-w-0 flex-1">
@@ -883,7 +940,7 @@ function You({
           <button
             type="button"
             onClick={onEditProfile}
-            className="mt-3.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] border border-[#E1DBCD] bg-[#FBFAF4] text-[13px] font-semibold text-[#14130F]"
+            className="mt-3.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] border border-[#0a0a0a] bg-[#f2efe8] text-[13px] font-semibold text-[#0a0a0a]"
           >
             <Pencil className="size-3.5" /> Edit profile
           </button>
@@ -895,7 +952,7 @@ function You({
           <span
             className={cx(
               'grid size-9 shrink-0 place-items-center rounded-[12px]',
-              prefs.live && permission === 'granted' ? 'bg-[#DFF5E6] text-[#155E43]' : 'bg-[#EFEADC] text-[#6E6A5E]',
+              prefs.live && permission === 'granted' ? 'bg-[#e9e5dc] text-[#0a0a0a]' : 'bg-[#d0cabd] text-[#56524a]',
             )}
           >
             <Radio className="size-4" />
@@ -917,18 +974,18 @@ function You({
           <Switch checked={prefs.live} onChange={(value) => onPrefs({ ...prefs, live: value })} label="Realtime alerts" />
         </div>
         {permission === 'denied' ? (
-          <div className="mt-3 rounded-[14px] bg-[#FFE0D8] px-3.5 py-2.5">
-            <p className="flex items-start gap-2 text-[12px] font-semibold text-[#9A2A16]">
+          <div className="mt-3 rounded-[14px] bg-[#f3d9d6] px-3.5 py-2.5">
+            <p className="flex items-start gap-2 text-[12px] font-semibold text-[#e03131]">
               <BellOff className="mt-0.5 size-3.5 shrink-0" /> Phone notifications are off for this app
             </p>
-            <p className="mt-1 text-[11px] leading-snug text-[#9A2A16]/85">
+            <p className="mt-1 text-[11px] leading-snug text-[#e03131]/85">
               Alerts still show in the in-app list. To get them on your phone, turn on “Allow notifications” for SIT
               Intelligence in phone settings.
             </p>
             <button
               type="button"
               onClick={() => void openNotificationSettings()}
-              className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#14130F] text-[12.5px] font-semibold text-white"
+              className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0a0a0a] text-[12.5px] font-semibold text-white"
             >
               <Settings2 className="size-3.5" /> Open notification settings
             </button>
@@ -937,12 +994,12 @@ function You({
           <button
             type="button"
             onClick={onAskPermission}
-            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#14130F] text-[12.5px] font-semibold text-white"
+            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0a0a0a] text-[12.5px] font-semibold text-white"
           >
             <BellRing className="size-3.5" /> Allow notifications
           </button>
         ) : null}
-        <div className="mt-3 border-t border-[#EFEADC] pt-1">
+        <div className="mt-3 border-t border-[#d0cabd] pt-1">
           <SmallToggle
             label="Deadlines & grades"
             checked={prefs.assignments}
@@ -977,7 +1034,7 @@ function You({
               onClick={() => onTarget(value)}
               className={cx(
                 'h-11 rounded-[14px] text-[13.5px] font-semibold transition-colors',
-                Math.abs(target - value) < 0.001 ? 'bg-[#14130F] text-white' : 'bg-[#EFEADC] text-[#14130F]',
+                Math.abs(target - value) < 0.001 ? 'bg-[#0a0a0a] text-white' : 'bg-[#d0cabd] text-[#0a0a0a]',
               )}
             >
               {Math.round(value * 100)}%
@@ -996,7 +1053,7 @@ function You({
             href={baseUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#4B31E8]"
+            className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#0a0a0a]"
           >
             Main site <ArrowUpRight className="size-3" />
           </a>
@@ -1017,9 +1074,12 @@ function You({
         onRefresh={onRefreshCalendar}
       />
 
-      <TimetableUpload {...timetablePanel} mobile />
+      <div id="timetable" className="scroll-mt-24">
+        <TimetableUpload {...timetablePanel} mobile />
+      </div>
 
-      <section className={cx(card, 'divide-y divide-[#EFEADC]')}>
+      <section className={cx(card, 'divide-y divide-[#d0cabd]')}>
+        <Row icon={Megaphone} label="Notices & files" hint="Updates from your courses" onClick={onUpdates} />
         <Row icon={privacy ? EyeOff : Eye} label="Privacy blur" hint="Hide numbers in screenshots" onClick={onPrivacy} value={privacy ? 'On' : 'Off'} />
         <Row icon={RefreshCw} label="Sync now" hint={lastSync ? `Last ${new Date(lastSync).toLocaleString()}` : 'Not synced yet'} onClick={onSync} />
         <Row icon={Download} label="Android app" hint="Install or share the APK" onClick={onAndroid} />
@@ -1037,7 +1097,7 @@ function You({
         <button
           type="button"
           onClick={onSignOut}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] border border-[#E1DBCD] bg-white text-[14.5px] font-semibold text-[#9A2A16]"
+          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] border border-[#0a0a0a] bg-white text-[14.5px] font-semibold text-[#e03131]"
         >
           <LogOut className="size-4" /> Sign out
         </button>
@@ -1045,14 +1105,18 @@ function You({
         <button
           type="button"
           onClick={onSignIn}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-[#14130F] text-[14.5px] font-semibold text-white"
+          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-[#0a0a0a] text-[14.5px] font-semibold text-white"
         >
           <LogIn className="size-4" /> Connect Moodle
         </button>
       )}
 
+      <div id="about" className="scroll-mt-24">
+        <AboutCard onPaper />
+      </div>
+
       <p className={cx('pb-2 text-center text-[11px] leading-relaxed', soft)}>
-        SIT Intelligence · your session stays on the server, sealed with AES-256-GCM.
+        SIT Intelligence {APP_VERSION_LABEL} · version {APP_VERSION} · your session stays on the server, sealed with AES-256-GCM.
       </p>
     </div>
   )
@@ -1077,7 +1141,7 @@ function Row({
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#EFEADC] text-[#14130F]">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -1085,7 +1149,7 @@ function Row({
         {hint ? <span className={cx('block truncate text-[11.5px]', soft)}>{hint}</span> : null}
       </span>
       {value ? <span className={cx('text-[12px] font-semibold', soft)}>{value}</span> : null}
-      {onClick ? <ArrowRight className="size-4 shrink-0 text-[#B9B2A0]" /> : null}
+      {onClick ? <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" /> : null}
     </Tag>
   )
 }
@@ -1128,7 +1192,7 @@ function Switch({
       className={cx(
         'relative shrink-0 rounded-full border transition-colors duration-300',
         small ? 'h-5 w-9' : 'h-6 w-11',
-        checked ? 'border-transparent bg-[#14130F]' : 'border-[#D8D2C2] bg-[#E4DED0]',
+        checked ? 'border-transparent bg-[#0a0a0a]' : 'border-[#d6d1c5] bg-[#e6e1d5]',
       )}
     >
       <span
@@ -1136,7 +1200,7 @@ function Switch({
           'absolute top-0.5 rounded-full transition-all duration-300',
           small ? 'size-3.5' : 'size-4.5',
           checked ? (small ? 'left-[18px]' : 'left-[24px]') : 'left-0.5',
-          checked ? 'bg-[#D8FF4F]' : 'bg-white',
+          checked ? 'bg-[#e03131]' : 'bg-white',
         )}
       />
     </button>
@@ -1146,7 +1210,7 @@ function Switch({
 function EmptyBlock({ icon: Icon, title, body }: { icon: typeof Inbox; title: string; body: string }) {
   return (
     <div className={cx(card, 'px-5 py-10 text-center')}>
-      <span className="mx-auto grid size-11 place-items-center rounded-full bg-[#EFEADC] text-[#14130F]">
+      <span className="mx-auto grid size-11 place-items-center rounded-full bg-[#d0cabd] text-[#0a0a0a]">
         <Icon className="size-5" />
       </span>
       <p className={cx('mt-3 text-[15px] font-semibold', ink)}>{title}</p>

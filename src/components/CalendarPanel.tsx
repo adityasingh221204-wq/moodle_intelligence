@@ -42,14 +42,14 @@ import { cx } from '../lib/cx'
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const kindTone: Record<CalendarEvent['kind'], string> = {
-  deadline: '#FF5E3A',
-  quiz: '#8B5CFF',
-  notice: '#18A06F',
-  class: '#2D6BF0',
-  exam: '#C026D3',
-  personal: '#D97706',
+  deadline: '#e03131',
+  quiz: '#e03131',
+  notice: '#0a0a0a',
+  class: '#0a0a0a',
+  exam: '#e03131',
+  personal: '#0a0a0a',
   timetable: TIMETABLE_COLOUR,
-  event: '#DB2777',
+  event: '#e03131',
 }
 
 export function CalendarPanel({
@@ -120,13 +120,13 @@ export function CalendarPanel({
     })
   }
 
-  const soft = mobile ? 'text-[#6E6A5E]' : 'text-muted'
-  const ink = mobile ? 'text-[#14130F]' : 'text-ink'
+  const soft = mobile ? 'text-[#56524a]' : 'text-muted'
+  const ink = mobile ? 'text-[#0a0a0a]' : 'text-ink'
   const cardCls = mobile
-    ? 'rounded-[26px] border border-[#E1DBCD] bg-white'
+    ? 'rounded-[26px] border border-[#0a0a0a] bg-white'
     : 'glass rounded-[22px] border border-white/8'
   const chipCls = mobile
-    ? 'border-[#E1DBCD] bg-white text-[#14130F]'
+    ? 'border-[#0a0a0a] bg-white text-[#0a0a0a]'
     : 'border-white/12 bg-white/[0.04] text-body'
 
   return (
@@ -194,18 +194,18 @@ export function CalendarPanel({
                   'relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[12.5px] transition-colors',
                   isSelected
                     ? mobile
-                      ? 'bg-[#14130F] font-semibold text-white'
+                      ? 'bg-[#0a0a0a] font-semibold text-white'
                       : 'bg-white font-semibold text-black'
                     : outside
                       ? mobile
-                        ? 'text-[#C3BCAA]'
+                        ? 'text-[#6f6a60]'
                         : 'text-white/25'
                       : mobile
-                        ? 'text-[#14130F] hover:bg-[#EFEADC]'
+                        ? 'text-[#0a0a0a] hover:bg-[#d0cabd]'
                         : 'text-body hover:bg-white/[0.06]',
                 )}
               >
-                <span className={cx(isToday && !isSelected && (mobile ? 'text-[#4B31E8]' : 'text-[#c9b8ff]'))}>
+                <span className={cx(isToday && !isSelected && (mobile ? 'text-[#0a0a0a]' : 'text-[#f2efe8]'))}>
                   {date.getDate()}
                 </span>
                 <span className="mt-0.5 flex h-1.5 items-center gap-[3px]">
@@ -225,7 +225,7 @@ export function CalendarPanel({
         <div
           className={cx(
             'mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-3 text-[10.5px]',
-            mobile ? 'border-[#EFEADC]' : 'border-white/8',
+            mobile ? 'border-[#d0cabd]' : 'border-white/8',
             soft,
           )}
         >
@@ -288,7 +288,7 @@ export function CalendarPanel({
                 key={event.id}
                 className={cx(
                   'rounded-[16px] border p-3',
-                  mobile ? 'border-[#EFEADC] bg-[#FBFAF4]' : 'border-white/8 bg-black/25',
+                  mobile ? 'border-[#d0cabd] bg-[#f2efe8]' : 'border-white/8 bg-black/25',
                 )}
               >
                 <div className="flex items-start gap-2.5">
@@ -341,7 +341,7 @@ export function CalendarPanel({
                             className={cx(
                               'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[10.5px] font-medium',
                               chipCls,
-                              mobile ? 'text-[#9A2A16]' : 'text-[#ffb3a8]',
+                              mobile ? 'text-[#e03131]' : 'text-[#f2efe8]',
                             )}
                           >
                             <Trash2 className="size-3" /> Delete

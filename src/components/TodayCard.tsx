@@ -20,19 +20,19 @@ import type { MoodleCalendarEvent } from '../shared/types'
   uploaded sheet or Moodle; nothing is invented.
 */
 
-const ACCENT = '#0EA5A4'
+const ACCENT = '#e03131'
 
 function themeFor(mobile: boolean) {
   return {
-    card: mobile ? 'rounded-[26px] border border-[#E1DBCD] bg-white p-4' : 'glass rounded-[22px] border border-white/8 p-5',
-    ink: mobile ? 'text-[#14130F]' : 'text-ink',
-    soft: mobile ? 'text-[#6E6A5E]' : 'text-muted',
-    faint: mobile ? 'text-[#8B8676]' : 'text-faint',
-    chip: mobile ? 'border-[#E1DBCD] bg-[#FBFAF4] text-[#14130F]' : 'border-white/12 bg-white/[0.04] text-body',
-    row: mobile ? 'border-[#EFEADC] bg-[#FBFAF4]' : 'border-white/8 bg-black/25',
-    primary: mobile ? 'bg-[#14130F] text-white' : 'bg-[linear-gradient(100deg,#c9b8ff,#8b5cff_40%,#38e8ff)] text-[#08060f]',
-    tint: mobile ? 'bg-[#E6F6F5] text-[#0B6B6B]' : 'bg-[#0EA5A4]/15 text-[#7fe3e1]',
-    danger: mobile ? 'text-[#9A2A16]' : 'text-[#ffb3a8]',
+    card: mobile ? 'rounded-[26px] border border-[#0a0a0a] bg-white p-4' : 'glass rounded-[22px] border border-white/8 p-5',
+    ink: mobile ? 'text-[#0a0a0a]' : 'text-ink',
+    soft: mobile ? 'text-[#56524a]' : 'text-muted',
+    faint: mobile ? 'text-[#6f6a60]' : 'text-faint',
+    chip: mobile ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]' : 'border-white/12 bg-white/[0.04] text-body',
+    row: mobile ? 'border-[#d0cabd] bg-[#f2efe8]' : 'border-white/8 bg-black/25',
+    primary: mobile ? 'bg-[#0a0a0a] text-white' : 'bg-[#e03131] text-[#f2efe8]',
+    tint: mobile ? 'bg-[#e9e5dc] text-[#0a0a0a]' : 'bg-[#e03131]/15 text-[#0a0a0a]',
+    danger: mobile ? 'text-[#e03131]' : 'text-[#f2efe8]',
   }
 }
 
@@ -272,12 +272,12 @@ export function TodayCard({
 
       {/* Dated entries from the Moodle calendar */}
       {moodleList.length > 0 ? (
-        <div className={cx('mt-3 border-t pt-3', mobile ? 'border-[#EFEADC]' : 'border-white/8')}>
+        <div className={cx('mt-3 border-t pt-3', mobile ? 'border-[#d0cabd]' : 'border-white/8')}>
           <p className={cx('font-mono text-[10px] uppercase tracking-[0.16em]', theme.faint)}>{moodleLabel}</p>
           <ul className="mt-1.5 space-y-1.5">
             {moodleList.map((event) => (
               <li key={`${event.id}@${event.start}`} className="flex items-start gap-2.5">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: '#DB2777' }} aria-hidden />
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: '#e03131' }} aria-hidden />
                 <span className={cx('w-[76px] shrink-0 font-mono text-[11px]', theme.soft)}>
                   {event.allDay ? 'All day' : clockLabel(event.start)}
                 </span>

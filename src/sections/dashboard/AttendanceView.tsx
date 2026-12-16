@@ -16,10 +16,10 @@ const riskTone: Record<Risk, 'good' | 'warn' | 'bad' | 'neutral'> = {
 }
 
 const dotColor: Record<string, string> = {
-  present: 'bg-[#4ade80]',
-  late: 'bg-[#38e8ff]',
-  absent: 'bg-[#ff6f59]',
-  excused: 'bg-[#8b5cff]',
+  present: 'bg-[#f2efe8]',
+  late: 'bg-[#f2efe8]',
+  absent: 'bg-[#e03131]',
+  excused: 'bg-[#e03131]',
   unmarked: 'bg-white/15',
 }
 
@@ -98,7 +98,7 @@ export function AttendanceView({
                     className={cx(
                       'h-8 flex-1 rounded-lg border font-mono text-[11px] transition-colors',
                       Math.abs(target - value) < 0.001
-                        ? 'border-transparent bg-[linear-gradient(100deg,#8b5cff,#38e8ff)] text-black'
+                        ? 'border-transparent bg-[#e03131] text-black'
                         : 'border-white/12 text-muted hover:border-white/25 hover:text-ink',
                     )}
                   >
@@ -110,7 +110,7 @@ export function AttendanceView({
           </div>
         </div>
         {totals.pending > 0 ? (
-          <p className="mt-6 flex items-start gap-2 rounded-xl border border-[#ffbc5c]/25 bg-[#ffbc5c]/[0.07] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#ffd69a]">
+          <p className="mt-6 flex items-start gap-2 rounded-xl border border-[#f2efe8]/25 bg-[#f2efe8]/[0.07] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#f2efe8]">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
             {totals.pending} conducted sessions are not marked yet. They are excluded from both percentages, so the
             number can still move when the faculty updates them.
@@ -134,7 +134,7 @@ export function AttendanceView({
 }
 
 function Metric({ label, value, unit, tone }: { label: string; value: string; unit: string; tone: 'good' | 'bad' | 'warn' }) {
-  const color = tone === 'good' ? 'text-[#9af0bb]' : tone === 'bad' ? 'text-[#ffb3a8]' : 'text-[#ffd69a]'
+  const color = tone === 'good' ? 'text-[#f2efe8]' : tone === 'bad' ? 'text-[#f2efe8]' : 'text-[#f2efe8]'
   return (
     <div className="rounded-2xl border border-white/8 bg-black/25 p-4">
       <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-faint">{label}</p>
@@ -191,7 +191,7 @@ export function CourseCard({
       </div>
 
       {stats.delta !== null && Math.abs(stats.delta) >= 0.5 ? (
-        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#ffd69a]">
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#f2efe8]">
           <TrendingUp className="size-3" />
           The portal is {Math.abs(stats.delta).toFixed(1)} points {stats.delta > 0 ? 'higher' : 'lower'} than the marked sessions.
         </p>
@@ -222,14 +222,14 @@ export function CourseCard({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-[#4ade80]/20 bg-[#4ade80]/[0.06] px-3 py-2.5">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#9af0bb]">Can miss</p>
+        <div className="rounded-xl border border-[#f2efe8]/20 bg-[#f2efe8]/[0.06] px-3 py-2.5">
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#f2efe8]">Can miss</p>
           <p className="private mt-0.5 text-[17px] text-ink">
             {stats.safeBunks} <span className="text-[10px] text-muted">classes</span>
           </p>
         </div>
-        <div className="rounded-xl border border-[#ff6f59]/20 bg-[#ff6f59]/[0.06] px-3 py-2.5">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#ffb3a8]">Must attend</p>
+        <div className="rounded-xl border border-[#e03131]/20 bg-[#e03131]/[0.06] px-3 py-2.5">
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#f2efe8]">Must attend</p>
           <p className="private mt-0.5 text-[17px] text-ink">
             {stats.mustAttend} <span className="text-[10px] text-muted">in a row</span>
           </p>
@@ -240,7 +240,7 @@ export function CourseCard({
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-4">
           <div className="flex items-center justify-between">
             <Eyebrow>What-if simulator</Eyebrow>
-            <span className={cx('private font-mono text-[13px]', projectedOk ? 'text-[#9af0bb]' : 'text-[#ffb3a8]')}>
+            <span className={cx('private font-mono text-[13px]', projectedOk ? 'text-[#f2efe8]' : 'text-[#f2efe8]')}>
               {projected === null ? '—' : `${projected.toFixed(1)}%`}
             </span>
           </div>
@@ -248,15 +248,15 @@ export function CourseCard({
             label="Attend next"
             value={attend}
             onChange={setAttend}
-            tone="#4ade80"
+            tone="#f2efe8"
           />
-          <SimulatorRow label="Miss next" value={miss} onChange={setMiss} tone="#ff6f59" />
+          <SimulatorRow label="Miss next" value={miss} onChange={setMiss} tone="#e03131" />
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
                 width: `${Math.min(100, projected ?? 0)}%`,
-                background: projectedOk ? 'linear-gradient(90deg,#4ade80,#38e8ff)' : 'linear-gradient(90deg,#ffbc5c,#ff6f59)',
+                background: projectedOk ? 'linear-gradient(90deg,#f2efe8,#f2efe8)' : 'linear-gradient(90deg,#f2efe8,#e03131)',
               }}
             />
           </div>

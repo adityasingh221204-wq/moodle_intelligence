@@ -70,10 +70,10 @@ export function AuthModal({
           required
         />
         {error ? (
-          <div className="rounded-xl border border-[#ff6f59]/30 bg-[#ff6f59]/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#ffb3a8]">
+          <div className="rounded-xl border border-[#e03131]/30 bg-[#e03131]/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#f2efe8]">
             {error}
             {code === 'captcha' ? (
-              <p className="mt-1.5 text-[#ffd0c9]">
+              <p className="mt-1.5 text-[#f2efe8]">
                 Open lms.sitpune.edu.in in a browser, finish the CAPTCHA there, then try again here.
               </p>
             ) : null}
@@ -87,15 +87,15 @@ export function AuthModal({
 
       <ul className="mt-5 space-y-2.5 border-t border-white/8 pt-5 text-[11.5px] leading-relaxed text-muted">
         <li className="flex gap-2.5">
-          <Lock className="mt-0.5 size-3.5 shrink-0 text-[#c9b8ff]" />
+          <Lock className="mt-0.5 size-3.5 shrink-0 text-[#f2efe8]" />
           AES-256-GCM encrypted session cookie. HttpOnly, Secure, SameSite=Lax.
         </li>
         <li className="flex gap-2.5">
-          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[#c9b8ff]" />
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[#f2efe8]" />
           Passwords are never logged, never written to storage, and never sent anywhere except your college portal.
         </li>
         <li className="flex gap-2.5">
-          <KeyRound className="mt-0.5 size-3.5 shrink-0 text-[#c9b8ff]" />
+          <KeyRound className="mt-0.5 size-3.5 shrink-0 text-[#f2efe8]" />
           You can revoke the session any time from the dashboard.
         </li>
       </ul>

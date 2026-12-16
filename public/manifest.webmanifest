@@ -1,12 +1,12 @@
 {
   "name": "SIT Intelligence",
   "short_name": "SIT Intel",
-  "description": "Live Moodle attendance intelligence, deadline radar and calendar sync for SIT Pune.",
+  "description": "SIT Intelligence v2: live attendance, deadlines, real timetable and calendar for SIT Pune, in an ink zine look.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#07070b",
-  "theme_color": "#07070b",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }

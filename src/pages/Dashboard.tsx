@@ -6,13 +6,10 @@ import {
   CalendarDays,
   Eye,
   EyeOff,
-  LayoutGrid,
   LogIn,
   LogOut,
-  Megaphone,
   Pencil,
   RefreshCw,
-  Settings2,
   ShieldQuestion,
   TriangleAlert,
 } from 'lucide-react'
@@ -66,16 +63,17 @@ import { UpdatesView } from '../sections/dashboard/UpdatesView'
 import { ToolsView } from '../sections/dashboard/ToolsView'
 import { NotificationDrawer } from '../sections/dashboard/NotificationDrawer'
 import { MobileDeck } from '../sections/mobile/MobileDeck'
+import { AccessBar, type AccessKey } from '../components/AccessBar'
+import { Ticker } from '../components/zine'
 
 type Tab = 'overview' | 'work' | 'calendar' | 'updates' | 'tools'
 
-const tabs: { key: Tab; label: string; icon: typeof LayoutGrid }[] = [
-  { key: 'overview', label: 'Attendance', icon: LayoutGrid },
-  { key: 'work', label: 'Work', icon: CalendarClock },
-  { key: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { key: 'updates', label: 'Updates', icon: Megaphone },
-  { key: 'tools', label: 'Tools', icon: Settings2 },
-]
+
+function initialTab(): Tab {
+  const raw = new URLSearchParams(window.location.search).get('tab')
+  if (raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'tools') return raw
+  return 'overview'
+}
 
 const POLL_MS = 5 * 60 * 1000
 const LIVE_POLL_MS = 60 * 1000
@@ -93,7 +91,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [cache, setCache] = useState<CachedSnapshot | null>(null)
   const [status, setStatus] = useState<'loading' | 'idle' | 'syncing' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [privacy, setPrivacy] = useState(false)
   const [target, setTarget] = useState(0.75)
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
@@ -477,6 +475,34 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const lastSync = cache?.savedAt ?? data?.fetchedAt ?? null
   const offline = !session?.authenticated && Boolean(cache)
 
+  const openAccess = (key: AccessKey) => {
+    const scrollTo = (id: string) => {
+      window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90)
+    }
+    if (key === 'today') {
+      setTab('overview')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'work') {
+      setTab('work')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (key === 'dates' || key === 'calendar') {
+      setTab('calendar')
+      scrollTo(key === 'calendar' ? 'calendar' : 'dates')
+    } else if (key === 'timetable') {
+      setTab('tools')
+      scrollTo('timetable')
+    } else {
+      setTab('tools')
+      scrollTo('about')
+    }
+  }
+
+  useEffect(() => {
+    const openAlerts = () => setBellOpen(true)
+    window.addEventListener('sit:open-alerts', openAlerts)
+    return () => window.removeEventListener('sit:open-alerts', openAlerts)
+  }, [])
+
   const overlays = (
     <>
       <AuthModal
@@ -601,114 +627,99 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <div className={cx('relative min-h-screen bg-void', privacy && 'privacy-on')}>
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-64 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(139,92,255,0.16),transparent_70%)]" />
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-64 " />
 
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-void/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2.5 text-left"
-            aria-label="Back to the landing page"
-          >
-            <span className="grid size-8 place-items-center rounded-lg bg-[linear-gradient(135deg,#8b5cff,#38e8ff_60%,#ff6f59)] text-[11px] font-bold text-black">
-              SIT
-            </span>
-            <span className="hidden text-[13px] font-medium tracking-tight text-ink sm:block">Intelligence</span>
-          </button>
-
-          <nav className="no-scrollbar ml-2 flex flex-1 items-center gap-1 overflow-x-auto">
-            {tabs.map(({ key, label, icon: Icon }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                aria-label={label}
-                title={label}
-                className={cx(
-                  'flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12px] transition-colors',
-                  tab === key ? 'bg-white/[0.09] text-ink' : 'text-muted hover:bg-white/[0.04] hover:text-ink',
+      <AccessBar
+        active={tab === 'overview' ? 'today' : tab === 'work' ? 'work' : tab === 'calendar' ? 'dates' : tab === 'tools' ? 'you' : null}
+        onSelect={openAccess}
+        classes={timetable.classes}
+        batch={timetable.batch}
+        onNextClick={() => {
+          setTab('overview')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        extraCommands={[
+          { label: 'Updates / notices & files', hint: 'Go to updates', run: () => setTab('updates') },
+          { label: 'Attendance', hint: 'Go to today', run: () => setTab('overview') },
+          { label: 'Upload timetable', hint: 'Open timetable', run: () => openAccess('timetable') },
+          { label: 'About & changelog', hint: 'Version info', run: () => openAccess('you') },
+        ]}
+        right={
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void runSync()}
+                  disabled={!session?.authenticated || status === 'syncing'}
+                  className="hidden size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink disabled:opacity-40 sm:grid"
+                  aria-label="Sync now"
+                  data-cursor="Sync now"
+                >
+                  {status === 'syncing' ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrivacy((value) => !value)}
+                  className={cx(
+                    'hidden size-9 place-items-center rounded-full border transition-colors sm:grid',
+                    privacy ? 'border-[#e03131]/50 bg-[#e03131]/15 text-[#f2efe8]' : 'border-white/10 text-muted hover:text-ink',
+                  )}
+                  aria-label={privacy ? 'Show private data' : 'Hide private data'}
+                  aria-pressed={privacy}
+                  data-cursor={privacy ? 'Show numbers' : 'Privacy blur'}
+                >
+                  {privacy ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBellOpen(true)}
+                  className="relative grid size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink"
+                  aria-label={`Notifications, ${unread} unread`}
+                  data-cursor="Alerts"
+                >
+                  <Bell className="size-3.5" />
+                  {unread > 0 ? (
+                    <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-[#e03131] px-1 font-mono text-[8.5px] font-semibold text-black">
+                      {unread > 9 ? '9+' : unread}
+                    </span>
+                  ) : null}
+                </button>
+                {session?.authenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => setProfileOpen(true)}
+                    className="group ml-1 flex items-center gap-2 rounded-full py-0.5 pl-1 pr-1 transition-colors hover:bg-white/[0.05]"
+                    aria-label="Edit profile"
+                    data-cursor="Profile"
+                  >
+                    <span className="hidden max-w-[130px] truncate text-[11.5px] text-muted md:block">
+                      {displayNameOf(profile, session)}
+                    </span>
+                    <span className="relative grid size-8 place-items-center rounded-full border border-white/12 bg-white/[0.06] font-mono text-[10px] text-ink">
+                      {initials || '·'}
+                      <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full border border-void bg-white/[0.12] text-muted group-hover:text-ink">
+                        <Pencil className="size-2" />
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <Button size="sm" onClick={() => setAuthOpen(true)}>
+                    <LogIn className="size-3.5" /> Sign in
+                  </Button>
                 )}
-              >
-                <Icon className="size-3.5" />
-                <span className="hidden sm:inline">{label}</span>
-                {key === 'work' && urgencyQueue(data?.assignments ?? []).length > 0 ? (
-                  <span className="size-1.5 rounded-full bg-[#ff6f59]" />
-                ) : null}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void runSync()}
-              disabled={!session?.authenticated || status === 'syncing'}
-              className="hidden size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink disabled:opacity-40 sm:grid"
-              aria-label="Sync now"
-              data-cursor="Sync now"
-            >
-              {status === 'syncing' ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPrivacy((value) => !value)}
-              className={cx(
-                'hidden size-9 place-items-center rounded-full border transition-colors sm:grid',
-                privacy ? 'border-[#8b5cff]/50 bg-[#8b5cff]/15 text-[#d3c2ff]' : 'border-white/10 text-muted hover:text-ink',
-              )}
-              aria-label={privacy ? 'Show private data' : 'Hide private data'}
-              aria-pressed={privacy}
-              data-cursor={privacy ? 'Show numbers' : 'Privacy blur'}
-            >
-              {privacy ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBellOpen(true)}
-              className="relative grid size-9 place-items-center rounded-full border border-white/10 text-muted transition-colors hover:text-ink"
-              aria-label={`Notifications, ${unread} unread`}
-              data-cursor="Alerts"
-            >
-              <Bell className="size-3.5" />
-              {unread > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-[#ff6f59] px-1 font-mono text-[8.5px] font-semibold text-black">
-                  {unread > 9 ? '9+' : unread}
-                </span>
-              ) : null}
-            </button>
-            {session?.authenticated ? (
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className="group ml-1 flex items-center gap-2 rounded-full py-0.5 pl-1 pr-1 transition-colors hover:bg-white/[0.05]"
-                aria-label="Edit profile"
-                data-cursor="Profile"
-              >
-                <span className="hidden max-w-[130px] truncate text-[11.5px] text-muted md:block">
-                  {displayNameOf(profile, session)}
-                </span>
-                <span className="relative grid size-8 place-items-center rounded-full border border-white/12 bg-white/[0.06] font-mono text-[10px] text-ink">
-                  {initials || '·'}
-                  <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full border border-void bg-white/[0.12] text-muted group-hover:text-ink">
-                    <Pencil className="size-2" />
-                  </span>
-                </span>
-              </button>
-            ) : (
-              <Button size="sm" onClick={() => setAuthOpen(true)}>
-                <LogIn className="size-3.5" /> Sign in
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
+              </div>
+        }
+      />
+      <Ticker
+        items={['ATTENDANCE', 'DEADLINES', 'TIMETABLE', 'NOTICES', 'FILES', 'CALENDAR', 'MADE FOR SIT PUNE']}
+        speed={26}
+        className="!border-x-0 !py-1.5 !text-[9.5px]"
+      />
 
       <main className="relative mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6">
         {offline ? (
-          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#ffbc5c]/25 bg-[#ffbc5c]/[0.07] px-4 py-3">
-            <TriangleAlert className="size-4 shrink-0 text-[#ffd69a]" />
-            <p className="flex-1 text-[12px] leading-relaxed text-[#ffd69a]">
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#f2efe8]/25 bg-[#f2efe8]/[0.07] px-4 py-3">
+            <TriangleAlert className="size-4 shrink-0 text-[#f2efe8]" />
+            <p className="flex-1 text-[12px] leading-relaxed text-[#f2efe8]">
               Read-only copy from this device, saved {lastSync ? new Date(lastSync).toLocaleString() : 'earlier'}. Sign in
               to refresh it from lms.sitpune.edu.in.
             </p>
@@ -720,7 +731,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
         {session?.authenticated && session.vault === 'fallback' ? (
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
-            <ShieldQuestion className="size-4 shrink-0 text-[#c9b8ff]" />
+            <ShieldQuestion className="size-4 shrink-0 text-[#f2efe8]" />
             <p className="text-[11.5px] leading-relaxed text-muted">
               The server is using its fallback vault key. Set <code className="font-mono text-[10.5px] text-body">VAULT_KEY</code> in
               the Worker to seal your session with a key only you control.
@@ -729,9 +740,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         ) : null}
 
         {error ? (
-          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#ff6f59]/30 bg-[#ff6f59]/[0.08] px-4 py-3">
-            <TriangleAlert className="size-4 shrink-0 text-[#ffb3a8]" />
-            <p className="flex-1 text-[12px] leading-relaxed text-[#ffb3a8]">{error}</p>
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#e03131]/30 bg-[#e03131]/[0.08] px-4 py-3">
+            <TriangleAlert className="size-4 shrink-0 text-[#f2efe8]" />
+            <p className="flex-1 text-[12px] leading-relaxed text-[#f2efe8]">{error}</p>
             <Button size="sm" variant="outline" onClick={() => void runSync()}>
               Retry
             </Button>
@@ -745,7 +756,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
               onClick={() => setWarningsOpen((value) => !value)}
               className="flex w-full items-center gap-2 text-left text-[12px] text-body"
             >
-              <TriangleAlert className="size-3.5 text-[#ffbc5c]" />
+              <TriangleAlert className="size-3.5 text-[#f2efe8]" />
               {data.warnings.length} parsing warning{data.warnings.length === 1 ? '' : 's'} — some Moodle pages could not be read
               <span className="ml-auto font-mono text-[10px] text-faint">{warningsOpen ? 'hide' : 'show'}</span>
             </button>
@@ -805,7 +816,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           <>
             <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
               <span className="flex items-center gap-1.5">
-                <span className={cx('size-1.5 rounded-full', session?.authenticated ? 'bg-[#4ade80]' : 'bg-[#ffbc5c]')} />
+                <span className={cx('size-1.5 rounded-full', session?.authenticated ? 'bg-[#f2efe8]' : 'bg-[#f2efe8]')} />
                 {session?.authenticated ? 'live session' : 'offline copy'}
               </span>
               <span>{data.courses.length} courses</span>
@@ -824,15 +835,15 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   setTab('overview')
                   setCourseModal(firstRisk.course)
                 }}
-                className="mb-5 flex w-full items-center gap-3 rounded-xl border border-[#ff6f59]/30 bg-[#ff6f59]/[0.08] px-4 py-3 text-left transition-colors hover:bg-[#ff6f59]/[0.12]"
+                className="mb-5 flex w-full items-center gap-3 rounded-xl border border-[#e03131]/30 bg-[#e03131]/[0.08] px-4 py-3 text-left transition-colors hover:bg-[#e03131]/[0.12]"
               >
-                <TriangleAlert className="size-4 shrink-0 text-[#ffb3a8]" />
-                <span className="flex-1 text-[12px] leading-relaxed text-[#ffb3a8]">
+                <TriangleAlert className="size-4 shrink-0 text-[#f2efe8]" />
+                <span className="flex-1 text-[12px] leading-relaxed text-[#f2efe8]">
                   <strong className="font-medium text-ink">{firstRisk.course.courseName}</strong> is at{' '}
                   <span className="private">{formatPercent(firstRisk.stats.percent)}</span> — attend the next{' '}
                   <span className="private">{firstRisk.stats.mustAttend}</span> classes to reach {Math.round(target * 100)}%.
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#ffd0c9]">open</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#f2efe8]">open</span>
               </button>
             ) : null}
 
@@ -867,12 +878,15 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
             {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
 
             {tab === 'calendar' ? (
-              <CalendarPanel
-                snapshot={data}
-                feed={calendarFeed?.events ?? []}
-                timetable={timetable.classes}
-                batch={timetable.batch}
-              />
+              <div id="dates" className="scroll-mt-24">
+                <CalendarPanel
+                  snapshot={data}
+                  feed={calendarFeed?.events ?? []}
+                  timetable={timetable.classes}
+                  batch={timetable.batch}
+                />
+                <span id="calendar" className="block scroll-mt-28" aria-hidden />
+              </div>
             ) : null}
 
             {tab === 'updates' ? (
@@ -928,7 +942,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="flex items-center gap-1.5 text-[11.5px] text-muted hover:text-[#ffb3a8]"
+                    className="flex items-center gap-1.5 text-[11.5px] text-muted hover:text-[#f2efe8]"
                   >
                     <LogOut className="size-3.5" /> Sign out
                   </button>
@@ -973,7 +987,7 @@ function NextUp({
     <div className="mb-5 grid gap-3 sm:grid-cols-2">
       {nextDue && nextDue.dueAt ? (
         <button type="button" onClick={onOpenWork} className={cardCls}>
-          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#FF5E3A' }} aria-hidden />
+          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#e03131' }} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">Next deadline</span>
             <span className="mt-1 block truncate text-[13.5px] font-medium text-ink">{nextDue.name}</span>
@@ -992,7 +1006,7 @@ function NextUp({
       ) : null}
       {nextEvent ? (
         <button type="button" onClick={onOpenCalendar} className={cardCls}>
-          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#2D6BF0' }} aria-hidden />
+          <span className="mt-0.5 size-2 shrink-0 rounded-full" style={{ background: '#0a0a0a' }} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">
               Next on calendar
@@ -1014,10 +1028,10 @@ function NextUp({
 function SessionTable({ course, target }: { course: CourseAttendance; target: number }) {
   const stats = statsFor(course, target)
   const tone: Record<string, string> = {
-    present: 'text-[#9af0bb]',
-    late: 'text-[#a9e9ff]',
-    absent: 'text-[#ffb3a8]',
-    excused: 'text-[#d3c2ff]',
+    present: 'text-[#f2efe8]',
+    late: 'text-[#f2efe8]',
+    absent: 'text-[#f2efe8]',
+    excused: 'text-[#f2efe8]',
     unmarked: 'text-muted',
   }
   if (course.sessions.length === 0) {
@@ -1031,7 +1045,7 @@ function SessionTable({ course, target }: { course: CourseAttendance; target: nu
   return (
     <div className="max-h-[60vh] overflow-y-auto rounded-xl border border-white/8">
       <table className="w-full text-left">
-        <thead className="sticky top-0 bg-[#111019]">
+        <thead className="sticky top-0 bg-[#141414]">
           <tr className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
             <th className="px-3 py-2.5 font-normal">Date</th>
             <th className="px-3 py-2.5 font-normal">Session</th>

@@ -38,15 +38,15 @@ export function CalendarSync({
 
   const theme = mobile
     ? {
-        card: 'rounded-[26px] border border-[#E1DBCD] bg-white p-4',
-        ink: 'text-[#14130F]',
-        soft: 'text-[#6E6A5E]',
-        field: 'border-[#E1DBCD] bg-[#FBFAF4] text-[#14130F] placeholder:text-[#A8A392]',
-        chip: 'border-[#E1DBCD] bg-[#FBFAF4] text-[#14130F]',
-        primary: 'bg-[#14130F] text-white',
-        danger: 'text-[#9A2A16]',
-        tint: 'bg-[#EFEADC] text-[#14130F]',
-        help: 'border-[#EFEADC] bg-[#FBFAF4]',
+        card: 'rounded-[26px] border border-[#0a0a0a] bg-white p-4',
+        ink: 'text-[#0a0a0a]',
+        soft: 'text-[#56524a]',
+        field: 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a] placeholder:text-[#6f6a60]',
+        chip: 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]',
+        primary: 'bg-[#0a0a0a] text-white',
+        danger: 'text-[#e03131]',
+        tint: 'bg-[#d0cabd] text-[#0a0a0a]',
+        help: 'border-[#d0cabd] bg-[#f2efe8]',
       }
     : {
         card: 'glass rounded-[22px] border border-white/8 p-6',
@@ -54,8 +54,8 @@ export function CalendarSync({
         soft: 'text-muted',
         field: 'border-white/12 bg-black/40 text-ink placeholder:text-faint',
         chip: 'border-white/12 bg-white/[0.04] text-body',
-        primary: 'bg-[linear-gradient(100deg,#c9b8ff,#8b5cff_40%,#38e8ff)] text-[#08060f]',
-        danger: 'text-[#ffb3a8]',
+        primary: 'bg-[#e03131] text-[#f2efe8]',
+        danger: 'text-[#f2efe8]',
         tint: 'bg-white/[0.06] text-ink',
         help: 'border-white/8 bg-black/25',
       }
@@ -132,7 +132,7 @@ export function CalendarSync({
               className={cx(
                 'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold',
                 theme.chip,
-                mobile ? 'text-[#9A2A16]' : 'text-[#ffb3a8]',
+                mobile ? 'text-[#e03131]' : 'text-[#f2efe8]',
               )}
             >
               <Trash2 className="size-3" /> Remove
@@ -168,7 +168,7 @@ export function CalendarSync({
               autoCorrect="off"
               spellCheck={false}
               className={cx(
-                'h-11 w-full rounded-xl border px-3.5 text-[13px] outline-none focus:border-[#8B5CFF]/70',
+                'h-11 w-full rounded-xl border px-3.5 text-[13px] outline-none focus:border-[#e03131]/70',
                 theme.field,
               )}
             />

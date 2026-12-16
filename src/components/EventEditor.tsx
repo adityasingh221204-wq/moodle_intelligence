@@ -34,17 +34,17 @@ export function EventEditor({
   const [kind, setKind] = useState<LocalKind>(initial?.kind ?? 'personal')
   const [error, setError] = useState<string | null>(null)
 
-  const ink = mobile ? 'text-[#14130F]' : 'text-ink'
-  const soft = mobile ? 'text-[#6E6A5E]' : 'text-muted'
+  const ink = mobile ? 'text-[#0a0a0a]' : 'text-ink'
+  const soft = mobile ? 'text-[#56524a]' : 'text-muted'
   const field = mobile
-    ? 'border-[#E1DBCD] bg-[#FBFAF4] text-[#14130F] placeholder:text-[#A8A392]'
+    ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a] placeholder:text-[#6f6a60]'
     : 'border-white/12 bg-black/40 text-ink placeholder:text-faint'
   const chip = mobile
-    ? 'border-[#E1DBCD] bg-white text-[#14130F]'
+    ? 'border-[#0a0a0a] bg-white text-[#0a0a0a]'
     : 'border-white/12 bg-white/[0.04] text-body'
-  const primary = mobile ? 'bg-[#14130F] text-white' : 'bg-[linear-gradient(100deg,#c9b8ff,#8b5cff_40%,#38e8ff)] text-[#08060f]'
+  const primary = mobile ? 'bg-[#0a0a0a] text-white' : 'bg-[#e03131] text-[#f2efe8]'
   const label = cx('mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em]', soft)
-  const input = cx('h-10 w-full rounded-xl border px-3 text-[12.5px] outline-none focus:border-[#8B5CFF]/70', field)
+  const input = cx('h-10 w-full rounded-xl border px-3 text-[12.5px] outline-none focus:border-[#e03131]/70', field)
 
   function submit() {
     if (!title.trim()) {
@@ -81,7 +81,7 @@ export function EventEditor({
     <div
       className={cx(
         'mt-3 rounded-[16px] border p-3',
-        mobile ? 'border-[#E1DBCD] bg-[#FBFAF4]' : 'border-white/8 bg-black/25',
+        mobile ? 'border-[#0a0a0a] bg-[#f2efe8]' : 'border-white/8 bg-black/25',
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -161,7 +161,7 @@ export function EventEditor({
                   'h-8 flex-1 rounded-full border text-[11.5px] font-semibold',
                   kind === item.value
                     ? mobile
-                      ? 'border-[#14130F] bg-[#14130F] text-white'
+                      ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white'
                       : 'border-white/70 bg-white text-black'
                     : chip,
                 )}
@@ -173,7 +173,7 @@ export function EventEditor({
         </div>
       </div>
 
-      {error ? <p className="mt-2 text-[11.5px] text-[#C0262A]">{error}</p> : null}
+      {error ? <p className="mt-2 text-[11.5px] text-[#e03131]">{error}</p> : null}
 
       <div className="mt-3 flex items-center gap-2">
         <button
@@ -191,7 +191,7 @@ export function EventEditor({
             className={cx(
               'flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold',
               chip,
-              mobile ? 'text-[#9A2A16]' : 'text-[#ffb3a8]',
+              mobile ? 'text-[#e03131]' : 'text-[#f2efe8]',
             )}
           >
             <Trash2 className="size-3.5" /> Delete

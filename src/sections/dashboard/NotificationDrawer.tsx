@@ -7,11 +7,11 @@ import { isNativeApp, openNotificationSettings } from '../../lib/notify'
 import { Button } from '../../components/ui'
 
 const kindColor: Record<string, string> = {
-  announcement: '#8b5cff',
-  assignment: '#ffbc5c',
-  resource: '#38e8ff',
-  attendance: '#ff6f59',
-  grade: '#b8ff6a',
+  announcement: '#e03131',
+  assignment: '#f2efe8',
+  resource: '#f2efe8',
+  attendance: '#e03131',
+  grade: '#e03131',
 }
 
 export function NotificationDrawer({
@@ -47,12 +47,12 @@ export function NotificationDrawer({
       <AnimatePresence>
         {open ? (
           <motion.div className="fixed inset-0 z-[85]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-[#14130F]/40 backdrop-blur-sm" onClick={onClose} aria-hidden />
+            <div className="absolute inset-0 bg-[#0a0a0a]/40 backdrop-blur-sm" onClick={onClose} aria-hidden />
             <motion.div
               role="dialog"
               aria-modal="true"
               aria-label="Alerts"
-              className="absolute inset-x-0 bottom-0 flex max-h-[88svh] flex-col rounded-t-[28px] border border-[#E1DBCD] bg-[#F4F1E8]"
+              className="absolute inset-x-0 bottom-0 flex max-h-[88svh] flex-col rounded-t-[28px] border border-[#0a0a0a] bg-[#f2efe8]"
               initial={{ y: 80 }}
               animate={{ y: 0 }}
               exit={{ y: 80 }}
@@ -60,11 +60,11 @@ export function NotificationDrawer({
               style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
               <div className="px-5 pt-2.5">
-                <span className="mx-auto block h-1.5 w-10 rounded-full bg-[#D8D2C2]" aria-hidden />
+                <span className="mx-auto block h-1.5 w-10 rounded-full bg-[#d6d1c5]" aria-hidden />
                 <div className="mt-4 flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#6E6A5E]">Inbox</p>
-                    <h2 className="mt-1 text-[22px] font-semibold leading-tight text-[#14130F]">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#56524a]">Inbox</p>
+                    <h2 className="mt-1 text-[22px] font-semibold leading-tight text-[#0a0a0a]">
                       {unread > 0 ? `${unread} new alert${unread === 1 ? '' : 's'}` : 'You are up to date'}
                     </h2>
                   </div>
@@ -73,7 +73,7 @@ export function NotificationDrawer({
                       type="button"
                       onClick={onReadAll}
                       aria-label="Mark all read"
-                      className="grid size-9 place-items-center rounded-full border border-[#E1DBCD] bg-white text-[#14130F]"
+                      className="grid size-9 place-items-center rounded-full border border-[#0a0a0a] bg-white text-[#0a0a0a]"
                     >
                       <CheckCheck className="size-4" />
                     </button>
@@ -81,25 +81,25 @@ export function NotificationDrawer({
                       type="button"
                       onClick={onClose}
                       aria-label="Close alerts"
-                      className="grid size-9 place-items-center rounded-full border border-[#E1DBCD] bg-white text-[#14130F]"
+                      className="grid size-9 place-items-center rounded-full border border-[#0a0a0a] bg-white text-[#0a0a0a]"
                     >
                       <X className="size-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center gap-3 rounded-[18px] border border-[#E1DBCD] bg-white px-4 py-3">
+                <div className="mt-4 flex items-center gap-3 rounded-[18px] border border-[#0a0a0a] bg-white px-4 py-3">
                   <span
                     className={cx(
                       'grid size-9 shrink-0 place-items-center rounded-[12px]',
-                      live ? 'bg-[#DFF5E6] text-[#155E43]' : 'bg-[#EFEADC] text-[#6E6A5E]',
+                      live ? 'bg-[#e9e5dc] text-[#0a0a0a]' : 'bg-[#d0cabd] text-[#56524a]',
                     )}
                   >
                     <Radio className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-[#14130F]">Realtime alerts</p>
-                    <p className="mt-0.5 text-[10.5px] leading-snug text-[#6E6A5E]">
+                    <p className="text-[13px] font-semibold text-[#0a0a0a]">Realtime alerts</p>
+                    <p className="mt-0.5 text-[10.5px] leading-snug text-[#56524a]">
                       {permission === 'unsupported'
                         ? 'This device cannot show system alerts.'
                         : permission === 'denied'
@@ -124,7 +124,7 @@ export function NotificationDrawer({
                   <button
                     type="button"
                     onClick={() => void openNotificationSettings()}
-                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#14130F] px-4 py-2.5 text-[12px] font-semibold text-white"
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#0a0a0a] px-4 py-2.5 text-[12px] font-semibold text-white"
                   >
                     <Settings2 className="size-3.5" /> Open notification settings
                   </button>
@@ -132,7 +132,7 @@ export function NotificationDrawer({
                   <button
                     type="button"
                     onClick={onAskPermission}
-                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#14130F] px-4 py-2.5 text-[12px] font-semibold text-white"
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[#0a0a0a] px-4 py-2.5 text-[12px] font-semibold text-white"
                   >
                     <BellRing className="size-3.5" /> Allow notifications
                   </button>
@@ -142,11 +142,11 @@ export function NotificationDrawer({
               <div className="mt-3 flex-1 overflow-y-auto px-4 pb-4">
                 {items.length === 0 ? (
                   <div className="flex h-full min-h-[180px] flex-col items-center justify-center px-6 text-center">
-                    <span className="grid size-12 place-items-center rounded-full bg-[#EFEADC] text-[#14130F]">
+                    <span className="grid size-12 place-items-center rounded-full bg-[#d0cabd] text-[#0a0a0a]">
                       <BellOff className="size-5" />
                     </span>
-                    <p className="mt-3 text-[14.5px] font-semibold text-[#14130F]">Nothing here yet</p>
-                    <p className="mt-1 max-w-[32ch] text-[12px] leading-relaxed text-[#6E6A5E]">
+                    <p className="mt-3 text-[14.5px] font-semibold text-[#0a0a0a]">Nothing here yet</p>
+                    <p className="mt-1 max-w-[32ch] text-[12px] leading-relaxed text-[#56524a]">
                       Alerts arrive when Moodle changes: a new notice, a new file, a marked class, a deadline inside 48
                       hours.
                     </p>
@@ -159,19 +159,19 @@ export function NotificationDrawer({
                       onClick={() => onRead(item)}
                       className={cx(
                         'mb-2 flex w-full items-start gap-3 rounded-[18px] border p-3.5 text-left active:scale-[0.995]',
-                        item.read ? 'border-[#E1DBCD] bg-[#FBFAF4]' : 'border-[#E1DBCD] bg-white',
+                        item.read ? 'border-[#0a0a0a] bg-[#f2efe8]' : 'border-[#0a0a0a] bg-white',
                       )}
                     >
                       <span
                         className="mt-1 size-2 shrink-0 rounded-full"
-                        style={{ background: kindColor[item.kind] ?? '#8b5cff', opacity: item.read ? 0.35 : 1 }}
+                        style={{ background: kindColor[item.kind] ?? '#e03131', opacity: item.read ? 0.35 : 1 }}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#6E6A5E]">
+                          <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#56524a]">
                             {item.kind}
                           </span>
-                          <span className="text-[9.5px] text-[#A8A392]">
+                          <span className="text-[9.5px] text-[#6f6a60]">
                             {new Date(item.at).toLocaleString([], {
                               day: 'numeric',
                               month: 'short',
@@ -183,30 +183,30 @@ export function NotificationDrawer({
                         <span
                           className={cx(
                             'mt-1 block text-[13px] leading-snug',
-                            item.read ? 'text-[#4B4740]' : 'font-semibold text-[#14130F]',
+                            item.read ? 'text-[#56524a]' : 'font-semibold text-[#0a0a0a]',
                           )}
                         >
                           {item.title}
                         </span>
-                        <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-relaxed text-[#6E6A5E]">
+                        <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-relaxed text-[#56524a]">
                           {item.body}
                         </span>
                       </span>
-                      {item.url ? <ArrowUpRight className="mt-1 size-3.5 shrink-0 text-[#B9B2A0]" /> : null}
+                      {item.url ? <ArrowUpRight className="mt-1 size-3.5 shrink-0 text-[#6f6a60]" /> : null}
                     </button>
                   ))
                 )}
               </div>
 
-              <div className="border-t border-[#E1DBCD] px-4 pb-4 pt-3">
+              <div className="border-t border-[#0a0a0a] px-4 pb-4 pt-3">
                 <button
                   type="button"
                   onClick={onOpenSettings}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#E1DBCD] bg-white text-[13px] font-semibold text-[#14130F]"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#0a0a0a] bg-white text-[13px] font-semibold text-[#0a0a0a]"
                 >
                   <Settings2 className="size-4" /> Alert settings
                 </button>
-                <p className="mt-2 text-center text-[10px] uppercase tracking-[0.16em] text-[#A8A392]">
+                <p className="mt-2 text-center text-[10px] uppercase tracking-[0.16em] text-[#6f6a60]">
                   ladder 48 · 24 · 6 · 1 hour
                 </p>
               </div>
@@ -260,7 +260,7 @@ export function NotificationDrawer({
               <span
                 className={cx(
                   'grid size-8 shrink-0 place-items-center rounded-xl border',
-                  live ? 'border-[#4ade80]/30 bg-[#4ade80]/10 text-[#9af0bb]' : 'border-white/12 bg-white/[0.04] text-muted',
+                  live ? 'border-[#f2efe8]/30 bg-[#f2efe8]/10 text-[#f2efe8]' : 'border-white/12 bg-white/[0.04] text-muted',
                 )}
               >
                 <Radio className="size-3.5" />
@@ -330,7 +330,7 @@ export function NotificationDrawer({
                   >
                     <span
                       className="mt-1.5 size-1.5 shrink-0 rounded-full"
-                      style={{ background: kindColor[item.kind] ?? '#8b5cff', opacity: item.read ? 0.3 : 1 }}
+                      style={{ background: kindColor[item.kind] ?? '#e03131', opacity: item.read ? 0.3 : 1 }}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
@@ -387,18 +387,18 @@ function Switch({
         'relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-300',
         checked
           ? dark
-            ? 'border-transparent bg-[linear-gradient(90deg,#8b5cff,#38e8ff)]'
-            : 'border-transparent bg-[#14130F]'
+            ? 'border-transparent bg-[#e03131]'
+            : 'border-transparent bg-[#0a0a0a]'
           : dark
             ? 'border-white/15 bg-white/10'
-            : 'border-[#D8D2C2] bg-[#E4DED0]',
+            : 'border-[#d6d1c5] bg-[#e6e1d5]',
       )}
     >
       <span
         className={cx(
           'absolute top-0.5 size-4.5 rounded-full transition-all duration-300',
           checked ? 'left-[24px]' : 'left-0.5',
-          dark ? 'bg-white' : checked ? 'bg-[#D8FF4F]' : 'bg-white',
+          dark ? 'bg-white' : checked ? 'bg-[#e03131]' : 'bg-white',
         )}
       />
     </button>

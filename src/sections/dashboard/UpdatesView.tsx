@@ -110,7 +110,7 @@ function Notices({ announcements, newKeys }: { announcements: Announcement[]; ne
           <div className="mt-3 space-y-2">
             {scanned.slice(0, 6).map(({ announcement, found }) => (
               <div key={announcement.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/8 bg-black/25 px-3.5 py-2.5">
-                <CalendarPlus className="size-3.5 shrink-0 text-[#c9b8ff]" />
+                <CalendarPlus className="size-3.5 shrink-0 text-[#f2efe8]" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12.5px] text-ink">{announcement.title}</p>
                   <p className="font-mono text-[10px] text-muted">
@@ -219,7 +219,7 @@ function Files({ resources, newKeys }: { resources: Resource[]; newKeys: Set<str
             rel="noreferrer"
             className="flex items-center gap-3 border-b border-white/[0.06] bg-white/[0.02] px-4 py-3 transition-colors last:border-b-0 hover:bg-white/[0.05]"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-black/30 font-mono text-[8.5px] uppercase text-[#c9b8ff]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-black/30 font-mono text-[8.5px] uppercase text-[#f2efe8]">
               {resource.kind.slice(0, 4)}
             </span>
             <div className="min-w-0 flex-1">

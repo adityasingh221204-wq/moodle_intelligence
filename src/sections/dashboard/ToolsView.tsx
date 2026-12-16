@@ -25,6 +25,7 @@ import { Button, Eyebrow, GlassCard, Pill, Toggle } from '../../components/ui'
 import { MoodleHub } from '../../components/MoodleHub'
 import { CalendarSync } from '../../components/CalendarSync'
 import { TimetableUpload } from '../../components/TimetableUpload'
+import { AboutCard } from '../../components/AboutCard'
 import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { filterClasses } from '../../lib/timetable'
 import { isNativeApp, openNotificationSettings } from '../../lib/notify'
@@ -161,7 +162,7 @@ export function ToolsView({
         />
       </div>
 
-      <div className="xl:col-span-2">
+      <div id="timetable" className="scroll-mt-24 xl:col-span-2">
         <TimetableUpload {...timetablePanel} />
       </div>
 
@@ -180,7 +181,7 @@ export function ToolsView({
               className={cx(
                 'h-10 flex-1 rounded-xl border font-mono text-[12px] transition-colors',
                 Math.abs(target - value) < 0.001
-                  ? 'border-transparent bg-[linear-gradient(100deg,#8b5cff,#38e8ff)] text-black'
+                  ? 'border-transparent bg-[#e03131] text-black'
                   : 'border-white/12 text-muted hover:border-white/25 hover:text-ink',
               )}
             >
@@ -311,7 +312,7 @@ export function ToolsView({
                       <a href={item.url} target="_blank" rel="noreferrer" className="truncate text-[12px] text-body hover:text-ink">
                         {item.name}
                       </a>
-                      <span className="private shrink-0 font-mono text-[11px] text-[#d3c2ff]">{item.grade ?? '—'}</span>
+                      <span className="private shrink-0 font-mono text-[11px] text-[#f2efe8]">{item.grade ?? '—'}</span>
                     </div>
                   ))}
                 </div>
@@ -338,7 +339,7 @@ export function ToolsView({
             disabled={!snapshot}
             className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-left transition-colors hover:border-white/25 disabled:opacity-40"
           >
-            <Download className="size-4 text-[#c9b8ff]" />
+            <Download className="size-4 text-[#f2efe8]" />
             <span className="flex-1">
               <span className="block text-[12.5px] text-ink">Export deadlines and classes as .ics</span>
               <span className="block text-[10.5px] text-muted">
@@ -355,7 +356,7 @@ export function ToolsView({
             disabled={syncing}
             className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-left transition-colors hover:border-white/25 disabled:opacity-40"
           >
-            <RefreshCw className={cx('size-4 text-[#38e8ff]', syncing && 'animate-spin')} />
+            <RefreshCw className={cx('size-4 text-[#f2efe8]', syncing && 'animate-spin')} />
             <span className="flex-1">
               <span className="block text-[12.5px] text-ink">Sync now</span>
               <span className="block text-[10.5px] text-muted">
@@ -365,7 +366,7 @@ export function ToolsView({
           </button>
 
           <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-3">
-            <Database className="size-4 text-[#ffbc5c]" />
+            <Database className="size-4 text-[#f2efe8]" />
             <span className="flex-1">
               <span className="block text-[12.5px] text-ink">Offline vault</span>
               <span className="block text-[10.5px] text-muted">The last snapshot is cached on this device only.</span>
@@ -396,6 +397,10 @@ export function ToolsView({
           <LogOut className="size-3.5" /> Erase session from this device
         </Button>
       </GlassCard>
+
+      <div id="about" className="scroll-mt-24 xl:col-span-2">
+        <AboutCard />
+      </div>
     </div>
   )
 }

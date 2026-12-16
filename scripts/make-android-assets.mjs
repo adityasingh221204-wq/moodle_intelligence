@@ -13,7 +13,9 @@ import { fileURLToPath } from 'node:url'
 const RES = 'android/app/src/main/res'
 const INK = '#14130F'
 const LIME = '#D8FF4F'
-const PAPER = '#F4F1E8'
+const PAPER = '#f2efe8'
+const SPLASH_BG = '#0a0a0a'
+const SPLASH_RED = '#e03131'
 
 const FONT = 'Archivo Black, Inter, sans-serif'
 const BODY = 'Inter, sans-serif'
@@ -63,18 +65,18 @@ function splash(width, height) {
   const text = unit * 0.045
   const cx = width / 2
   const cy = height / 2
+  // Ink zine splash: near-black paper, bone type, one red block. Icons stay as they are.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect width="${width}" height="${height}" fill="${PAPER}"/>
-  <rect x="${cx - tile / 2}" y="${cy - tile * 0.86}" width="${tile}" height="${tile}" rx="${tile * 0.2}" fill="${INK}"/>
-  <text x="${cx}" y="${cy - tile * 0.36}" text-anchor="middle" dominant-baseline="central"
-        font-family="${FONT}" font-size="${tile * 0.3}" letter-spacing="0"
-        fill="${LIME}">SIT</text>
-  <rect x="${cx - tile * 0.13}" y="${cy - tile * 0.2}" width="${tile * 0.26}" height="${tile * 0.02}" rx="${tile * 0.01}" fill="${LIME}" opacity="0.85"/>
+  <rect width="${width}" height="${height}" fill="${SPLASH_BG}"/>
+  <rect x="${cx - tile / 2}" y="${cy - tile * 0.9}" width="${tile}" height="${tile}" rx="0" fill="${SPLASH_RED}"/>
+  <text x="${cx}" y="${cy - tile * 0.38}" text-anchor="middle" dominant-baseline="central"
+        font-family="${FONT}" font-size="${tile * 0.34}" letter-spacing="0"
+        fill="${PAPER}">SIT</text>
   <text x="${cx}" y="${cy + tile * 0.42}" text-anchor="middle"
-        font-family="${BODY}" font-weight="600" font-size="${text}" letter-spacing="${text * 0.06}"
-        fill="${INK}">SIT INTELLIGENCE</text>
-  <text x="${cx}" y="${cy + tile * 0.42 + text * 1.6}" text-anchor="middle"
-        font-family="${BODY}" font-size="${text * 0.7}" fill="#6E6A5E">Moodle, one screen</text>
+        font-family="${FONT}" font-size="${text * 1.25}" letter-spacing="${text * 0.08}"
+        fill="${PAPER}">SIT INTELLIGENCE</text>
+  <text x="${cx}" y="${cy + tile * 0.42 + text * 1.7}" text-anchor="middle"
+        font-family="${BODY}" font-size="${text * 0.68}" letter-spacing="${text * 0.05}" fill="${SPLASH_RED}">INK EDITION / V2.0</text>
 </svg>`
 }
 

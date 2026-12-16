@@ -26,7 +26,7 @@ export function App() {
         : isDashboard
           ? 'Command deck · SIT Intelligence'
           : isLanding
-            ? 'SIT Intelligence — Moodle attendance & academic suite'
+            ? 'SIT Intelligence — Ink edition v2.0'
             : 'SIT Intelligence'
   }, [error, isDashboard, isLanding, isMobileApp])
 
@@ -37,7 +37,7 @@ export function App() {
     <>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:inline-flex focus:h-10 focus:items-center focus:rounded-full focus:bg-white focus:px-4 focus:text-[13px] focus:text-black"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:inline-flex focus:h-10 focus:items-center focus:border-2 focus:border-[#0a0a0a] focus:bg-[#e03131] focus:px-4 focus:font-mono focus:text-[11px] focus:uppercase focus:tracking-[0.14em] focus:text-[#f2efe8]"
       >
         Skip to content
       </a>
@@ -52,9 +52,11 @@ export function App() {
             }
           />
         ) : (
-          <Suspense fallback={<div className="min-h-screen bg-void" />}>
-            {isLanding ? <Landing /> : isMobileApp ? <MobileApp /> : isDashboard ? <Dashboard /> : null}
-          </Suspense>
+          <div key={path} className="route-in">
+            <Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#0a0a0a] font-mono text-[11px] uppercase tracking-[0.24em] text-[#9b968b]">Printing the ink…</div>}>
+              {isLanding ? <Landing /> : isMobileApp ? <MobileApp /> : isDashboard ? <Dashboard /> : null}
+            </Suspense>
+          </div>
         )}
       </div>
     </>

@@ -53,15 +53,15 @@ export function ProfileModal({
 
   const theme = mobile
     ? {
-        panel: 'bg-[#F4F1E8] text-[#14130F]',
-        border: 'border-[#E1DBCD]',
-        field: 'border-[#E1DBCD] bg-white text-[#14130F] placeholder:text-[#A8A392]',
-        label: 'text-[#6E6A5E]',
-        card: 'border-[#E1DBCD] bg-white',
-        muted: 'text-[#6E6A5E]',
-        heading: 'text-[#14130F]',
-        ghost: 'border-[#E1DBCD] bg-white text-[#14130F]',
-        primary: 'bg-[#14130F] text-white',
+        panel: 'bg-[#f2efe8] text-[#0a0a0a]',
+        border: 'border-[#0a0a0a]',
+        field: 'border-[#0a0a0a] bg-white text-[#0a0a0a] placeholder:text-[#6f6a60]',
+        label: 'text-[#56524a]',
+        card: 'border-[#0a0a0a] bg-white',
+        muted: 'text-[#56524a]',
+        heading: 'text-[#0a0a0a]',
+        ghost: 'border-[#0a0a0a] bg-white text-[#0a0a0a]',
+        primary: 'bg-[#0a0a0a] text-white',
         radius: 'rounded-t-[28px] sm:rounded-[28px]',
       }
     : {
@@ -73,7 +73,7 @@ export function ProfileModal({
         muted: 'text-muted',
         heading: 'text-ink',
         ghost: 'border-white/20 text-body',
-        primary: 'bg-[linear-gradient(100deg,#c9b8ff,#8b5cff_40%,#38e8ff)] text-[#08060f]',
+        primary: 'bg-[#e03131] text-[#f2efe8]',
         radius: 'rounded-[26px]',
       }
 
@@ -97,7 +97,7 @@ export function ProfileModal({
           exit={{ opacity: 0 }}
         >
           <div
-            className={cx('absolute inset-0 backdrop-blur-md', mobile ? 'bg-[#14130F]/35' : 'bg-black/70')}
+            className={cx('absolute inset-0 backdrop-blur-md', mobile ? 'bg-[#0a0a0a]/35' : 'bg-black/70')}
             onClick={onClose}
             aria-hidden
           />
@@ -117,7 +117,7 @@ export function ProfileModal({
             )}
             style={mobile ? { paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' } : undefined}
           >
-            {mobile ? <span className="mx-auto mb-4 block h-1.5 w-10 rounded-full bg-[#D8D2C2]" aria-hidden /> : null}
+            {mobile ? <span className="mx-auto mb-4 block h-1.5 w-10 rounded-full bg-[#d6d1c5]" aria-hidden /> : null}
 
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -149,7 +149,7 @@ export function ProfileModal({
               <span
                 className={cx(
                   'grid size-12 shrink-0 place-items-center rounded-full text-[15px] font-semibold',
-                  mobile ? 'bg-[#14130F] text-[#D8FF4F]' : 'bg-white/10 text-ink',
+                  mobile ? 'bg-[#0a0a0a] text-[#e03131]' : 'bg-white/10 text-ink',
                 )}
               >
                 {initialsOf(name) || '·'}
@@ -161,7 +161,7 @@ export function ProfileModal({
                 </p>
               </div>
               {session?.authenticated ? (
-                <BadgeCheck className="ml-auto size-5 shrink-0 text-[#18A06F]" aria-label="Live Moodle session" />
+                <BadgeCheck className="ml-auto size-5 shrink-0 text-[#0a0a0a]" aria-label="Live Moodle session" />
               ) : null}
             </div>
 
@@ -176,7 +176,7 @@ export function ProfileModal({
                   maxLength={60}
                   placeholder={session?.fullName ?? 'The name you want to see'}
                   className={cx(
-                    'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#8B5CFF]/70',
+                    'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#e03131]/70',
                     theme.field,
                   )}
                 />
@@ -193,7 +193,7 @@ export function ProfileModal({
                     maxLength={60}
                     placeholder="B.Tech Computer Science"
                     className={cx(
-                      'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#8B5CFF]/70',
+                      'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#e03131]/70',
                       theme.field,
                     )}
                   />
@@ -208,7 +208,7 @@ export function ProfileModal({
                     maxLength={20}
                     placeholder="2026"
                     className={cx(
-                      'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#8B5CFF]/70',
+                      'h-11 w-full rounded-xl border px-3.5 text-[14px] outline-none focus:border-[#e03131]/70',
                       theme.field,
                     )}
                   />

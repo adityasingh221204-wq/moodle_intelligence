@@ -62,14 +62,14 @@ export function MoodleHub({
             href={path}
             target="_blank"
             rel="noreferrer"
-            className="flex flex-col gap-2 rounded-[18px] border border-[#E1DBCD] bg-white p-3.5 active:scale-[0.99]"
+            className="flex flex-col gap-2 rounded-[18px] border border-[#0a0a0a] bg-white p-3.5 active:scale-[0.99]"
           >
-            <span className="grid size-9 place-items-center rounded-[11px] bg-[#EFEADC] text-[#14130F]">
+            <span className="grid size-9 place-items-center rounded-[11px] bg-[#d0cabd] text-[#0a0a0a]">
               <Icon className="size-4" />
             </span>
             <span>
-              <span className="block text-[13px] font-semibold leading-tight text-[#14130F]">{label}</span>
-              <span className="mt-0.5 block text-[10.5px] leading-snug text-[#6E6A5E]">{hint}</span>
+              <span className="block text-[13px] font-semibold leading-tight text-[#0a0a0a]">{label}</span>
+              <span className="mt-0.5 block text-[10.5px] leading-snug text-[#56524a]">{hint}</span>
             </span>
           </a>
         ))}
@@ -87,7 +87,7 @@ export function MoodleHub({
           rel="noreferrer"
           className="group flex items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 transition-colors hover:border-white/25 hover:bg-white/[0.04]"
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#c9b8ff]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#f2efe8]">
             <Icon className="size-4" />
           </span>
           <span className="min-w-0 flex-1">

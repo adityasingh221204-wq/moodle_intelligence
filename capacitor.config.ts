@@ -31,8 +31,8 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    // The phone UI is paper light, so the launch window matches it.
-    backgroundColor: '#F4F1E8',
+    // Ink zine shell: near-black launch window, bone content loads on top.
+    backgroundColor: '#0a0a0a',
   },
   plugins: {
     PushNotifications: {
@@ -40,11 +40,11 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_icon_config_sample',
-      iconColor: '#8B5CFF',
+      iconColor: '#e03131',
     },
     SplashScreen: {
       launchAutoHide: true,
-      backgroundColor: '#F4F1E8',
+      backgroundColor: '#0a0a0a',
       showSpinner: false,
     },
   },

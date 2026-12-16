@@ -17,16 +17,16 @@ export function Button({
 }) {
   const styles = {
     primary:
-      'text-[#08060f] bg-[linear-gradient(100deg,#c9b8ff,#8b5cff_38%,#38e8ff_78%,#a9f5ff)] shadow-[0_18px_50px_-24px_rgba(139,92,255,0.9)] hover:brightness-110',
-    outline: 'text-ink border border-white/20 bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/35',
-    ghost: 'text-body hover:text-ink hover:bg-white/[0.06]',
-    danger: 'text-[#2a0805] bg-[linear-gradient(100deg,#ffbc5c,#ff6f59)] hover:brightness-110',
+      'text-[#f2efe8] bg-[#e03131] border-2 border-[#e03131] shadow-[4px_4px_0_#f2efe8] hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#f2efe8]',
+    outline: 'text-[#f2efe8] border-2 border-[#f2efe8]/45 bg-transparent hover:border-[#f2efe8] hover:bg-[#f2efe8]/10',
+    ghost: 'text-[#d6d2c8] hover:text-[#f2efe8] hover:bg-[#f2efe8]/10',
+    danger: 'text-[#0a0a0a] bg-[#f2efe8] border-2 border-[#f2efe8] hover:-translate-y-0.5',
   }[variant]
-  const sizing = { sm: 'h-9 px-3.5 text-[12.5px]', md: 'h-11 px-5 text-[13.5px]', lg: 'h-13 px-7 text-[15px]' }[size]
+  const sizing = { sm: 'h-9 px-3.5 text-[10.5px]', md: 'h-11 px-5 text-[11px]', lg: 'h-13 px-7 text-[12.5px]' }[size]
   return (
     <button
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-tight transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-45',
+        'inline-flex items-center justify-center gap-2 rounded-none font-mono text-[11px] font-bold uppercase tracking-[0.14em] transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-45',
         styles,
         sizing,
         className,
@@ -67,7 +67,7 @@ export function Eyebrow({ children, className }: { children: ReactNode; classNam
   return (
     <span
       className={cx(
-        'font-mono text-[10.5px] uppercase tracking-[0.26em] text-muted',
+        'font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-[#e03131]',
         className,
       )}
     >
@@ -87,15 +87,15 @@ export function Pill({
 }) {
   const tones = {
     neutral: 'border-white/12 bg-white/[0.05] text-body',
-    good: 'border-[#4ade80]/30 bg-[#4ade80]/10 text-[#9af0bb]',
-    warn: 'border-[#ffbc5c]/30 bg-[#ffbc5c]/10 text-[#ffd69a]',
-    bad: 'border-[#ff6f59]/35 bg-[#ff6f59]/12 text-[#ffb3a8]',
-    violet: 'border-[#8b5cff]/40 bg-[#8b5cff]/12 text-[#d3c2ff]',
+    good: 'border-[#f2efe8]/30 bg-[#f2efe8]/10 text-[#f2efe8]',
+    warn: 'border-[#f2efe8]/30 bg-[#f2efe8]/10 text-[#f2efe8]',
+    bad: 'border-[#e03131]/35 bg-[#e03131]/12 text-[#f2efe8]',
+    violet: 'border-[#e03131]/40 bg-[#e03131]/12 text-[#f2efe8]',
   }[tone]
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em]',
+        'inline-flex items-center gap-1.5 rounded-none border px-2 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em]',
         tones,
         className,
       )}
@@ -129,7 +129,7 @@ export function Field({
       <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.2em] text-muted">{label}</span>
       <input
         id={id}
-        className="h-11 w-full rounded-xl border border-white/12 bg-black/40 px-3.5 text-[14px] text-ink placeholder:text-faint transition-colors focus:border-[#8b5cff]/60 focus:outline-none"
+        className="h-11 w-full rounded-none border border-[#f2efe8]/25 bg-[#0d0d0d] px-3.5 text-[14px] text-ink placeholder:text-faint transition-colors focus:border-[#e03131] focus:outline-none"
         {...rest}
       />
       {hint ? <span className="mt-1.5 block text-[11.5px] leading-snug text-faint">{hint}</span> : null}
@@ -162,7 +162,7 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={cx(
           'relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors duration-300',
-          checked ? 'border-transparent bg-[linear-gradient(90deg,#8b5cff,#38e8ff)]' : 'border-white/15 bg-white/10',
+          checked ? 'border-transparent bg-[#e03131]' : 'border-white/15 bg-white/10',
         )}
       >
         <span
@@ -219,7 +219,7 @@ export function Modal({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={cx('glass-strong relative w-full rounded-[26px] p-6 sm:p-7', width)}
+            className={cx('glass-strong relative w-full p-6 sm:p-7', width)}
             initial={{ y: 28, scale: 0.97, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: 18, scale: 0.98, opacity: 0 }}
@@ -261,7 +261,7 @@ export function Gauge({
   const radius = size / 2 - 9
   const circumference = Math.PI * radius * 1.5 // 270° arc
   const pct = value === null ? 0 : Math.max(0, Math.min(100, value))
-  const stroke = pct >= target * 100 + 5 ? '#4ade80' : pct >= target * 100 ? '#38e8ff' : '#ff6f59'
+  const stroke = pct >= target * 100 + 5 ? '#f2efe8' : pct >= target * 100 ? '#f2efe8' : '#e03131'
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
@@ -309,7 +309,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-white/12 px-6 py-12 text-center">
-      <div className="mb-4 grid size-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#c9b8ff]">
+      <div className="mb-4 grid size-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#f2efe8]">
         {icon}
       </div>
       <p className="text-[15px] text-ink">{title}</p>
@@ -320,5 +320,5 @@ export function EmptyState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-lg bg-white/[0.06]', className)} />
+  return <div className={cx('animate-pulse rounded-none bg-white/[0.09]', className)} />
 }
