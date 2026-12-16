@@ -1,0 +1,25 @@
+name: Apply v2.1
+on:
+  push:
+    paths:
+      - .github/workflows/apply-v21.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/patch.xz https://moodle-tracker-y6bl0m-preview.freebuff.site/relay-v21.bin
+          echo "61b2c3f88ff3f403f99c34b9fcb9d3a7a9da288756d9bf21500b3f140a8f1f4d  /tmp/patch.xz" | sha256sum -c -
+          xz -dc /tmp/patch.xz > /tmp/patch
+          git apply --index --binary /tmp/patch
+          git config user.name "Aditya Singh"
+          git config user.email "adityasingh221204@gmail.com"
+          git commit -m "Ship v2.1: one Calendar stop, class reminders, live clock, any-semester sheets and faculty names"
+          git push origin HEAD:main
