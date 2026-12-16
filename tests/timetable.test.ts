@@ -17,7 +17,10 @@ import {
   emptyTimetable,
 } from '../src/lib/timetable'
 import type { TimetableClass, TimetableStore } from '../src/lib/timetable'
-import { parseCsv, readTimetableFile } from '../src/lib/sheet'
+import { parseBatchLabCell, timetableSheetScore } from '../src/lib/timetable'
+import { parseCsv, pickTimetableSheet, readXlsxSheets, readTimetableFile } from '../src/lib/sheet'
+import tyARawDump from './fixtures/ty-a-raw-dump.txt?raw'
+import tyAReference from './fixtures/ty-a-timetable.csv?raw'
 import { eventsFromTimetable, mergeEvents, TIMETABLE_COLOUR } from '../src/lib/calendar'
 import { buildIcs } from '../src/lib/diff'
 import { parseCalendarEvents, parseCalendarWhen } from '../src/worker/moodle'
@@ -507,5 +510,264 @@ describe('Moodle calendar reader', () => {
     expect(parseCalendarWhen('20 December', january)?.start).toBe(new Date(2027, 11, 20, 12, 0).toISOString())
     expect(parseCalendarWhen('no date here', now)).toBeNull()
     expect(parseCalendarEvents('<html><body><p>No events</p></body></html>', 'https://lms.example.test', now)).toEqual([])
+  })
+})
+
+describe('real SIT master timetable (sheet TY-A)', () => {
+  const dumpText = tyARawDump
+  const dumpRows = parseCsv(dumpText)
+  // The real sheet runs to row 988; the rows after the day blocks are empty
+  // or hold the subject/credits table, which must be skipped.
+  const fullRows: string[][] = [
+    ...dumpRows,
+    ...Array.from({ length: Math.max(0, 988 - dumpRows.length) }, () => ['']),
+  ]
+
+  function referenceRows() {
+    return parseCsv(tyAReference)
+      .slice(1)
+      .filter((row) => row.some((cell) => cell.trim().length > 0))
+      .map((row) => ({
+        day: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].indexOf((row[0] ?? '').trim()),
+        start: (row[1] ?? '').trim(),
+        end: (row[2] ?? '').trim(),
+        subject: (row[3] ?? '').trim(),
+        teacher: (row[4] ?? '').trim(),
+        room: (row[5] ?? '').trim(),
+        batch: (row[6] ?? '').trim(),
+      }))
+  }
+
+  function sortKey(item: { day: number; start: string; subject: string; batch: string }) {
+    return `${item.day}|${item.start}|${item.subject}|${item.batch}`
+  }
+
+  it('parses the 3-row day-block sheet from the real tab dump and matches the reference parse', () => {
+    const parsed = parseTimetableRows(fullRows)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.format).toBe('block-grid')
+
+    const reference = referenceRows()
+    expect(reference).toHaveLength(33)
+    expect(parsed.classes).toHaveLength(33)
+
+    const actual = parsed.classes
+      .map((item) => ({
+        day: item.day,
+        start: item.start,
+        end: item.end,
+        subject: item.subject,
+        teacher: item.teacher,
+        room: item.room,
+        batch: item.batch,
+      }))
+      .sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
+    expect(actual).toEqual([...reference].sort((a, b) => sortKey(a).localeCompare(sortKey(b))))
+  })
+
+  it('gives batch A1 the right Monday: common classes plus only the A1 lab', () => {
+    const parsed = parseTimetableRows(fullRows)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const mondayA1 = parsed.classes.filter((item) => item.day === 0 && classMatchesBatch(item.batch, 'A1'))
+    expect(
+      mondayA1.map((item) => ({
+        subject: item.subject,
+        start: item.start,
+        end: item.end,
+        room: item.room,
+        teacher: item.teacher,
+        batch: item.batch,
+      })),
+    ).toEqual([
+      { subject: 'FAAI', start: '09:00', end: '09:55', room: '502', teacher: 'HRA', batch: '' },
+      { subject: 'DL', start: '09:55', end: '10:50', room: '502', teacher: 'TAA', batch: '' },
+      { subject: 'CN', start: '10:55', end: '11:50', room: '503', teacher: 'GES', batch: '' },
+      { subject: 'DL Lab', start: '12:45', end: '14:30', room: 'IMAC Lab', teacher: 'TAA', batch: 'A1' },
+      { subject: 'Mentor-Mentee Meeting', start: '14:30', end: '15:25', room: '503', teacher: '', batch: '' },
+      { subject: 'AIE', start: '15:25', end: '16:20', room: '502', teacher: 'ASH', batch: '' },
+    ])
+    // A1 must not see the A2 or A3 labs.
+    expect(mondayA1.some((item) => item.subject === 'DV Lab' || item.subject === 'NLP Lab')).toBe(false)
+    // A2 sees the DV Lab, not the A1 DL Lab.
+    const mondayA2 = filterClasses(parsed.classes, 'A2').filter((item) => item.day === 0)
+    expect(mondayA2.filter((item) => item.subject.endsWith('Lab')).map((item) => `${item.subject}:${item.batch}`)).toEqual([
+      'DV Lab:A2',
+    ])
+  })
+
+  it('treats "A - SL-ADS" as the whole batch A and keeps the open elective room text', () => {
+    const parsed = parseTimetableRows(fullRows)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const saturday = parsed.classes.filter((item) => item.day === 5)
+    expect(saturday).toHaveLength(2)
+    expect(saturday[0]).toMatchObject({
+      subject: 'SL',
+      teacher: 'ADS',
+      room: 'DS&AI Lab',
+      batch: 'A',
+      start: '12:45',
+      end: '14:30',
+    })
+    expect(saturday[1]).toMatchObject({ subject: 'SL', batch: 'A', start: '14:30', end: '16:20' })
+    // A batch "A" class shows for A1, A2 and A3 as well.
+    expect(filterClasses(parsed.classes, 'A1').filter((item) => item.day === 5)).toHaveLength(2)
+    expect(filterClasses(parsed.classes, 'A2').filter((item) => item.day === 5)).toHaveLength(2)
+
+    const elective = parsed.classes.find((item) => item.day === 1 && item.subject.startsWith('ICC/FM'))
+    expect(elective).toMatchObject({
+      subject: 'ICC/FM (Open Ele.)',
+      teacher: '',
+      room: '(ICC1-503/ICC-504) FM(501)',
+      batch: '',
+      start: '10:55',
+      end: '11:50',
+    })
+  })
+
+  it('reads a lab cell into batch, subject, teacher and room', () => {
+    expect(parseBatchLabCell('A1-DL Lab-TAA (IMAC Lab)')).toEqual({
+      batch: 'A1',
+      subject: 'DL Lab',
+      teacher: 'TAA',
+      room: 'IMAC Lab',
+    })
+    expect(parseBatchLabCell('A - SL-ADS (DS&AI  Lab)')).toEqual({
+      batch: 'A',
+      subject: 'SL',
+      teacher: 'ADS',
+      room: 'DS&AI Lab',
+    })
+    expect(parseBatchLabCell('Mentor -Mentee Meeting (503)')).toBeNull()
+    expect(parseBatchLabCell('FAAI')).toBeNull()
+    expect(parseBatchLabCell('Lunch Break')).toBeNull()
+  })
+
+  it('scores a timetable sheet above room lists and subject tables', () => {
+    const roomList = [
+      ['Sr No', 'Room No', 'Lab Name'],
+      ['1', '502', 'Classroom'],
+      ['2', 'IMAC Lab', 'AI Lab'],
+    ]
+    const subjectTable = [
+      ['Subjects', 'Faculty', 'Credits'],
+      ['Service Learning (SL)', 'Dr. Aditi Saxena (ADS)', '4'],
+    ]
+    expect(timetableSheetScore(roomList)).toBe(0)
+    expect(timetableSheetScore(subjectTable)).toBe(0)
+    expect(timetableSheetScore(fullRows)).toBeGreaterThan(100)
+  })
+
+  async function buildMasterWorkbook(): Promise<ArrayBuffer> {
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Sr No', 'Room No', 'Lab Name'],
+        ['1', '502', 'Classroom'],
+        ['2', 'IMAC Lab', 'AI Lab'],
+      ]),
+      'Classroom Lab Nomenclature',
+    )
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Date', 'Day', 'Subject'],
+        ['20 Dec', 'Monday', 'Unit Test'],
+      ]),
+      'B.Tech-AB-Unit Test Week',
+    )
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(fullRows.map((row) => row.map((cell) => cell.trim()))), 'TY-A')
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Subjects', 'Faculty', 'Credits'],
+        ['Service Learning (SL)', 'Dr. Aditi Saxena (ADS)', '4'],
+      ]),
+      'M.Tech-FY',
+    )
+    return XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+  }
+
+  it('finds and reads the TY-A sheet in a multi-sheet workbook automatically', async () => {
+    const buffer = await buildMasterWorkbook()
+    const sheets = await readXlsxSheets(buffer)
+    expect(sheets.map((sheet) => sheet.name)).toEqual([
+      'Classroom Lab Nomenclature',
+      'B.Tech-AB-Unit Test Week',
+      'TY-A',
+      'M.Tech-FY',
+    ])
+    expect(pickTimetableSheet(sheets)?.name).toBe('TY-A')
+
+    const read = await readTimetableFile({ name: 'Master TT-26-27-ODD Sem.xlsx', arrayBuffer: async () => buffer })
+    expect(read.ok).toBe(true)
+    if (!read.ok) return
+    expect(read.sheetName).toBe('TY-A')
+    expect(read.sheets).toEqual([
+      'Classroom Lab Nomenclature',
+      'B.Tech-AB-Unit Test Week',
+      'TY-A',
+      'M.Tech-FY',
+    ])
+    expect(read.format).toBe('block-grid')
+    expect(read.classes).toHaveLength(33)
+    const mondayA1 = filterClasses(read.classes, 'A1').filter((item) => item.day === 0)
+    expect(mondayA1.map((item) => item.subject)).toEqual([
+      'FAAI',
+      'DL',
+      'CN',
+      'DL Lab',
+      'Mentor-Mentee Meeting',
+      'AIE',
+    ])
+  })
+
+  it('lets the student read another sheet from the same workbook', async () => {
+    const buffer = await buildMasterWorkbook()
+    const wrong = await readTimetableFile(
+      { name: 'Master TT-26-27-ODD Sem.xlsx', arrayBuffer: async () => buffer },
+      { sheetName: 'Classroom Lab Nomenclature' },
+    )
+    expect(wrong.ok).toBe(false)
+    if (wrong.ok) return
+    // The sheet list comes back so the picker can offer TY-A next.
+    expect(wrong.sheets).toContain('TY-A')
+    expect(wrong.sheetName).toBe('Classroom Lab Nomenclature')
+
+    const right = await readTimetableFile(
+      { name: 'Master TT-26-27-ODD Sem.xlsx', arrayBuffer: async () => buffer },
+      { sheetName: 'TY-A' },
+    )
+    expect(right.ok).toBe(true)
+    if (right.ok) expect(right.classes).toHaveLength(33)
+  })
+
+  it('picks a plain list timetable sheet over a room list in another workbook', async () => {
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Sr No', 'Room No', 'Lab Name'],
+        ['1', '502', 'Classroom'],
+      ]),
+      'Classroom Lab Nomenclature',
+    )
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Day', 'Start', 'End', 'Subject', 'Teacher', 'Room', 'Batch'],
+        ['Monday', '09:00', '10:00', 'Maths', 'Mr Rao', '101', 'B1'],
+      ]),
+      'SY-B',
+    )
+    const buffer = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+    const read = await readTimetableFile({ name: 'odd-sem.xlsx', arrayBuffer: async () => buffer })
+    expect(read.ok).toBe(true)
+    if (!read.ok) return
+    expect(read.sheetName).toBe('SY-B')
+    expect(read.classes).toHaveLength(1)
   })
 })

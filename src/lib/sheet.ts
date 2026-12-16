@@ -3,9 +3,14 @@
    CSV is parsed here with no dependency. The Excel reader (SheetJS, free and
    open source) is loaded only when a student picks an .xlsx file, so the main
    bundle stays the same size. Everything happens in the browser: the file is
-   never sent to the server. */
+   never sent to the server.
 
-import { parseTimetableRows } from './timetable'
+   Workbooks often hold several sheets: a room list, one sheet per class
+   (SY-A, TY-A …) and a subject/credits table. We score every sheet and pick
+   the timetable sheet automatically; the upload card also lets the student
+   pick another sheet. */
+
+import { parseTimetableRows, timetableSheetScore } from './timetable'
 import type { ParseResult } from './timetable'
 
 export interface SheetFile {
@@ -65,19 +70,44 @@ export function parseCsv(input: string): string[][] {
   return rows
 }
 
-/** Read the first sheet of an .xlsx workbook into rows of strings. */
-export async function parseXlsx(buffer: ArrayBuffer): Promise<string[][]> {
-  const XLSX = await import('xlsx')
-  const book = XLSX.read(new Uint8Array(buffer), { type: 'array' })
-  const sheetName = book.SheetNames[0]
-  if (!sheetName) return []
-  const sheet = book.Sheets[sheetName]
-  if (!sheet) return []
+/** One sheet of a workbook as rows of strings. */
+export interface WorkbookSheet {
+  name: string
+  rows: string[][]
+}
+
+function sheetRows(XLSX: typeof import('xlsx'), sheet: import('xlsx').WorkSheet): string[][] {
   const raw = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '', blankrows: true }) as unknown[][]
   return raw.map((row) => (Array.isArray(row) ? row.map((cell) => String(cell ?? '')) : []))
 }
 
-export type SheetRead = ParseResult & { fileName: string }
+/** Read every sheet of an .xlsx workbook into rows of strings. */
+export async function readXlsxSheets(buffer: ArrayBuffer): Promise<WorkbookSheet[]> {
+  const XLSX = await import('xlsx')
+  const book = XLSX.read(new Uint8Array(buffer), { type: 'array' })
+  const sheets: WorkbookSheet[] = []
+  for (const name of book.SheetNames) {
+    const sheet = book.Sheets[name]
+    sheets.push({ name, rows: sheet ? sheetRows(XLSX, sheet) : [] })
+  }
+  return sheets
+}
+
+/** Read one sheet (default: the first) of an .xlsx workbook into rows of strings. */
+export async function parseXlsx(buffer: ArrayBuffer, sheetName?: string): Promise<string[][]> {
+  const sheets = await readXlsxSheets(buffer)
+  if (sheets.length === 0) return []
+  const picked = (sheetName ? sheets.find((sheet) => sheet.name === sheetName) : undefined) ?? sheets[0]
+  return picked.rows
+}
+
+export type SheetRead = ParseResult & {
+  fileName: string
+  /** Sheet names in the workbook (xlsx only). */
+  sheets?: string[]
+  /** The sheet that was read (xlsx only). */
+  sheetName?: string
+}
 
 /** What the app shows after a file pick: rows read, or the exact problems found. */
 export interface TimetableUploadResult {
@@ -86,10 +116,33 @@ export interface TimetableUploadResult {
   errors: string[]
   warnings: string[]
   count: number
+  /** Sheet names in the workbook (xlsx only), so the student can switch sheets. */
+  sheets?: string[]
+  /** The sheet that was read (xlsx only). */
+  sheetName?: string
+}
+
+/** Pick the sheet that looks most like a timetable. Falls back to the first sheet. */
+export function pickTimetableSheet(sheets: WorkbookSheet[], requested?: string): WorkbookSheet | null {
+  if (sheets.length === 0) return null
+  if (requested) {
+    const named = sheets.find((sheet) => sheet.name === requested)
+    if (named) return named
+  }
+  let best: WorkbookSheet = sheets[0]
+  let bestScore = -1
+  for (const sheet of sheets) {
+    const score = timetableSheetScore(sheet.rows)
+    if (score > bestScore) {
+      best = sheet
+      bestScore = score
+    }
+  }
+  return best
 }
 
 /** Read a picked file and parse the timetable from it. Never throws. */
-export async function readTimetableFile(file: SheetFile): Promise<SheetRead> {
+export async function readTimetableFile(file: SheetFile, options: { sheetName?: string } = {}): Promise<SheetRead> {
   const fileName = file.name
   const ext = fileName.toLowerCase().split('.').pop() ?? ''
   if (ext !== 'csv' && ext !== 'tsv' && ext !== 'txt' && ext !== 'xlsx') {
@@ -100,10 +153,16 @@ export async function readTimetableFile(file: SheetFile): Promise<SheetRead> {
     }
   }
   let rows: string[][]
+  let sheets: string[] | undefined
+  let sheetName: string | undefined
   try {
     const buffer = await file.arrayBuffer()
     if (ext === 'xlsx') {
-      rows = await parseXlsx(buffer)
+      const all = await readXlsxSheets(buffer)
+      sheets = all.map((sheet) => sheet.name)
+      const picked = pickTimetableSheet(all, options.sheetName)
+      sheetName = picked?.name
+      rows = picked?.rows ?? []
     } else {
       rows = parseCsv(new TextDecoder('utf-8').decode(buffer))
     }
@@ -119,5 +178,19 @@ export async function readTimetableFile(file: SheetFile): Promise<SheetRead> {
     }
   }
   const result = parseTimetableRows(rows)
-  return { ...result, fileName }
+  if (sheets && sheets.length > 1) {
+    if (!result.ok) {
+      // Give the sheet list back so the student can try another sheet.
+      const note = `Tried sheet “${sheetName}”. Pick another sheet if your class is on a different one.`
+      return {
+        ...result,
+        fileName,
+        sheets,
+        sheetName,
+        errors: [...result.errors.slice(0, 8), note],
+      }
+    }
+    return { ...result, fileName, sheets, sheetName }
+  }
+  return { ...result, fileName, sheetName }
 }

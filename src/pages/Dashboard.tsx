@@ -355,13 +355,22 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     saveTimetable(next)
   }, [])
 
+  const lastTimetableFile = useRef<File | null>(null)
   const applyTimetableFile = useCallback(
-    async (file: File) => {
+    async (file: File, sheetName?: string) => {
+      lastTimetableFile.current = file
       setTimetableUploading(true)
       try {
-        const result = await readTimetableFile(file)
+        const result = await readTimetableFile(file, { sheetName })
         if (!result.ok) {
-          setTimetableResult({ fileName: result.fileName, ok: false, errors: result.errors, warnings: [], count: 0 })
+          setTimetableResult({
+            fileName: result.fileName,
+            ok: false,
+            errors: result.errors,
+            warnings: [],
+            count: 0,
+            ...(result.sheets ? { sheets: result.sheets, sheetName: result.sheetName } : {}),
+          })
           return
         }
         const previous = timetableRef.current
@@ -372,16 +381,31 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         commitTimetable({
           classes,
           batch,
-          sheetName: result.fileName,
+          sheetName: result.sheetName ? `${result.fileName} · ${result.sheetName}` : result.fileName,
           uploadedAt: new Date().toISOString(),
           format: result.format,
         })
-        setTimetableResult({ fileName: result.fileName, ok: true, errors: [], warnings: result.warnings, count: classes.length })
+        setTimetableResult({
+          fileName: result.fileName,
+          ok: true,
+          errors: [],
+          warnings: result.warnings,
+          count: classes.length,
+          ...(result.sheets ? { sheets: result.sheets, sheetName: result.sheetName } : {}),
+        })
       } finally {
         setTimetableUploading(false)
       }
     },
     [commitTimetable],
+  )
+
+  const changeTimetableSheet = useCallback(
+    (name: string) => {
+      const file = lastTimetableFile.current
+      if (file) void applyTimetableFile(file, name)
+    },
+    [applyTimetableFile],
   )
 
   const changeTimetableBatch = useCallback(
@@ -412,6 +436,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     result: timetableResult,
     uploading: timetableUploading,
     onFile: applyTimetableFile,
+    onSheet: changeTimetableSheet,
     onBatch: changeTimetableBatch,
     onSaveClass: saveTimetableClass,
     onDeleteClass: deleteTimetableClass,

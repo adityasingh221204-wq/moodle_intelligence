@@ -20,7 +20,9 @@ export interface TimetablePanelProps {
   store: TimetableStore
   result: TimetableUploadResult | null
   uploading: boolean
-  onFile: (file: File) => Promise<void>
+  onFile: (file: File, sheetName?: string) => Promise<void>
+  /** Switch to another sheet of the same workbook without picking the file again. */
+  onSheet?: (sheetName: string) => void
   onBatch: (batch: string) => void
   onSaveClass: (item: TimetableClass) => void
   onDeleteClass: (id: string) => void
@@ -256,6 +258,7 @@ export function TimetableUpload({
   result,
   uploading,
   onFile,
+  onSheet,
   onBatch,
   onSaveClass,
   onDeleteClass,
@@ -285,7 +288,8 @@ export function TimetableUpload({
           <p className={cx('mt-1.5 max-w-lg text-[12px] leading-relaxed', theme.soft)}>
             Pick your weekly timetable sheet (.csv or .xlsx). It is read on this device only — never uploaded to a server.
             Columns can be a list (Day, Start, End, Subject, Teacher, Room, Batch) or a grid with days or periods across the
-            top.
+            top. A workbook with many sheets (for example a college master timetable) picks your class sheet
+            automatically; you can switch sheets below.
           </p>
         </div>
         <span className={cx('rounded-full border px-2.5 py-1 text-[10.5px] font-medium', theme.chip)}>
@@ -318,6 +322,34 @@ export function TimetableUpload({
         ) : null}
       </div>
 
+      {result?.sheets && result.sheets.length > 1 ? (
+        <div className={cx('mt-3 flex flex-wrap items-center gap-2 rounded-[16px] border px-3.5 py-2.5', theme.row)}>
+          <label className={cx('text-[11.5px] font-semibold', theme.ink)} htmlFor="timetable-sheet-picker">
+            Sheet in this workbook
+          </label>
+          <select
+            id="timetable-sheet-picker"
+            value={result.sheetName ?? result.sheets[0]}
+            disabled={uploading}
+            onChange={(event) => {
+              if (onSheet) onSheet(event.target.value)
+              else if (fileRef.current) fileRef.current.value = ''
+            }}
+            className={cx('h-9 min-w-0 flex-1 rounded-xl border px-2.5 text-[12px] outline-none', theme.field)}
+          >
+            {result.sheets.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <span className={cx('w-full text-[10.5px] leading-relaxed', theme.soft)}>
+            We picked the sheet that looks like a timetable. Choose your class sheet (for example TY-A or SY-B) if it
+            picked a different one.
+          </span>
+        </div>
+      ) : null}
+
       {result && !result.ok ? (
         <div className={cx('mt-3 rounded-[16px] border px-3.5 py-3', mobile ? 'border-[#F3C9BE] bg-[#FFF2EE]' : 'border-[#ff6f59]/30 bg-[#ff6f59]/[0.08]')}>
           <p className={cx('flex items-center gap-2 text-[12px] font-semibold', theme.danger)}>
@@ -339,8 +371,9 @@ export function TimetableUpload({
           <p className={cx('flex items-start gap-2 text-[11.5px] leading-relaxed', theme.good)}>
             <Check className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              Read {result.count} class{result.count === 1 ? '' : 'es'} from “{result.fileName}”. Sheet rows replace the old
-              sheet rows; classes you added by hand stay.
+              Read {result.count} class{result.count === 1 ? '' : 'es'} from “{result.fileName}”
+              {result.sheetName ? ` · sheet “${result.sheetName}”` : ''}. Sheet rows replace the old sheet rows; classes you
+              added by hand stay.
               {result.warnings.map((warning, index) => (
                 <span key={index} className={cx('mt-1 block', theme.soft)}>
                   · {warning}

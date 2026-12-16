@@ -1,0 +1,27 @@
+	Symbiosis Institute of Technology
+	Department of AIML
+	TY AI-ML A, 2024-28 Batch Sem-V
+	Day/Time	9:00 - 9:55	9:55 - 10:50	10:55 - 11:50	11:50 - 12:45	12:45 - 1:35	1:35- 2:30	2:30 - 3:25	3:25 - 4:20
+	Monday	FAAI	DL	CN	Lunch Break	A1-DL Lab-TAA (IMAC Lab)		Mentor -Mentee Meeting (503)	AIE
+		502.0	502.0	503.0		A2-DV Lab-MCA (AI Lab)			502.0
+		HRA	TAA	GES		A3-NLP Lab-MAG (CC Lab)			ASH
+	Tuesday	FAAI	FAAI	ICC/FM (Open Ele.)		A2-DL Lab-ABH (NLP Lab)		DL	NLP
+		505.0	505.0	(ICC1-503/ICC-504) FM(501)		A3-DV Lab-AIM (DPA Lab)		503.0	503.0
+		HRA	HRA			A1-NLP Lab-MDR (CC Lab)		TAA	MAG
+	Wednesday	A3-DL Lab-TAA (MDL Lab)		ICC/FM (Open Ele.)		A3-DV Lab-AIM (AI Lab)		CN	NLP
+		A1-DV Lab-SAW (DPA Lab)		(ICC1-503/ICC2-504) FM(502)				504.0	504.0
+		A2-NLP Lab-MAG (DSA Lab)						GES	MAG
+	Thursday	DL	CN	ICC/FM (Open Ele.)		A2-DV Lab-MCA (DPA Lab)		NLP
+		502.0	502.0	(ICC1-503/ICC2-504) FM(502)		A1-DV Lab-SAW (MDL Lab)		503.0
+		TAA	GES					MAG
+	Friday					AUCML		AUCML
+					502.0		502.0
+					SHK		SHK
+	Saturday					A - SL-ADS (DS&AI  Lab)		A - SL-ADS (DS&AI Lab) 	
+									
+									
+	Class Teacher: Mr. Mayur Gaikwad
+		Subjects		Faculty		Credits	Theory	Practical	Tut
+	1.0	Service Learning (SL)		Dr. Aditi Saxena (ADS)		4.0		ADS - A1, A2, A3
+	2.0	Flexi-Credit Course - Foundations of  Agentic AI (FAAI)		Mr. Harshad Raut (HRA)		3.0	SMJ
+	3.0	Deep Learning (DL)		Dr. Tanveer Ahmed (TAA)		3.0	TAA

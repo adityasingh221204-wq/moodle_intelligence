@@ -9,7 +9,7 @@
    another batch stay hidden. The timetable lives in this device's browser
    storage, next to the profile and the events you add yourself. */
 
-export type SheetFormat = 'list' | 'day-grid' | 'period-grid'
+export type SheetFormat = 'list' | 'day-grid' | 'period-grid' | 'block-grid'
 
 export interface TimetableClass {
   id: string
@@ -398,7 +398,9 @@ export function loadTimetable(): TimetableStore {
       ? parsed.classes.map(cleanClass).filter((item): item is TimetableClass => item !== null).slice(0, 500)
       : []
     const format =
-      parsed.format === 'list' || parsed.format === 'day-grid' || parsed.format === 'period-grid' ? parsed.format : null
+      parsed.format === 'list' || parsed.format === 'day-grid' || parsed.format === 'period-grid' || parsed.format === 'block-grid'
+        ? parsed.format
+        : null
     return {
       classes,
       batch: text(parsed.batch, 40),
@@ -598,8 +600,17 @@ function detectHeader(rows: string[][]): { ok: true; info: HeaderInfo } | { ok: 
       })
       // One "Hours" column next to a Subject column is a list, not a grid.
       if (periodCols.length >= 1 && (periodCols.length >= 2 || !hasField(columns, 'subject'))) {
-        const info: HeaderInfo = { index, row, columns, dayCols: [], periodCols, kind: 'period-grid', labelCol: dayHeaderCol }
-        const score = periodCols.length + 2
+        const blockGrid = isBlockGrid(rows, index, dayHeaderCol, periodCols)
+        const info: HeaderInfo = {
+          index,
+          row,
+          columns,
+          dayCols: [],
+          periodCols,
+          kind: blockGrid ? 'block-grid' : 'period-grid',
+          labelCol: dayHeaderCol,
+        }
+        const score = periodCols.length + (blockGrid ? 8 : 2)
         if (!best || score > best.score) best = { ...info, score }
         continue
       }
@@ -726,6 +737,59 @@ function validateTimes(
 }
 
 /** Read a timetable from a table of strings (first sheet of a workbook, or a CSV). */
+/**
+ * A period grid where every day takes a block of rows: the first row holds the
+ * subject, the second the room and the third the teacher code (merged cells
+ * leave empty gaps). Real college master timetables use this layout.
+ */
+function isBlockGrid(
+  rows: string[][],
+  headerIndex: number,
+  dayCol: number,
+  periodCols: { col: number; header: string }[],
+): boolean {
+  if (periodCols.length < 2) return false
+  if (!periodCols.some((entry) => parseTimeRange(entry.header))) return false
+  let dayRows = 0
+  let withTail = 0
+  const limit = Math.min(rows.length, headerIndex + 20)
+  for (let i = headerIndex + 1; i < limit; i += 1) {
+    const row = rows[i] ?? []
+    const cell = cleanCell(row[dayCol] ?? '')
+    if (!cell) continue
+    if (dayIndex(cell) === null) continue
+    dayRows += 1
+    const tail = rows[i + 1] ?? []
+    const tailDay = cleanCell(tail[dayCol] ?? '')
+    const tailCells = periodCols.some((entry) => {
+      const value = cleanCell(tail[entry.col] ?? '')
+      return Boolean(value) && !isPlaceholder(value)
+    })
+    if (tailDay === '' && tailCells) withTail += 1
+  }
+  return dayRows >= 2 && withTail >= 2
+}
+
+/**
+ * How strongly a sheet looks like a timetable. Used to pick the right sheet
+ * from a multi-sheet workbook (room lists and subject tables score 0).
+ */
+export function timetableSheetScore(rawRows: string[][]): number {
+  const rows = rawRows.map((row) => (Array.isArray(row) ? row.map((cell) => cleanCell(String(cell ?? ''))) : []))
+  if (rows.filter((row) => row.some(Boolean)).length === 0) return 0
+  const header = detectHeader(rows.slice(0, 25))
+  if (!header.ok) return 0
+  const limit = header.info.index + 1 + 900
+  const trimmed = rows.length > limit ? rows.slice(0, limit) : rows
+  const parsed = parseTimetableRows(trimmed)
+  if (!parsed.ok) return 0
+  const count = Math.min(parsed.classes.length, 80)
+  if (parsed.format === 'block-grid') return 100 + count
+  if (parsed.format === 'period-grid') return 50 + count
+  if (parsed.format === 'day-grid') return 45 + count
+  return 30 + count
+}
+
 export function parseTimetableRows(rawRows: string[][]): ParseResult {
   const rows = rawRows.map((row) => (Array.isArray(row) ? row.map((cell) => cleanCell(String(cell ?? ''))) : []))
   if (rows.filter((row) => row.some(Boolean)).length === 0) {
@@ -742,6 +806,7 @@ export function parseTimetableRows(rawRows: string[][]): ParseResult {
 
   if (info.kind === 'day-grid') return parseDayGrid(info, dataRows)
   if (info.kind === 'period-grid') return parsePeriodGrid(info, dataRows)
+  if (info.kind === 'block-grid') return parseBlockGrid(info, dataRows)
   return parseList(info, dataRows)
 }
 
@@ -1042,4 +1107,177 @@ function parsePeriodGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
 
   const format: SheetFormat = 'period-grid'
   return finish(classes, sheetBatch, format, [], errors)
+}
+
+/* ------------------------- 3-row day-block grid ------------------------- */
+
+/** "502.0" → "502", "DS&AI  Lab" → "DS&AI Lab". */
+function normalizeRoom(value: string): string {
+  const clean = cleanCell(value)
+  if (/^\d+\.0+$/.test(clean)) return clean.replace(/\.0+$/, '')
+  return clean
+}
+
+/** "A1-DL Lab-TAA (IMAC Lab)" → batch A1, subject "DL Lab", teacher "TAA", room "IMAC Lab". */
+export function parseBatchLabCell(raw: string): { batch: string; subject: string; teacher: string; room: string } | null {
+  const text = cleanCell(raw)
+  if (!text || isPlaceholder(text) || /^lunch\b/i.test(text)) return null
+  const match = /^([A-Z]\d?)\s*-\s*(.+?)\s*-\s*([A-Za-z]{2,6})\s*\(([^()]*)\)$/.exec(text)
+  if (!match) return null
+  const subject = cleanCell(match[2])
+  if (!subject) return null
+  return { batch: match[1], subject, teacher: match[3], room: normalizeRoom(match[4]) }
+}
+
+function cleanBlockSubject(value: string): string {
+  return cleanCell(value).replace(/\s+-\s*|\s*-\s+/g, '-').replace(/\s+/g, ' ').trim()
+}
+
+function looksLikeRoomParen(value: string): boolean {
+  const text = cleanCell(value)
+  if (!text) return false
+  if (/^(room|lab|hall|class ?room|venue|floor|block)\b/i.test(text) || /\b(room|lab|hall)\b/i.test(text)) return true
+  return /^[A-Za-z]{0,5}[- ]?\d{2,4}[A-Za-z]?$/.test(text)
+}
+
+/**
+ * Parse the 3-row day-block period grid: each day has a subject row, a room
+ * row and a teacher-code row aligned under the time columns. Labs carry their
+ * batch, teacher and room inside the cell ("A1-DL Lab-TAA (IMAC Lab)") and
+ * span the next time column when that column is empty.
+ */
+function parseBlockGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
+  const dayCol = info.labelCol as number
+  const errors: string[] = []
+  const classes: TimetableClass[] = []
+  const columns = info.periodCols
+    .map((entry) => {
+      const range = parseTimeRange(entry.header)
+      return range ? { col: entry.col, start: range.start, end: range.end } : null
+    })
+    .filter((entry): entry is { col: number; start: string; end: string } => entry !== null)
+
+  const cellAt = (row: string[] | undefined, col: number) => cleanCell(row?.[col] ?? '')
+  const isBlankCell = (value: string) => !value || isPlaceholder(value) || /^lunch\b/i.test(value)
+
+  let blocks = 0
+  let index = 0
+  while (index < dataRows.length) {
+    const row = dataRows[index]
+    if (!row || !row.some(Boolean)) {
+      index += 1
+      continue
+    }
+    const dayRaw = cellAt(row, dayCol)
+    if (!dayRaw) {
+      index += 1
+      continue
+    }
+    const day = dayIndex(dayRaw)
+    if (day === null) {
+      // "Class Teacher: …", "Subjects", the credits table and the long empty
+      // tail all sit after the day blocks: stop there.
+      if (blocks > 0 || /^(class teacher|subjects?|faculty|credits)\b/i.test(dayRaw) || /^\d+\.\d+$/.test(dayRaw)) break
+      index += 1
+      continue
+    }
+
+    const block: (string[] | undefined)[] = [row]
+    let next = index + 1
+    while (next < dataRows.length && block.length < 3) {
+      const tail = dataRows[next]
+      if (tail && cellAt(tail, dayCol) !== '') break
+      block.push(tail)
+      next += 1
+    }
+    const dayRowNumber = info.index + 2 + index
+    index = next
+    blocks += 1
+
+    // Some sheets lose the leading blank cell on the room or teacher row
+    // (Friday in the real master sheet). Line those rows up with the subject row.
+    for (let r = 1; r < block.length; r += 1) {
+      const entry = block[r]
+      if (!entry || entry.every((cell) => isBlankCell(cleanCell(cell ?? '')))) continue
+      const score = (shift: number) =>
+        columns.reduce((total, period) => {
+          const subject = cellAt(block[0], period.col)
+          const value = shift === 0 ? cellAt(entry, period.col) : cellAt(entry, period.col - shift)
+          return total + (subject && !isBlankCell(subject) && value ? 1 : 0)
+        }, 0)
+      let bestShift = 0
+      let bestScore = score(0)
+      for (let shift = 1; shift <= 2; shift += 1) {
+        const candidate = score(shift)
+        if (candidate > bestScore) {
+          bestScore = candidate
+          bestShift = shift
+        }
+      }
+      if (bestShift > 0) block[r] = [...Array.from({ length: bestShift }, () => ''), ...entry]
+    }
+
+    const spanToNext = (colIndex: number) => {
+      const following = columns[colIndex + 1]
+      if (!following) return false
+      return block.every((entry) => isBlankCell(cellAt(entry, following.col)))
+    }
+
+    columns.forEach((period, colIndex) => {
+      const subjectCell = cellAt(block[0], period.col)
+      const roomCell = cellAt(block[1], period.col)
+      const teacherCell = cellAt(block[2], period.col)
+
+      // A lab column: every row can hold a lab for a different batch.
+      // The lab fills the 2-period block, so its end is the next period's end.
+      if (parseBatchLabCell(subjectCell)) {
+        const end = spanToNext(colIndex) ? columns[colIndex + 1].end : period.end
+        block.forEach((entry, rowIndex) => {
+          const lab = parseBatchLabCell(cellAt(entry, period.col))
+          if (!lab) return
+          classes.push({
+            id: `sheet-${dayRowNumber}-${period.col}${rowIndex > 0 ? `-${rowIndex}` : ''}`,
+            day,
+            start: period.start,
+            end,
+            period: '',
+            subject: lab.subject.slice(0, 120),
+            teacher: lab.teacher.slice(0, 80),
+            room: lab.room.slice(0, 80),
+            batch: lab.batch.slice(0, 40),
+            source: 'sheet',
+          })
+        })
+        return
+      }
+
+      if (isBlankCell(subjectCell)) return
+
+      // A common class: subject on row 1, room on row 2, teacher code on row 3.
+      // "Mentor -Mentee Meeting (503)" keeps the room inside the subject cell.
+      let subject = subjectCell
+      let parenRoom = ''
+      const paren = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(subject)
+      if (paren && paren[1].trim() && looksLikeRoomParen(paren[2])) {
+        subject = paren[1]
+        parenRoom = paren[2]
+      }
+      subject = cleanBlockSubject(subject)
+      if (!subject) return
+      classes.push({
+        id: `sheet-${dayRowNumber}-${period.col}`,
+        day,
+        start: period.start,
+        end: period.end,
+        period: '',
+        subject: subject.slice(0, 120),
+        teacher: teacherCell.slice(0, 80),
+        room: (parenRoom ? normalizeRoom(parenRoom) : normalizeRoom(roomCell)).slice(0, 80),
+        batch: '',
+        source: 'sheet',
+      })
+    })
+  }
+
+  return finish(classes, '', 'block-grid', [], errors)
 }

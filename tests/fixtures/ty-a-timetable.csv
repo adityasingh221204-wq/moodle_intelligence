@@ -1,0 +1,34 @@
+Day,Start,End,Subject,Teacher,Room,Batch
+Monday,09:00,09:55,FAAI,HRA,502,
+Monday,09:55,10:50,DL,TAA,502,
+Monday,10:55,11:50,CN,GES,503,
+Monday,12:45,14:30,DL Lab,TAA,IMAC Lab,A1
+Monday,12:45,14:30,DV Lab,MCA,AI Lab,A2
+Monday,12:45,14:30,NLP Lab,MAG,CC Lab,A3
+Monday,14:30,15:25,Mentor-Mentee Meeting,,503,
+Monday,15:25,16:20,AIE,ASH,502,
+Tuesday,09:00,09:55,FAAI,HRA,505,
+Tuesday,09:55,10:50,FAAI,HRA,505,
+Tuesday,10:55,11:50,ICC/FM (Open Ele.),,(ICC1-503/ICC-504) FM(501),
+Tuesday,12:45,14:30,DL Lab,ABH,NLP Lab,A2
+Tuesday,12:45,14:30,DV Lab,AIM,DPA Lab,A3
+Tuesday,12:45,14:30,NLP Lab,MDR,CC Lab,A1
+Tuesday,14:30,15:25,DL,TAA,503,
+Tuesday,15:25,16:20,NLP,MAG,503,
+Wednesday,09:00,10:50,DL Lab,TAA,MDL Lab,A3
+Wednesday,09:00,10:50,DV Lab,SAW,DPA Lab,A1
+Wednesday,09:00,10:50,NLP Lab,MAG,DSA Lab,A2
+Wednesday,10:55,11:50,ICC/FM (Open Ele.),,(ICC1-503/ICC2-504) FM(502),
+Wednesday,12:45,14:30,DV Lab,AIM,AI Lab,A3
+Wednesday,14:30,15:25,CN,GES,504,
+Wednesday,15:25,16:20,NLP,MAG,504,
+Thursday,09:00,09:55,DL,TAA,502,
+Thursday,09:55,10:50,CN,GES,502,
+Thursday,10:55,11:50,ICC/FM (Open Ele.),,(ICC1-503/ICC2-504) FM(502),
+Thursday,12:45,14:30,DV Lab,MCA,DPA Lab,A2
+Thursday,12:45,14:30,DV Lab,SAW,MDL Lab,A1
+Thursday,14:30,15:25,NLP,MAG,503,
+Friday,12:45,13:35,AUCML,SHK,502,
+Friday,14:30,15:25,AUCML,SHK,502,
+Saturday,12:45,14:30,SL,ADS,DS&AI Lab,A,
+Saturday,14:30,16:20,SL,ADS,DS&AI Lab,A
