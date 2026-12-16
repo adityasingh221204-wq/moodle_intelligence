@@ -29,6 +29,7 @@ import { AboutCard } from '../../components/AboutCard'
 import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { filterClasses } from '../../lib/timetable'
 import { isNativeApp, openNotificationSettings } from '../../lib/notify'
+import type { ClassReminderStatus, ExactAlarmState } from '../../lib/notify'
 import { permissionMessage } from '../../lib/notificationPlan'
 import { LiveClock } from '../../components/LiveClock'
 
@@ -40,6 +41,9 @@ export function ToolsView({
   onPrefsChange,
   permission,
   onAskPermission,
+  exactAlarm,
+  reminderStatus,
+  onExactAlarm,
   onSignOut,
   onSync,
   onClearCache,
@@ -65,6 +69,9 @@ export function ToolsView({
   onPrefsChange: (prefs: Prefs) => void
   permission: NotificationPermission | 'unsupported'
   onAskPermission: () => void
+  exactAlarm: ExactAlarmState
+  reminderStatus: ClassReminderStatus | null
+  onExactAlarm: () => void
   onSignOut: () => void
   onSync: () => void
   onClearCache: () => void
@@ -203,9 +210,20 @@ export function ToolsView({
             <p className="text-[13px] text-ink">{isNativeApp() ? 'Phone notifications' : 'Web notifications'}</p>
             <p className="mt-0.5 text-[11.5px] text-muted">
               {permission === 'granted' && isNativeApp()
-                ? 'Class reminders 15 min before each class. Phone notifications are on.'
+                ? reminderStatus && reminderStatus.count > 0
+                  ? `${reminderStatus.count} class reminder${reminderStatus.count === 1 ? '' : 's'} set${reminderStatus.batch ? ` for batch ${reminderStatus.batch}` : ''} · 15 min before each class.`
+                  : 'Phone notifications are on. No class reminders booked yet.'
                 : permissionMessage(permission, isNativeApp())}
             </p>
+            {isNativeApp() && permission === 'granted' && exactAlarm === 'denied' ? (
+              <button
+                type="button"
+                onClick={onExactAlarm}
+                className="mt-1.5 text-[11px] font-semibold text-[#e03131] underline"
+              >
+                Allow exact reminders
+              </button>
+            ) : null}
           </div>
           {permission === 'denied' && isNativeApp() ? (
             <Button size="sm" variant="primary" onClick={() => void openNotificationSettings()}>

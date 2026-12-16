@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ERROR_PAGES, errorPageFor, isMobilePath } from '../src/lib/errors'
+import { ERROR_PAGES, errorPageFor, friendlyApiMessage, isMobilePath } from '../src/lib/errors'
 
 describe('error pages', () => {
   it('returns null for the real routes', () => {
@@ -43,5 +43,26 @@ describe('error pages', () => {
       expect(info.title.length).toBeGreaterThan(5)
       expect(info.body.length).toBeGreaterThan(20)
     }
+  })
+})
+
+describe('friendly API errors', () => {
+  it('never shows a raw "Request failed (502)." line', () => {
+    for (const status of [500, 502, 503, 504]) {
+      const message = friendlyApiMessage(status, null)
+      expect(message).not.toMatch(/Request failed/i)
+      expect(message).not.toContain('502')
+      expect(message).toMatch(/try again|saved data|busy/i)
+    }
+    expect(friendlyApiMessage(502, 'Request failed (502).')).not.toMatch(/Request failed/i)
+  })
+
+  it('keeps a real server message and explains network and missing endpoints', () => {
+    expect(friendlyApiMessage(401, 'Moodle rejected the username or password.')).toBe(
+      'Moodle rejected the username or password.',
+    )
+    expect(friendlyApiMessage(0)).toMatch(/could not reach the server/i)
+    expect(friendlyApiMessage(404)).toMatch(/not available/i)
+    expect(friendlyApiMessage(418)).toContain('418')
   })
 })

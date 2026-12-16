@@ -42,6 +42,7 @@ import { displayNameOf, initialsOf } from '../../lib/profile'
 import { CalendarPanel } from '../../components/CalendarPanel'
 import { MoodleHub } from '../../components/MoodleHub'
 import { isNativeApp, openNotificationSettings } from '../../lib/notify'
+import type { ClassReminderStatus, ExactAlarmState } from '../../lib/notify'
 import { permissionMessage } from '../../lib/notificationPlan'
 import { cx } from '../../lib/cx'
 import { LiveClock } from '../../components/LiveClock'
@@ -90,6 +91,9 @@ export interface MobileDeckProps {
   onPrefs: (prefs: Prefs) => void
   permission: NotificationPermission | 'unsupported'
   onAskPermission: () => void
+  exactAlarm: ExactAlarmState
+  reminderStatus: ClassReminderStatus | null
+  onExactAlarm: () => void
   calendarFeed: CalendarFeedResponse | null
   calendarLoading: boolean
   calendarSaving: boolean
@@ -315,6 +319,9 @@ export function MobileDeck(props: MobileDeckProps) {
                 onPrefs={props.onPrefs}
                 permission={props.permission}
                 onAskPermission={props.onAskPermission}
+                exactAlarm={props.exactAlarm}
+                reminderStatus={props.reminderStatus}
+                onExactAlarm={props.onExactAlarm}
                 baseUrl={data?.baseUrl ?? 'https://lms.sitpune.edu.in'}
                 calendarFeed={props.calendarFeed}
                 calendarLoading={props.calendarLoading}
@@ -440,6 +447,7 @@ function Home({
           <p className="mt-2 text-[15px] leading-relaxed text-[#0a0a0a]">
             You are signed in, but no snapshot has arrived yet. Run a scan to pull your courses.
           </p>
+          {error ? <p className="mt-2 text-[12px] leading-relaxed text-[#56524a]">{error}</p> : null}
           <button
             type="button"
             onClick={onSync}
@@ -867,6 +875,9 @@ function You({
   onPrefs,
   permission,
   onAskPermission,
+  exactAlarm,
+  reminderStatus,
+  onExactAlarm,
   baseUrl,
   calendarFeed,
   calendarLoading,
@@ -898,6 +909,9 @@ function You({
   onPrefs: (prefs: Prefs) => void
   permission: NotificationPermission | 'unsupported'
   onAskPermission: () => void
+  exactAlarm: ExactAlarmState
+  reminderStatus: ClassReminderStatus | null
+  onExactAlarm: () => void
   baseUrl: string
   calendarFeed: CalendarFeedResponse | null
   calendarLoading: boolean
@@ -991,6 +1005,29 @@ function You({
           >
             <BellRing className="size-3.5" /> Allow notifications
           </button>
+        ) : null}
+        {isNativeApp() && permission === 'granted' ? (
+          <div className="mt-3 rounded-[14px] bg-[#e9e5dc] px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold leading-snug text-[#0a0a0a]">
+              {reminderStatus && reminderStatus.count > 0
+                ? `${reminderStatus.count} class reminder${reminderStatus.count === 1 ? '' : 's'} set${reminderStatus.batch ? ` for batch ${reminderStatus.batch}` : ''} · 15 min before each class`
+                : 'No class reminders booked yet. Upload your timetable or pick your batch.'}
+            </p>
+            {exactAlarm === 'denied' ? (
+              <>
+                <p className="mt-1 text-[10.5px] leading-snug text-[#56524a]">
+                  Allow exact alarms so a reminder lands on time (08:45 for a 09:00 class).
+                </p>
+                <button
+                  type="button"
+                  onClick={onExactAlarm}
+                  className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#0a0a0a] bg-white text-[11.5px] font-semibold text-[#0a0a0a]"
+                >
+                  <Settings2 className="size-3.5" /> Allow exact reminders
+                </button>
+              </>
+            ) : null}
+          </div>
         ) : null}
         <div className="mt-3 border-t border-[#d0cabd] pt-1">
           <SmallToggle

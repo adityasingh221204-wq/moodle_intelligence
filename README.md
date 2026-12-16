@@ -1,4 +1,4 @@
-# SIT Intelligence v2.1 — Ink Edition
+# SIT Intelligence v2.2 — Ink Edition
 
 SIT Intelligence is a student-made dashboard for **SIT Pune Moodle** (`lms.sitpune.edu.in`).
 It reads your own Moodle account and shows the semester in one place:
@@ -13,10 +13,14 @@ It reads your own Moodle account and shows the semester in one place:
 It never writes to Moodle. It does not invent courses, marks or classes: every number comes from
 your portal or from a sheet you uploaded.
 
-Version 2.1 keeps the v2.0 **ink zine / brutalist poster** skin and fixes five things from the
-phone test: one Calendar stop (Dates and Calendar merged), a red active batch chip, a live
-HH:MM:SS clock with DD-MM-YYYY date, working class reminders 15 minutes before class, and any
-semester sheet with full faculty names read from the workbook.
+Version 2.1 kept the v2.0 **ink zine / brutalist poster** skin and fixed five things from the
+phone test: one Calendar stop, a red active batch chip, a live HH:MM:SS clock, class reminders
+15 minutes before class, and any semester sheet with full faculty names.
+
+Version 2.2 fixes the alert flow on a real Android phone. A native alert bridge now handles the
+permission dialog, the notification settings page, exact alarm access and the weekly class
+reminders, even when an old service worker hides the Capacitor bridge. Sync errors from a bare
+gateway 502 show a calm line and keep the saved data on screen.
 
 ---
 
@@ -69,6 +73,7 @@ tests and About card stay in step.
 | v1.2 | Real SIT master Excel upload, batch lab filter and sheet picker. |
 | v2.0 | Ink zine theme, access bar + phone dock, command search, About + versioning. |
 | v2.1 | One Calendar stop, red batch chip, live clock, class reminders, any semester + faculty names. |
+| v2.2 | Native alert bridge, exact weekly class reminders, calm 502 handling, 2.2 APK. |
 
 This table comes from `CHANGELOG` in `src/lib/version.ts` and appears on the landing page
 (“the path”), in the About card on desktop **You**, and on the phone **You** tab.
@@ -109,7 +114,7 @@ Worker secrets (set in the Cloudflare/Freebuff environment, never in the repo):
 | `/` | Landing page (hero, What is in v2, the path, CTA) |
 | `/app` | Desktop dashboard (`/app?tab=work`, `?tab=calendar`, `?tab=tools`, `?tab=updates`) |
 | `/m` | Phone app (`/m?tab=timetable`, `?tab=work`, `?tab=calendar`, `?tab=you`) |
-| `/downloads/sit-intelligence.apk` | Android APK (v2.1.0) |
+| `/downloads/sit-intelligence.apk` | Android APK (v2.2.0) |
 | `/version.json` | Build stamp: `{ version, build, date, environment }` |
 | anything else | Themed 404; 403/500/503 have their own error pages |
 
@@ -123,7 +128,7 @@ assets from `dist/client`, SPA fallback on. On Freebuff:
 1. `npm run build`
 2. Deploy the `deploy.json` manifest to the preview site (site id in the deploy tooling) —
    or run `npx wrangler deploy` with your own Cloudflare account.
-3. Check `https://<site>/version.json` shows the new `build`, `version: "2.1.0"` and
+3. Check `https://<site>/version.json` shows the new `build`, `version: "2.2.0"` and
    `environment`, and `/api/health` is OK.
 
 The page carries the same build id in its bundle (via `__BUILD_ID__`). `src/lib/updates.ts`
@@ -144,7 +149,7 @@ cp app/build/outputs/apk/debug/app-debug.apk ../public/downloads/sit-intelligenc
 ```
 
 - App id: `in.edu.sit.intelligence`
-- versionName **2.1.0**, versionCode **5** (`android/app/build.gradle`)
+- versionName **2.2.0**, versionCode **6** (`android/app/build.gradle`)
 - Notifications: POST_NOTIFICATIONS and SCHEDULE_EXACT_ALARM permissions, a white
   `ic_stat_sit` small icon, and the service worker is disabled inside the Android shell so
   Capacitor always injects its native bridge.
@@ -256,13 +261,13 @@ transforms and the small canvas on the landing hero.
 
 ## Versioning done properly
 
-- `src/lib/version.ts` holds `APP_VERSION = '2.1.0'`, `APP_VERSION_LABEL = 'v2.1'`,
-  `APP_VERSION_CODE = 5`, `CHANGELOG`, `V2_INGREDIENTS`, and `versionPayload()`.
+- `src/lib/version.ts` holds `APP_VERSION = '2.2.0'`, `APP_VERSION_LABEL = 'v2.2'`,
+  `APP_VERSION_CODE = 6`, `CHANGELOG`, `V2_INGREDIENTS`, and `versionPayload()`.
 - `vite.config.ts` emits `/version.json` at build time with
   `{ version, build, date, environment }` (`build` is `BUILD_ID` or `Date.now()`).
 - `src/components/AboutCard.tsx` fetches `/version.json`, falls back to `__BUILD_ID__` if the
   fetch fails, and shows **version, build, environment, date** plus the changelog.
-- Android: `versionCode 5`, `versionName "2.1.0"`; APK at
+- Android: `versionCode 6`, `versionName "2.2.0"`; APK at
   `public/downloads/sit-intelligence.apk`.
 - Web update check: `src/lib/updates.ts` compares `/version.json`'s `build` with the bundled
   `__BUILD_ID__` and reloads a stale open page.
@@ -278,7 +283,7 @@ npm test
 - 115 tests across 9 files: attendance maths, calendar/ICS, error pages, Moodle parser,
   notifications (permission mapping, deadline reminders, class reminders 15 min before class),
   timetable parser (block grid, any sheet, batches from the sheet, faculty names from the
-  sheet), live clock formats, and version/changelog checks (v1.0 → v1.1 → v1.2 → v2.0 → v2.1).
+  sheet), live clock formats, and version/changelog checks (v1.0 → v1.1 → v1.2 → v2.0 → v2.1 → v2.2).
 
 ## Project map
 
@@ -301,11 +306,11 @@ src/sections/dashboard/       AttendanceView, WorkView, UpdatesView, ToolsView, 
 src/components/                TodayCard, TimetableUpload, CalendarPanel, CalendarSync, modals, ui
 src/worker/index.ts            Hono API (session, sync, alerts, calendar)
 vite.config.ts                 build stamp + /version.json
-android/                       Capacitor shell (version 2.1.0 / 5)
+android/                       Capacitor shell (version 2.2.0 / 6)
 tests/                         115 tests across 9 files
 ```
 
-### Not in v2.1
+### Not in v2.2
 
 Grade sheet, a separate bunk planner screen, FCM push alerts, offline PDFs and the home widget
 are still not built and were not touched. Realtime alerts and class reminders use the

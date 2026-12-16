@@ -3,9 +3,9 @@
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "You" read from here.
 */
-export const APP_VERSION = '2.1.0'
-export const APP_VERSION_LABEL = 'v2.1'
-export const APP_VERSION_CODE = 5
+export const APP_VERSION = '2.2.0'
+export const APP_VERSION_LABEL = 'v2.2'
+export const APP_VERSION_CODE = 6
 
 export interface ReleaseNote {
   version: string
@@ -46,6 +46,12 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Any semester, real bells',
     line: 'Any sheet, full faculty names, live clock and class reminders 15 min before.',
   },
+  {
+    version: '2.2.0',
+    label: 'v2.2',
+    title: 'Alerts that land',
+    line: 'Native alert bridge, calm sync errors and exact class reminders 15 min before.',
+  },
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */
@@ -59,7 +65,7 @@ export const V2_INGREDIENTS: Ingredient[] = [
   { index: '01', title: 'Real Excel upload', line: 'Drop the SIT master timetable workbook and it reads the grid and faculty names.' },
   { index: '02', title: 'Batch labs', line: 'Pick your batch from the sheet and only your lab and tutorial slots stay in view.' },
   { index: '03', title: 'Any semester sheet', line: 'Every sheet in the workbook is listed; pick your class and the batches come from it.' },
-  { index: '04', title: 'Class reminders', line: 'Class alerts 15 min before, plus notices, deadlines and attendance marks on your phone.' },
+  { index: '04', title: 'Class reminders', line: 'Class alerts 15 min before with exact phone alarms, plus notices, deadlines and marks.' },
   { index: '05', title: 'Attendance maths', line: 'Safe-bunk and recovery numbers for every course, from your target.' },
   { index: '06', title: 'Calendar sync', line: 'Subscribe in any calendar app with the .ics feed or Google Calendar.' },
   { index: '07', title: 'Offline copy', line: 'The last synced snapshot is cached, so the app opens without signal.' },

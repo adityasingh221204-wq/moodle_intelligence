@@ -1,6 +1,7 @@
 /* Client for the Worker API. Every call carries the encrypted session cookie. */
 
 import type { MoodleSnapshot, SessionState } from '../shared/types'
+import { friendlyApiMessage } from './errors'
 
 export interface SyncResponse extends MoodleSnapshot {
   vault?: 'secret' | 'fallback'
@@ -40,18 +41,37 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
-  })
-  const data = (await response.json().catch(() => null)) as Record<string, unknown> | null
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+    })
+  } catch {
+    throw new ApiError(0, friendlyApiMessage(0), 'network')
+  }
+  // A gateway error (for example a bare 502 page) has no JSON body. Read the
+  // text and parse it safely, so the student never sees "Request failed (502)".
+  const raw = await response.text().catch(() => '')
+  let data: Record<string, unknown> | null = null
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (parsed && typeof parsed === 'object') data = parsed as Record<string, unknown>
+    } catch {
+      data = null
+    }
+  }
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      typeof data?.error === 'string' ? data.error : `Request failed (${response.status}).`,
+      friendlyApiMessage(response.status, typeof data?.error === 'string' ? data.error : null),
       typeof data?.code === 'string' ? data.code : 'error',
     )
+  }
+  if (!data) {
+    throw new ApiError(response.status, 'The server sent an unexpected answer. Try again in a minute.', 'bad-response')
   }
   return data as T
 }

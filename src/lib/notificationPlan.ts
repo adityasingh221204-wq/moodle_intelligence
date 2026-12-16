@@ -8,7 +8,7 @@ import type { TimetableClass } from './timetable'
 /** The same shape the browser Notification API uses, plus 'unsupported'. */
 export type AppPermission = NotificationPermission | 'unsupported'
 
-/** Turn a Capacitor LocalNotifications permission state into the browser shape. */
+/** Turn a Capacitor or native bridge permission state into the browser shape. */
 export function mapNativePermission(state: unknown): AppPermission {
   const display =
     typeof state === 'string'
@@ -18,7 +18,7 @@ export function mapNativePermission(state: unknown): AppPermission {
         : ''
   if (display === 'granted') return 'granted'
   if (display === 'denied') return 'denied'
-  // 'prompt', 'prompt-with-rationale' and anything unknown still can ask.
+  // 'prompt', 'prompt-with-rationale', 'requested' and anything unknown can still ask.
   return 'default'
 }
 
@@ -30,16 +30,20 @@ export type PermissionAction = 'already-granted' | 'blocked' | 'skip' | 'request
  *  - unsupported: nothing to ask.
  *  - denied on the phone: the system stops showing the dialog after a clear no,
  *    so the app must send the student to the phone settings instead.
- *  - asked once already in this session: never ask a second time.
+ *  - manual: a tap on "Allow notifications" always asks (Android may still show
+ *    the dialog after one no with a rationale), never a silent no-op.
+ *  - asked once already in this session (auto prompt): never ask a second time.
  */
 export function permissionRequestAction(input: {
   native: boolean
   current: AppPermission
   askedInSession: boolean
+  manual?: boolean
 }): PermissionAction {
   if (input.current === 'granted') return 'already-granted'
   if (input.current === 'unsupported') return 'blocked'
   if (input.native && input.current === 'denied') return 'blocked'
+  if (input.manual) return 'request'
   if (input.askedInSession) return 'skip'
   return 'request'
 }
@@ -69,7 +73,7 @@ export interface ClassReminder {
   tag: string
   title: string
   body: string
-  /** Capacitor weekday: 1 = Sunday … 7 = Saturday. */
+  /** Android/Capacitor weekday: 1 = Sunday … 7 = Saturday. */
   weekday: number
   /** Local hour and minute when the reminder fires (class start minus lead). */
   hour: number
@@ -100,8 +104,9 @@ export function planClassAlerts(
     if (remindAt < 0) continue
     const hour = Math.floor(remindAt / 60)
     const minute = remindAt % 60
-    // Capacitor weekday: Sunday = 1 … Saturday = 7 (JS day 0 = Sunday).
-    const weekday = item.day + 1
+    // Android/Capacitor weekday: Sunday = 1, Monday = 2 … Saturday = 7.
+    // item.day is 0 = Monday … 6 = Sunday, so Monday maps to 2, not 1.
+    const weekday = ((item.day + 1) % 7) + 1
     const tag = `class:${item.id}:${item.day}:${item.start}`
     if (seen.has(tag)) continue
     seen.add(tag)
@@ -119,6 +124,22 @@ export function planClassAlerts(
     })
   }
   return out
+}
+
+/**
+ * The JSON list the native Android alert bridge takes. Keeping it pure lets
+ * the tests check the exact payload (e.g. Monday 09:00 → weekday 2, 08:45).
+ */
+export function classReminderJson(classes: TimetableClass[], batch = ''): string {
+  const payload = planClassAlerts(classes, batch).map((item) => ({
+    id: item.id,
+    title: item.title,
+    body: item.body,
+    weekday: item.weekday,
+    hour: item.hour,
+    minute: item.minute,
+  }))
+  return JSON.stringify(payload)
 }
 
 export interface PhoneAlert {

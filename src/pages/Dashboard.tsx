@@ -34,14 +34,18 @@ import {
 import type { NotificationItem, Prefs } from '../lib/diff'
 import {
   askNotificationPermission,
+  checkExactAlarm,
   checkNotificationPermission,
   initialPermission,
   isNativeApp,
+  loadClassReminderStatus,
+  openExactAlarmSettings,
   registerServiceWorker,
   showAlert,
   syncClassAlerts,
   syncScheduledAlerts,
 } from '../lib/notify'
+import type { ClassReminderStatus, ExactAlarmState } from '../lib/notify'
 import { navigate } from '../lib/router'
 import { AuthModal } from '../components/AuthModal'
 import { AndroidModal } from '../components/AndroidModal'
@@ -104,6 +108,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [focusTask, setFocusTask] = useState<Assignment | null>(null)
   const [courseModal, setCourseModal] = useState<CourseAttendance | null>(null)
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(initialPermission)
+  const [exactAlarm, setExactAlarm] = useState<ExactAlarmState>('unknown')
+  const [reminderStatus, setReminderStatus] = useState<ClassReminderStatus | null>(() => loadClassReminderStatus())
   const [warningsOpen, setWarningsOpen] = useState(false)
   const [profile, setProfile] = useState<Profile>(loadProfile)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -145,10 +151,27 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     void (async () => {
       const initial = await checkNotificationPermission()
       setPermission(initial)
-      if (isNativeApp() && initial === 'default') {
-        setPermission(await askNotificationPermission())
+      if (isNativeApp()) {
+        setExactAlarm(await checkExactAlarm())
+        if (initial === 'default') {
+          // Let the page settle first, so the Android dialog shows on top.
+          const next = await askNotificationPermission()
+          setPermission(next)
+          setExactAlarm(await checkExactAlarm())
+        }
       }
     })()
+    // Coming back from phone settings must update the state shown in the app.
+    const refreshPermission = () => {
+      if (document.visibilityState !== 'visible' || !isNativeApp()) return
+      void (async () => {
+        setPermission(await checkNotificationPermission())
+        setExactAlarm(await checkExactAlarm())
+        setReminderStatus(loadClassReminderStatus())
+      })()
+    }
+    document.addEventListener('visibilitychange', refreshPermission)
+    window.addEventListener('focus', refreshPermission)
     setProfile(loadProfile())
     void registerServiceWorker()
     void loadNotifications().then((items) => {
@@ -166,6 +189,10 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       }
       setStatus('idle')
     })
+    return () => {
+      document.removeEventListener('visibilitychange', refreshPermission)
+      window.removeEventListener('focus', refreshPermission)
+    }
   }, [])
 
   const pushNotifications = useCallback(async (incoming: NotificationItem[]) => {
@@ -231,15 +258,21 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         }
         await pushNotifications(alerts)
       } catch (caught) {
-        const failure = caught as ApiError
+        const failure = caught instanceof ApiError ? caught : new ApiError(0, 'Could not reach the server. Check your connection and try again.', 'network')
         if (failure.status === 401) {
           setSession((current) => (current ? { ...current, authenticated: false } : current))
           setError(failure.code === 'unauthenticated' ? null : failure.message)
           setAuthOpen(true)
+          setStatus('error')
+        } else if ((failure.status >= 500 || failure.status === 0) && (cacheRef.current || snapshotRef.current)) {
+          // Moodle or the gateway is down: keep the saved snapshot on screen
+          // and do not cover it with a red error banner.
+          setError(null)
+          setStatus('idle')
         } else {
           setError(failure.message)
+          setStatus('error')
         }
-        setStatus('error')
       } finally {
         syncingRef.current = false
       }
@@ -292,9 +325,15 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     const turningOn = value.live && !prefsRef.current.live
     setPrefs(value)
     savePrefs(value)
-    // Turning realtime alerts on asks for permission. The helper never asks a
-    // second time in the same session after a no.
-    if (turningOn) void askNotificationPermission().then((next) => setPermission(next))
+    // Turning realtime alerts on asks for permission. A tap on the switch is a
+    // manual action, so it always asks while the phone can still show the dialog.
+    if (turningOn) {
+      void (async () => {
+        const next = await askNotificationPermission({ manual: true })
+        setPermission(next)
+        if (isNativeApp()) setExactAlarm(await checkExactAlarm())
+      })()
+    }
   }
 
   function changeProfile(value: Profile) {
@@ -443,20 +482,32 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   }
 
   async function askPermission() {
-    const next = await askNotificationPermission()
+    const next = await askNotificationPermission({ manual: true })
     setPermission(next)
+    if (isNativeApp()) setExactAlarm(await checkExactAlarm())
     if (next === 'granted' && isNativeApp()) {
-      void syncClassAlerts(timetableRef.current.classes, timetableRef.current.batch)
+      await syncClassAlerts(timetableRef.current.classes, timetableRef.current.batch)
+      setReminderStatus(loadClassReminderStatus())
+      setExactAlarm(await checkExactAlarm())
     }
   }
 
   // Class reminders: 15 minutes before each class of the chosen batch. The
   // phone OS keeps them, so they fire even when the app is closed. Re-sync
-  // whenever the timetable, batch or permission changes.
+  // whenever the timetable, batch, permission or exact alarm access changes.
   useEffect(() => {
     if (!isNativeApp() || permission !== 'granted') return
-    void syncClassAlerts(timetable.classes, timetable.batch)
-  }, [permission, timetable.classes, timetable.batch])
+    let cancelled = false
+    void (async () => {
+      await syncClassAlerts(timetable.classes, timetable.batch)
+      if (cancelled) return
+      setReminderStatus(loadClassReminderStatus())
+      setExactAlarm(await checkExactAlarm())
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [permission, timetable.classes, timetable.batch, exactAlarm])
 
   async function signOut() {
     await api.logout().catch(() => null)
@@ -625,6 +676,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           onPrefs={changePrefs}
           permission={permission}
           onAskPermission={() => void askPermission()}
+          exactAlarm={exactAlarm}
+          reminderStatus={reminderStatus}
+          onExactAlarm={() => void openExactAlarmSettings()}
           calendarFeed={calendarFeed}
           calendarLoading={calendarLoading}
           calendarSaving={calendarSaving}
@@ -925,6 +979,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                 onPrefsChange={changePrefs}
                 permission={permission}
                 onAskPermission={() => void askPermission()}
+                exactAlarm={exactAlarm}
+                reminderStatus={reminderStatus}
+                onExactAlarm={() => void openExactAlarmSettings()}
                 onSignOut={() => void signOut()}
                 onSync={() => void runSync()}
                 onClearCache={() => {

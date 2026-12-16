@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEADLINE_THRESHOLDS,
+  classReminderJson,
   mapNativePermission,
   notificationId,
   permissionMessage,
@@ -41,7 +42,7 @@ describe('phone notification permission mapping', () => {
     expect(mapNativePermission({ display: 'something-new' })).toBe('default')
   })
 
-  it('asks on the first request, never twice in one session, and sends a phone no to settings', () => {
+  it('asks on the first request, never twice automatically, and sends a phone no to settings', () => {
     expect(permissionRequestAction({ native: true, current: 'default', askedInSession: false })).toBe('request')
     expect(permissionRequestAction({ native: true, current: 'default', askedInSession: true })).toBe('skip')
     // A clear no on the phone is final for this session: Android stops showing the dialog.
@@ -57,6 +58,26 @@ describe('phone notification permission mapping', () => {
     expect(permissionRequestAction({ native: false, current: 'granted', askedInSession: false })).toBe('already-granted')
   })
 
+  it('always asks on a manual tap on Allow notifications while the state is still prompt', () => {
+    // Regression: the button turned into a silent no-op after the session flag was set.
+    expect(
+      permissionRequestAction({ native: true, current: 'default', askedInSession: true, manual: true }),
+    ).toBe('request')
+    expect(
+      permissionRequestAction({ native: false, current: 'default', askedInSession: true, manual: true }),
+    ).toBe('request')
+    // A manual tap still respects granted, unsupported and a clear phone no.
+    expect(
+      permissionRequestAction({ native: true, current: 'granted', askedInSession: true, manual: true }),
+    ).toBe('already-granted')
+    expect(
+      permissionRequestAction({ native: true, current: 'denied', askedInSession: true, manual: true }),
+    ).toBe('blocked')
+    expect(
+      permissionRequestAction({ native: true, current: 'unsupported', askedInSession: false, manual: true }),
+    ).toBe('blocked')
+  })
+
   it('prints an honest state line for the app and the browser', () => {
     expect(permissionMessage('denied', true)).toBe('Phone notifications are off for this app.')
     expect(permissionMessage('denied', false)).toMatch(/blocked/i)
@@ -69,26 +90,29 @@ describe('phone notification permission mapping', () => {
 
 describe('phone class reminders', () => {
   const classes: TimetableClass[] = [
-    { id: 'c1', day: 1, start: '09:00', end: '10:00', period: '', subject: 'Data Structures', teacher: 'Prof. Rao', room: 'C-204', batch: 'A1', source: 'sheet' },
-    { id: 'c2', day: 2, start: '14:30', end: '15:25', period: '', subject: 'DBMS', teacher: 'Dr. Iyer', room: 'Lab 2', batch: 'B', source: 'sheet' },
-    { id: 'c3', day: 3, start: '', end: '', period: 'P4', subject: 'Library', teacher: '', room: '', batch: 'A1', source: 'sheet' },
-    { id: 'c4', day: 4, start: '00:05', end: '01:00', period: '', subject: 'Midnight', teacher: '', room: '', batch: 'A1', source: 'sheet' },
+    // day 0 = Monday … 6 = Sunday. Android weekday 1 = Sunday, 2 = Monday.
+    { id: 'c1', day: 0, start: '09:00', end: '10:00', period: '', subject: 'Data Structures', teacher: 'Prof. Rao', room: 'C-204', batch: 'A1', source: 'sheet' },
+    { id: 'c2', day: 1, start: '14:30', end: '15:25', period: '', subject: 'DBMS', teacher: 'Dr. Iyer', room: 'Lab 2', batch: 'B', source: 'sheet' },
+    { id: 'c3', day: 2, start: '', end: '', period: 'P4', subject: 'Library', teacher: '', room: '', batch: 'A1', source: 'sheet' },
+    { id: 'c4', day: 3, start: '00:05', end: '01:00', period: '', subject: 'Midnight', teacher: '', room: '', batch: 'A1', source: 'sheet' },
+    { id: 'c5', day: 6, start: '09:00', end: '10:00', period: '', subject: 'Sunday lab', teacher: '', room: '', batch: 'A1', source: 'sheet' },
   ]
 
   it('plans a reminder 15 minutes before each class of the chosen batch', () => {
     const plan = planClassAlerts(classes, 'A1')
-    expect(plan).toHaveLength(1)
+    expect(plan).toHaveLength(2)
     expect(plan[0]).toMatchObject({
-      weekday: 2, // Monday = 2 in Capacitor's Sunday-first week
+      weekday: 2, // Monday = 2 in Android's Sunday-first week
       hour: 8,
       minute: 45,
       title: 'Class in 15 min: Data Structures',
     })
+    expect(plan[1]).toMatchObject({ weekday: 1, hour: 8, minute: 45, title: 'Class in 15 min: Sunday lab' })
     expect(plan[0].body).toContain('09:00')
     expect(plan[0].body).toContain('C-204')
     expect(plan[0].body).toContain('Prof. Rao')
     expect(plan[0].id).toBe(notificationId(plan[0].tag))
-    // Batch B sees only its own class at 14:15.
+    // Batch B sees only its own Tuesday class at 14:15 (weekday 3).
     const b = planClassAlerts(classes, 'B')
     expect(b).toHaveLength(1)
     expect(b[0]).toMatchObject({ weekday: 3, hour: 14, minute: 15, title: 'Class in 15 min: DBMS' })
@@ -97,6 +121,20 @@ describe('phone class reminders', () => {
   it('skips classes without a start time or whose lead time falls on the previous day', () => {
     expect(planClassAlerts(classes, 'A1').map((item) => item.title)).not.toContain('Class in 15 min: Library')
     expect(planClassAlerts(classes, 'A1').map((item) => item.title)).not.toContain('Class in 15 min: Midnight')
+  })
+
+  it('builds the JSON payload the Android alarm bridge reads (08:45 for a 09:00 class)', () => {
+    const payload = JSON.parse(classReminderJson(classes, 'A1')) as Record<string, unknown>[]
+    expect(payload).toHaveLength(2)
+    expect(payload[0]).toMatchObject({
+      id: notificationId('class:c1:0:09:00'),
+      title: 'Class in 15 min: Data Structures',
+      weekday: 2,
+      hour: 8,
+      minute: 45,
+    })
+    expect(String(payload[0].body)).toContain('C-204')
+    expect(JSON.parse(classReminderJson(classes, 'NOPE'))).toEqual([])
   })
 })
 

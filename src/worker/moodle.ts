@@ -48,6 +48,20 @@ const UA =
 /** Cloudflare allows ~50 subrequests per invocation; stay under it. */
 const REQUEST_BUDGET = 44
 const MAX_COURSES = 10
+/** Stop starting new Moodle pages after this, so the Worker answers before the gateway times out. */
+const SYNC_TIME_BUDGET_MS = 22_000
+const FETCH_TIMEOUT_MS = 12_000
+
+/** fetch with a hard timeout; Workers have no default timeout of their own. */
+async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 type Jar = Record<string, string>
 
@@ -92,24 +106,35 @@ function idFromUrl(url: string | null, param = 'id'): string | null {
 
 class Fetcher {
   used = 0
-  constructor(private jar: Jar) {}
+  constructor(private jar: Jar, private deadline = Infinity) {}
 
   async get(url: string): Promise<string> {
     if (this.used >= REQUEST_BUDGET) throw new MoodleError('budget', 'The sync hit the request budget.')
+    if (Date.now() > this.deadline) throw new MoodleError('budget', 'The sync reached its time limit.')
     this.used += 1
-    const response = await fetch(url, {
-      headers: {
-        cookie: cookieHeader(this.jar),
-        'user-agent': UA,
-        accept: 'text/html,application/xhtml+xml',
-        'accept-language': 'en-IN,en;q=0.9',
-      },
-      redirect: 'follow',
-    })
+    let response: Response
+    try {
+      response = await fetchWithTimeout(url, {
+        headers: {
+          cookie: cookieHeader(this.jar),
+          'user-agent': UA,
+          accept: 'text/html,application/xhtml+xml',
+          'accept-language': 'en-IN,en;q=0.9',
+        },
+        redirect: 'follow',
+      })
+    } catch {
+      throw new MoodleError('network', 'Moodle did not answer in time. Try again in a moment.')
+    }
     storeCookies(this.jar, response)
     if (response.status === 403) throw new MoodleError('blocked', 'Moodle refused the request (403).')
     if (!response.ok) throw new MoodleError('network', `Moodle returned ${response.status}.`)
-    const html = await response.text()
+    let html: string
+    try {
+      html = await response.text()
+    } catch {
+      throw new MoodleError('network', 'Moodle stopped answering while the page was read.')
+    }
     if (loginPage(html) && !url.includes('/login/')) throw new MoodleError('session', 'The Moodle session expired.')
     return html
   }
@@ -138,7 +163,7 @@ export async function login(baseUrl: string, username: string, password: string)
 
   let page: Response
   try {
-    page = await fetch(loginUrl, {
+    page = await fetchWithTimeout(loginUrl, {
       headers: { 'user-agent': UA, accept: 'text/html' },
       redirect: 'follow',
     })
@@ -152,7 +177,7 @@ export async function login(baseUrl: string, username: string, password: string)
   const body = new URLSearchParams({ anchor: '', logintoken: token, username: username.trim(), password })
   let response: Response
   try {
-    response = await fetch(`${base}/login/index.php`, {
+    response = await fetchWithTimeout(`${base}/login/index.php`, {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
@@ -174,10 +199,15 @@ export async function login(baseUrl: string, username: string, password: string)
   let hops = 0
   while (location && response.status >= 300 && response.status < 400 && hops < 4) {
     const next = absolute(base, location)!
-    const follow = await fetch(next, {
-      headers: { 'user-agent': UA, cookie: cookieHeader(jar), accept: 'text/html' },
-      redirect: 'manual',
-    })
+    let follow: Response
+    try {
+      follow = await fetchWithTimeout(next, {
+        headers: { 'user-agent': UA, cookie: cookieHeader(jar), accept: 'text/html' },
+        redirect: 'manual',
+      })
+    } catch {
+      throw new MoodleError('network', 'The login redirect failed. Try again in a moment.')
+    }
     storeCookies(jar, follow)
     const followHtml = await follow.text()
     if (/id="loginerrormessage"|class="loginerrors"|Invalid login/i.test(followHtml)) {
@@ -197,10 +227,15 @@ export async function login(baseUrl: string, username: string, password: string)
   }
 
   // Confirm the session really works before saving it.
-  const dashboard = await fetch(`${base}/my/`, {
-    headers: { 'user-agent': UA, cookie: cookieHeader(jar), accept: 'text/html' },
-    redirect: 'follow',
-  })
+  let dashboard: Response
+  try {
+    dashboard = await fetchWithTimeout(`${base}/my/`, {
+      headers: { 'user-agent': UA, cookie: cookieHeader(jar), accept: 'text/html' },
+      redirect: 'follow',
+    })
+  } catch {
+    throw new MoodleError('network', 'Moodle did not answer after the login. Try again in a moment.')
+  }
   storeCookies(jar, dashboard)
   const dashHtml = await dashboard.text()
   if (loginPage(dashHtml)) {
@@ -603,7 +638,7 @@ export function parseCalendarEvents(html: string, base: string, now = new Date()
 export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> {
   const base = credentials.baseUrl.replace(/\/$/, '')
   const jar: Jar = { ...credentials.cookies }
-  const fetcher = new Fetcher(jar)
+  const fetcher = new Fetcher(jar, Date.now() + SYNC_TIME_BUDGET_MS)
   const warnings: string[] = []
 
   const dashboard = await fetcher.get(`${base}/my/`)
@@ -682,7 +717,7 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
     } catch (error) {
       if (error instanceof MoodleError && error.code === 'budget') {
         budgetHit = true
-        warnings.push('The request budget ran out, so some courses were skipped. Sync again to continue.')
+        warnings.push('The sync stopped early to stay inside its time limit, so some courses were skipped. Sync again to continue.')
       } else if (error instanceof MoodleError && error.code === 'session') {
         throw error
       } else {
@@ -695,8 +730,10 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
   // not there or uses another layout, skip it with a warning; never crash.
   let calendarEvents: MoodleCalendarEvent[] = []
   try {
-    const calendarHtml = await fetcher.get(`${base}/calendar/view.php?view=upcoming`)
-    calendarEvents = parseCalendarEvents(calendarHtml, base)
+    if (!budgetHit) {
+      const calendarHtml = await fetcher.get(`${base}/calendar/view.php?view=upcoming`)
+      calendarEvents = parseCalendarEvents(calendarHtml, base)
+    }
   } catch (error) {
     if (error instanceof MoodleError && error.code === 'session') throw error
     warnings.push('The Moodle calendar page could not be read, so portal calendar entries were skipped.')

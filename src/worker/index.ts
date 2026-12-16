@@ -52,6 +52,18 @@ interface VaultPayload {
 }
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>()
+
+// Every API failure answers with JSON, never a bare gateway page. The client
+// turns this into a calm line and keeps the saved snapshot on screen.
+app.onError((_error, c) => {
+  if (c.req.path.startsWith('/api/')) {
+    return c.json({ error: 'The server hit a problem. Try again in a moment.', code: 'server' }, 500, {
+      'cache-control': 'no-store',
+    })
+  }
+  return c.text('Something went wrong.', 500)
+})
+
 const COOKIE = 'sip_vault'
 /** Older builds saved the calendar link in its own cookie; still read and then clear it. */
 const LEGACY_CALENDAR_COOKIE = 'sip_cal'
