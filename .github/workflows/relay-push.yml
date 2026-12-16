@@ -16,19 +16,17 @@ jobs:
           fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Apply relay patch
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/relay
           : > /tmp/relay/change.b64
-          for i in $(seq -w 0 22); do
-            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/.relay/t-${i}.b64?ref=main" -o "/tmp/relay/t-${i}.b64"
+          for i in $(seq -w 0 11); do
+            curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/.relay/t-${i}.b64" -o "/tmp/relay/t-${i}.b64"
             tail -n +2 "/tmp/relay/t-${i}.b64" >> /tmp/relay/change.b64
           done
           tr -d '\n\r ' < /tmp/relay/change.b64 > /tmp/relay/change.clean.b64
           base64 -d /tmp/relay/change.clean.b64 > /tmp/relay/change.patch.xz
-          echo "8cd0c4b589245ba6c46111eaf25880a45f890fbe7ce6008bbd745963a59660a2  /tmp/relay/change.patch.xz" | sha256sum -c -
+          echo "2b7c50b4aa58215832d4b1e618e9a57b8a7f8e9af175c39472024c3fed479676  /tmp/relay/change.patch.xz" | sha256sum -c -
           xz -d /tmp/relay/change.patch.xz
           git apply --index /tmp/relay/change.patch
           git -c user.name="Aditya Singh" -c user.email="adityasingh221204@gmail.com" commit -m "Read the real SIT master timetable workbook (multi-sheet XLSX, 3-row day blocks)" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
