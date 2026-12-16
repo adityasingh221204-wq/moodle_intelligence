@@ -41,8 +41,10 @@ import type { Profile } from '../../lib/profile'
 import { displayNameOf, initialsOf } from '../../lib/profile'
 import { CalendarPanel } from '../../components/CalendarPanel'
 import { MoodleHub } from '../../components/MoodleHub'
-import { openNotificationSettings } from '../../lib/notify'
+import { isNativeApp, openNotificationSettings } from '../../lib/notify'
+import { permissionMessage } from '../../lib/notificationPlan'
 import { cx } from '../../lib/cx'
+import { LiveClock } from '../../components/LiveClock'
 import { MobileDock, NextClassChip, type AccessKey } from '../../components/AccessBar'
 import { AboutCard } from '../../components/AboutCard'
 import { APP_VERSION, APP_VERSION_LABEL } from '../../lib/version'
@@ -113,7 +115,6 @@ function toneFor(percent: number | null, target: number) {
 
 export function MobileDeck(props: MobileDeckProps) {
   const [tab, setTab] = useState<Tab>(initialMobileTab)
-  const [calendarAnchor, setCalendarAnchor] = useState<'dates' | 'calendar'>('dates')
   const { session, data, status, privacy, target } = props
   const signedIn = Boolean(session?.authenticated)
 
@@ -124,11 +125,9 @@ export function MobileDeck(props: MobileDeckProps) {
     [attendance, target],
   )
 
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
   const greeting = displayNameOf(props.profile, session).split(' ')[0]
 
   const openAccess = (key: AccessKey) => {
-    const scrollTo = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 110)
     if (key === 'today') {
       setTab('home')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -138,14 +137,9 @@ export function MobileDeck(props: MobileDeckProps) {
     } else if (key === 'work') {
       setTab('work')
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } else if (key === 'dates') {
-      setCalendarAnchor('dates')
+    } else if (key === 'calendar') {
       setTab('calendar')
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } else if (key === 'calendar') {
-      setCalendarAnchor('calendar')
-      setTab('calendar')
-      scrollTo('mobile-calendar')
     } else {
       setTab('you')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -160,9 +154,7 @@ export function MobileDeck(props: MobileDeckProps) {
         : tab === 'work'
           ? 'work'
           : tab === 'calendar'
-            ? calendarAnchor === 'calendar'
-              ? 'calendar'
-              : 'dates'
+            ? 'calendar'
             : tab === 'you'
               ? 'you'
               : null
@@ -188,7 +180,7 @@ export function MobileDeck(props: MobileDeckProps) {
             <p className={cx('truncate text-[15px] font-semibold leading-tight', ink)}>
               {greeting || 'Your deck'}
             </p>
-            <p className={cx('truncate text-[11.5px] leading-tight', soft)}>{today}</p>
+            <LiveClock dark className="mt-0.5 !gap-1.5" />
           </div>
           <button
             type="button"
@@ -286,7 +278,7 @@ export function MobileDeck(props: MobileDeckProps) {
             {tab === 'work' ? <Work assignments={data?.assignments ?? []} onFocus={props.onFocus} /> : null}
 
             {tab === 'calendar' ? (
-              <div id="mobile-dates" className="scroll-mt-24">
+              <div id="mobile-calendar" className="scroll-mt-24">
                 <CalendarPanel
                   snapshot={data}
                   mobile
@@ -294,7 +286,6 @@ export function MobileDeck(props: MobileDeckProps) {
                   timetable={props.timetablePanel.store.classes}
                   batch={props.timetablePanel.store.batch}
                 />
-                <span id="mobile-calendar" className="block scroll-mt-28" aria-hidden />
               </div>
             ) : null}
 
@@ -961,14 +952,16 @@ function You({
             <p className={cx('text-[13.5px] font-semibold', ink)}>Realtime alerts</p>
             <p className={cx('mt-0.5 text-[11px] leading-snug', soft)}>
               {permission === 'unsupported'
-                ? 'This device cannot show alerts.'
+                ? permissionMessage(permission, isNativeApp())
                 : permission === 'denied'
-                  ? 'Phone notifications are off for this app.'
+                  ? isNativeApp()
+                    ? 'Phone notifications are off for this app.'
+                    : 'Blocked in browser settings. Allow notifications for this site.'
                   : permission === 'granted'
                     ? prefs.live
-                      ? 'On · portal checked every minute'
-                      : 'Off · new alerts stay in the inbox'
-                    : 'Allow notifications to get alerts on your phone.'}
+                      ? 'On · class reminders 15 min before · portal checked every minute'
+                      : 'On · class reminders 15 min before · new alerts stay in the inbox'
+                    : 'Allow notifications to get class and deadline alerts on your phone.'}
             </p>
           </div>
           <Switch checked={prefs.live} onChange={(value) => onPrefs({ ...prefs, live: value })} label="Realtime alerts" />
@@ -990,7 +983,7 @@ function You({
               <Settings2 className="size-3.5" /> Open notification settings
             </button>
           </div>
-        ) : prefs.live && permission !== 'granted' && permission !== 'unsupported' ? (
+        ) : permission !== 'granted' && permission !== 'unsupported' ? (
           <button
             type="button"
             onClick={onAskPermission}

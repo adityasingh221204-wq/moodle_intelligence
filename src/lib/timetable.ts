@@ -168,18 +168,15 @@ export function filterClasses(classes: TimetableClass[], chosen: string): Timeta
   return classes.filter((item) => classMatchesBatch(item.batch, chosen))
 }
 
-/** Batch chips: the standard A, B, C and A1–A3, then any extra batches in the sheet. */
+/** Batch chips: only the batches present in this sheet, in natural order. */
 export function batchOptions(classes: TimetableClass[], chosen = ''): string[] {
-  const extra: string[] = []
+  const present = new Set<string>()
   for (const item of classes) {
-    for (const token of batchTokens(item.batch)) {
-      if (!STANDARD_BATCHES.includes(token) && !extra.includes(token)) extra.push(token)
-    }
+    for (const token of batchTokens(item.batch)) present.add(token)
   }
   const picked = cleanToken(chosen)
-  if (picked && !STANDARD_BATCHES.includes(picked) && !extra.includes(picked)) extra.push(picked)
-  extra.sort()
-  return [...STANDARD_BATCHES, ...extra]
+  if (picked) present.add(picked)
+  return [...present].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
 }
 
 /** The batch to keep after an upload: the old choice if valid, else the sheet's own batch. */
@@ -193,7 +190,87 @@ export function defaultBatch(classes: TimetableClass[], sheetBatch: string, prev
   if (prev && (counts.has(prev) || present.length === 0)) return prev
   if (sheetBatch) return cleanToken(sheetBatch)
   if (present.length > 0) return present[0][0]
-  return prev || 'A'
+  return prev
+}
+
+/* --------------------------- faculty names ------------------------------ */
+
+/**
+ * Names already confirmed from the SIT master sheet. The sheet's own
+ * Subjects/Faculty table has the full list for every code; these four cover
+ * the TY-A fixture and sheets that do not print the table.
+ */
+export const KNOWN_FACULTY: Record<string, string> = {
+  MAG: 'Mr. Mayur Gaikwad',
+  HRA: 'Mr. Harshad Raut',
+  TAA: 'Dr. Tanveer Ahmed',
+  ADS: 'Dr. Aditi Saxena',
+}
+
+function tidyName(value: string): string {
+  return value.replace(/\s+/g, ' ').replace(/^[,;:\-\s]+|[,;:\-\s]+$/g, '').trim()
+}
+
+/**
+ * Read the faculty name table from a sheet. Two shapes are common:
+ *   "Dr. Aditi Saxena (ADS)" under a Faculty column, and
+ *   "Mr. Harshad Raut (HRA)" anywhere as a title + name + code.
+ * Subject cells like "Service Learning (SL)" are ignored because they have
+ * no title and are not in a Faculty column.
+ */
+export function extractFacultyMap(rawRows: string[][]): Record<string, string> {
+  const map: Record<string, string> = {}
+  const facultyCols = new Set<number>()
+  const titled = /\b((?:Mr|Mrs|Ms|Dr|Prof|Shri|Smt)\.?\s+[A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,5})\s*\(([A-Z]{2,6})\)/gi
+  const plain = /^([A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){1,5})\s*\(([A-Z]{2,6})\)$/
+  const codeFirst = /^([A-Z]{2,6})\s*[-:]\s*(.+)$/
+
+  for (const rawRow of rawRows) {
+    const row = Array.isArray(rawRow) ? rawRow : []
+    row.forEach((cell, col) => {
+      if (fieldForHeader(String(cell ?? '')) === 'teacher') facultyCols.add(col)
+    })
+    row.forEach((cell, col) => {
+      const value = tidyName(String(cell ?? ''))
+      if (!value) return
+      let match: RegExpExecArray | null
+      titled.lastIndex = 0
+      while ((match = titled.exec(value))) {
+        const name = tidyName(match[1])
+        const code = match[2].toUpperCase()
+        if (name && !map[code]) map[code] = name
+      }
+      const paren = plain.exec(value)
+      if (paren && facultyCols.has(col)) {
+        const name = tidyName(paren[1])
+        const code = paren[2].toUpperCase()
+        if (name && !map[code]) map[code] = name
+      }
+      const first = codeFirst.exec(value)
+      if (first && (facultyCols.has(col) || /\b(?:Mr|Mrs|Ms|Dr|Prof|Shri|Smt)\.?\s/i.test(first[2]))) {
+        const code = first[1].toUpperCase()
+        const name = tidyName(first[2])
+        if (name && !map[code]) map[code] = name
+      }
+    })
+  }
+  return map
+}
+
+/** Turn a teacher code into the full name when the sheet or fallback has it. */
+export function resolveFacultyName(teacher: string, map: Record<string, string> = {}): string {
+  const raw = tidyName(teacher)
+  if (!raw) return ''
+  const code = raw.toUpperCase()
+  return map[code] ?? KNOWN_FACULTY[code] ?? raw
+}
+
+/** Apply a faculty map to parsed classes. */
+export function applyFaculty(classes: TimetableClass[], map: Record<string, string> = {}): TimetableClass[] {
+  return classes.map((item) => {
+    const teacher = resolveFacultyName(item.teacher, map)
+    return teacher === item.teacher ? item : { ...item, teacher }
+  })
 }
 
 /* ---------------------------- sorting / today -------------------------- */
@@ -804,10 +881,14 @@ export function parseTimetableRows(rawRows: string[][]): ParseResult {
     return { ok: false, errors: ['The header row was found, but there are no class rows under it.'] }
   }
 
-  if (info.kind === 'day-grid') return parseDayGrid(info, dataRows)
-  if (info.kind === 'period-grid') return parsePeriodGrid(info, dataRows)
-  if (info.kind === 'block-grid') return parseBlockGrid(info, dataRows)
-  return parseList(info, dataRows)
+  let result: ParseResult
+  if (info.kind === 'day-grid') result = parseDayGrid(info, dataRows)
+  else if (info.kind === 'period-grid') result = parsePeriodGrid(info, dataRows)
+  else if (info.kind === 'block-grid') result = parseBlockGrid(info, dataRows)
+  else result = parseList(info, dataRows)
+  if (!result.ok) return result
+  const faculty = extractFacultyMap(rows)
+  return { ...result, classes: applyFaculty(result.classes, faculty) }
 }
 
 function finish(classes: TimetableClass[], sheetBatch: string, format: SheetFormat, warnings: string[], errors: string[]): ParseResult {

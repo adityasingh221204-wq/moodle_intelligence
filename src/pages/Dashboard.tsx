@@ -35,9 +35,11 @@ import type { NotificationItem, Prefs } from '../lib/diff'
 import {
   askNotificationPermission,
   checkNotificationPermission,
+  initialPermission,
   isNativeApp,
   registerServiceWorker,
   showAlert,
+  syncClassAlerts,
   syncScheduledAlerts,
 } from '../lib/notify'
 import { navigate } from '../lib/router'
@@ -101,7 +103,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [androidOpen, setAndroidOpen] = useState(false)
   const [focusTask, setFocusTask] = useState<Assignment | null>(null)
   const [courseModal, setCourseModal] = useState<CourseAttendance | null>(null)
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(initialPermission)
   const [warningsOpen, setWarningsOpen] = useState(false)
   const [profile, setProfile] = useState<Profile>(loadProfile)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -441,8 +443,20 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   }
 
   async function askPermission() {
-    setPermission(await askNotificationPermission())
+    const next = await askNotificationPermission()
+    setPermission(next)
+    if (next === 'granted' && isNativeApp()) {
+      void syncClassAlerts(timetableRef.current.classes, timetableRef.current.batch)
+    }
   }
+
+  // Class reminders: 15 minutes before each class of the chosen batch. The
+  // phone OS keeps them, so they fire even when the app is closed. Re-sync
+  // whenever the timetable, batch or permission changes.
+  useEffect(() => {
+    if (!isNativeApp() || permission !== 'granted') return
+    void syncClassAlerts(timetable.classes, timetable.batch)
+  }, [permission, timetable.classes, timetable.batch])
 
   async function signOut() {
     await api.logout().catch(() => null)
@@ -485,9 +499,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     } else if (key === 'work') {
       setTab('work')
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } else if (key === 'dates' || key === 'calendar') {
+    } else if (key === 'calendar') {
       setTab('calendar')
-      scrollTo(key === 'calendar' ? 'calendar' : 'dates')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (key === 'timetable') {
       setTab('tools')
       scrollTo('timetable')
@@ -630,7 +644,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       <div className="pointer-events-none fixed inset-x-0 top-0 h-64 " />
 
       <AccessBar
-        active={tab === 'overview' ? 'today' : tab === 'work' ? 'work' : tab === 'calendar' ? 'dates' : tab === 'tools' ? 'you' : null}
+        active={tab === 'overview' ? 'today' : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'you' : null}
         onSelect={openAccess}
         classes={timetable.classes}
         batch={timetable.batch}
@@ -878,14 +892,13 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
             {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
 
             {tab === 'calendar' ? (
-              <div id="dates" className="scroll-mt-24">
+              <div id="calendar" className="scroll-mt-24">
                 <CalendarPanel
                   snapshot={data}
                   feed={calendarFeed?.events ?? []}
                   timetable={timetable.classes}
                   batch={timetable.batch}
                 />
-                <span id="calendar" className="block scroll-mt-28" aria-hidden />
               </div>
             ) : null}
 

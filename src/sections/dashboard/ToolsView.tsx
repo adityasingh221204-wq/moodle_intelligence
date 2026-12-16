@@ -30,6 +30,7 @@ import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { filterClasses } from '../../lib/timetable'
 import { isNativeApp, openNotificationSettings } from '../../lib/notify'
 import { permissionMessage } from '../../lib/notificationPlan'
+import { LiveClock } from '../../components/LiveClock'
 
 export function ToolsView({
   snapshot,
@@ -163,6 +164,13 @@ export function ToolsView({
       </div>
 
       <div id="timetable" className="scroll-mt-24 xl:col-span-2">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#f2efe8]/25 pb-3">
+          <div>
+            <Eyebrow>02 / Timetable</Eyebrow>
+            <h3 className="mt-1.5 text-[18px] text-ink">Any semester, your batch</h3>
+          </div>
+          <LiveClock />
+        </div>
         <TimetableUpload {...timetablePanel} />
       </div>
 
@@ -193,7 +201,11 @@ export function ToolsView({
         <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/8 pt-4">
           <div>
             <p className="text-[13px] text-ink">{isNativeApp() ? 'Phone notifications' : 'Web notifications'}</p>
-            <p className="mt-0.5 text-[11.5px] text-muted">{permissionMessage(permission, isNativeApp())}</p>
+            <p className="mt-0.5 text-[11.5px] text-muted">
+              {permission === 'granted' && isNativeApp()
+                ? 'Class reminders 15 min before each class. Phone notifications are on.'
+                : permissionMessage(permission, isNativeApp())}
+            </p>
           </div>
           {permission === 'denied' && isNativeApp() ? (
             <Button size="sm" variant="primary" onClick={() => void openNotificationSettings()}>

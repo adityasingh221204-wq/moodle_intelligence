@@ -10,7 +10,7 @@
    the timetable sheet automatically; the upload card also lets the student
    pick another sheet. */
 
-import { parseTimetableRows, timetableSheetScore } from './timetable'
+import { applyFaculty, extractFacultyMap, parseTimetableRows, timetableSheetScore } from './timetable'
 import type { ParseResult } from './timetable'
 
 export interface SheetFile {
@@ -155,16 +155,21 @@ export async function readTimetableFile(file: SheetFile, options: { sheetName?: 
   let rows: string[][]
   let sheets: string[] | undefined
   let sheetName: string | undefined
+  let faculty: Record<string, string> = {}
   try {
     const buffer = await file.arrayBuffer()
     if (ext === 'xlsx') {
       const all = await readXlsxSheets(buffer)
       sheets = all.map((sheet) => sheet.name)
+      // Faculty names can sit in the picked sheet's Subject/Faculty table or on
+      // another sheet of the master workbook. Collect names from every sheet.
+      for (const sheet of all) Object.assign(faculty, extractFacultyMap(sheet.rows))
       const picked = pickTimetableSheet(all, options.sheetName)
       sheetName = picked?.name
       rows = picked?.rows ?? []
     } else {
       rows = parseCsv(new TextDecoder('utf-8').decode(buffer))
+      faculty = extractFacultyMap(rows)
     }
   } catch {
     return {
@@ -177,7 +182,8 @@ export async function readTimetableFile(file: SheetFile, options: { sheetName?: 
       ],
     }
   }
-  const result = parseTimetableRows(rows)
+  const parsed = parseTimetableRows(rows)
+  const result = parsed.ok ? { ...parsed, classes: applyFaculty(parsed.classes, faculty) } : parsed
   if (sheets && sheets.length > 1) {
     if (!result.ok) {
       // Give the sheet list back so the student can try another sheet.

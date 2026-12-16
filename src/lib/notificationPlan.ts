@@ -2,6 +2,8 @@
    Kept free of Capacitor and browser imports so the rules can be tested. */
 
 import type { Assignment } from '../shared/types'
+import { filterClasses, minutesOf } from './timetable'
+import type { TimetableClass } from './timetable'
 
 /** The same shape the browser Notification API uses, plus 'unsupported'. */
 export type AppPermission = NotificationPermission | 'unsupported'
@@ -54,8 +56,69 @@ export function permissionMessage(permission: AppPermission, native: boolean): s
     return native ? 'This phone cannot show system notifications.' : 'This browser does not support notifications.'
   }
   return native
-    ? 'Allow notifications so alerts can reach your phone.'
+    ? 'Allow notifications so class reminders and alerts can reach your phone.'
     : 'Ask the browser once, then alerts work in the background.'
+}
+
+/** Minutes before class start when the phone raises a class reminder. */
+export const CLASS_REMINDER_LEAD_MINUTES = 15
+
+/** One weekly phone reminder for a class. Feeds Capacitor's `on` schedule. */
+export interface ClassReminder {
+  id: number
+  tag: string
+  title: string
+  body: string
+  /** Capacitor weekday: 1 = Sunday … 7 = Saturday. */
+  weekday: number
+  /** Local hour and minute when the reminder fires (class start minus lead). */
+  hour: number
+  minute: number
+}
+
+function clockText(hhmm: string): string {
+  return hhmm
+}
+
+/**
+ * Weekly class reminders: each class in the chosen batch gets a reminder
+ * `leadMinutes` before it starts (15 min: 08:45 for a 09:00 class). The phone
+ * keeps firing them every week through the OS, even when the app is closed.
+ * Classes without a start time are skipped.
+ */
+export function planClassAlerts(
+  classes: TimetableClass[],
+  batch = '',
+  leadMinutes = CLASS_REMINDER_LEAD_MINUTES,
+): ClassReminder[] {
+  const out: ClassReminder[] = []
+  const seen = new Set<string>()
+  for (const item of filterClasses(classes, batch)) {
+    const start = minutesOf(item.start)
+    if (start === null) continue
+    const remindAt = start - leadMinutes
+    if (remindAt < 0) continue
+    const hour = Math.floor(remindAt / 60)
+    const minute = remindAt % 60
+    // Capacitor weekday: Sunday = 1 … Saturday = 7 (JS day 0 = Sunday).
+    const weekday = item.day + 1
+    const tag = `class:${item.id}:${item.day}:${item.start}`
+    if (seen.has(tag)) continue
+    seen.add(tag)
+    const end = minutesOf(item.end ?? '')
+    const range = end !== null ? `${clockText(item.start)} – ${clockText(item.end)}` : clockText(item.start)
+    const details = [range, item.room, item.teacher].filter(Boolean).join(' · ')
+    out.push({
+      id: notificationId(tag),
+      tag,
+      title: `Class in ${leadMinutes} min: ${item.subject}`,
+      body: details,
+      weekday,
+      hour,
+      minute,
+    })
+  }
+  return out
 }
 
 export interface PhoneAlert {

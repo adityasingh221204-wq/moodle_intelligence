@@ -6,6 +6,7 @@ import { match, useLocation } from './lib/router'
 import { installExternalLinkHandler } from './lib/external'
 import { installUpdateCheck } from './lib/updates'
 import { errorPageFor } from './lib/errors'
+import { APP_VERSION_LABEL } from './lib/version'
 
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })))
 const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })))
@@ -26,7 +27,7 @@ export function App() {
         : isDashboard
           ? 'Command deck · SIT Intelligence'
           : isLanding
-            ? 'SIT Intelligence — Ink edition v2.0'
+            ? `SIT Intelligence — Ink edition ${APP_VERSION_LABEL}`
             : 'SIT Intelligence'
   }, [error, isDashboard, isLanding, isMobileApp])
 

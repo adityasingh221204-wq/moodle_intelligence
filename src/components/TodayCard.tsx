@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Clock, GraduationCap, MapPin, TriangleAlert, Upload } from 'lucide-react'
 
 import { cx } from '../lib/cx'
+import { classCountdown, formatClock, formatDateDMY } from '../lib/clock'
 import { dayKey } from '../lib/calendar'
 import {
   DAY_NAMES,
@@ -31,7 +32,7 @@ function themeFor(mobile: boolean) {
     chip: mobile ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]' : 'border-white/12 bg-white/[0.04] text-body',
     row: mobile ? 'border-[#d0cabd] bg-[#f2efe8]' : 'border-white/8 bg-black/25',
     primary: mobile ? 'bg-[#0a0a0a] text-white' : 'bg-[#e03131] text-[#f2efe8]',
-    tint: mobile ? 'bg-[#e9e5dc] text-[#0a0a0a]' : 'bg-[#e03131]/15 text-[#0a0a0a]',
+    tint: 'border-[#e03131] bg-[#e03131] text-[#f2efe8]',
     danger: mobile ? 'text-[#e03131]' : 'text-[#f2efe8]',
   }
 }
@@ -68,7 +69,9 @@ export function TodayCard({
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    // The clock ticks every second so the current class, minutes left and
+    // next-class countdown all follow the same time.
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
 
@@ -108,14 +111,22 @@ export function TodayCard({
 
   return (
     <section className={cx(theme.card, mobile ? 'mb-3' : 'mb-5')} aria-label="Today's timetable">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className={cx('font-mono text-[10px] uppercase tracking-[0.22em]', theme.faint)}>Today</p>
           <h2 className={cx('mt-1 text-[17px] font-semibold leading-tight', theme.ink)}>{dateLine}</h2>
+          <p className={cx('mt-1.5 inline-flex items-baseline gap-2 font-mono tabular-nums', theme.ink)}>
+            <span className="text-[20px] font-bold tracking-[0.04em]" suppressHydrationWarning>
+              {formatClock(now)}
+            </span>
+            <span className={cx('text-[11px] font-medium tracking-[0.14em]', theme.soft)} suppressHydrationWarning>
+              {formatDateDMY(now)}
+            </span>
+          </p>
         </div>
         <div className="flex items-center gap-1.5">
           {hasTimetable ? (
-            <span className={cx('inline-flex h-8 items-center rounded-full px-2.5 text-[11px] font-semibold', theme.tint)}>
+            <span className={cx('inline-flex h-8 items-center rounded-full border px-2.5 text-[11px] font-bold uppercase tracking-[0.08em]', theme.tint)}>
               Batch {batch || 'All'}
             </span>
           ) : null}
@@ -181,6 +192,11 @@ export function TodayCard({
             <span className={cx('inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em]', theme.faint)}>
               <span className="size-2 rounded-full" style={{ background: ACCENT }} aria-hidden />
               {schedule.nextIsNow ? 'In class now' : 'Next class'}
+              {classCountdown(schedule.next, now) ? (
+                <span className="shrink-0 whitespace-nowrap font-bold normal-case tracking-[0.04em] text-[#e03131]">
+                  · {classCountdown(schedule.next, now)}
+                </span>
+              ) : null}
             </span>
             <span className={cx('inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold', theme.ink)}>
               <Clock className="size-3.5" style={{ color: ACCENT }} />
@@ -207,7 +223,7 @@ export function TodayCard({
                 <GraduationCap className="size-3.5 shrink-0 opacity-50" /> Teacher not given
               </span>
             )}
-            <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-semibold', theme.tint)}>
+            <span className={cx('rounded-full border px-2 py-0.5 text-[10px] font-bold', theme.tint)}>
               Batch {schedule.next.batch || batch || 'All'}
             </span>
           </div>

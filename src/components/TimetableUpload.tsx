@@ -54,7 +54,7 @@ function themeFor(mobile: boolean) {
         soft: 'text-[#56524a]',
         field: 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a] placeholder:text-[#6f6a60]',
         chip: 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]',
-        active: 'bg-[#0a0a0a] text-white border-[#0a0a0a]',
+        active: 'border-[#e03131] bg-[#e03131] text-[#f2efe8]',
         primary: 'bg-[#0a0a0a] text-white',
         danger: 'text-[#e03131]',
         tint: 'bg-[#e9e5dc] text-[#0a0a0a]',
@@ -67,7 +67,7 @@ function themeFor(mobile: boolean) {
         soft: 'text-muted',
         field: 'border-white/12 bg-black/40 text-ink placeholder:text-faint',
         chip: 'border-white/12 bg-white/[0.04] text-body',
-        active: 'bg-white text-black border-white',
+        active: 'border-[#e03131] bg-[#e03131] text-[#f2efe8]',
         primary: 'bg-[#e03131] text-[#f2efe8]',
         danger: 'text-[#f2efe8]',
         tint: 'bg-[#e03131]/15 text-[#0a0a0a]',
@@ -288,8 +288,8 @@ export function TimetableUpload({
           <p className={cx('mt-1.5 max-w-lg text-[12px] leading-relaxed', theme.soft)}>
             Pick your weekly timetable sheet (.csv or .xlsx). It is read on this device only — never uploaded to a server.
             Columns can be a list (Day, Start, End, Subject, Teacher, Room, Batch) or a grid with days or periods across the
-            top. A workbook with many sheets (for example a college master timetable) picks your class sheet
-            automatically; you can switch sheets below.
+            top. Any sheet in a college master workbook works: pick your semester and class sheet below, and the batch
+            chips and full faculty names come from that sheet.
           </p>
         </div>
         <span className={cx('rounded-full border px-2.5 py-1 text-[10.5px] font-medium', theme.chip)}>
@@ -344,8 +344,8 @@ export function TimetableUpload({
             ))}
           </select>
           <span className={cx('w-full text-[10.5px] leading-relaxed', theme.soft)}>
-            We picked the sheet that looks like a timetable. Choose your class sheet (for example TY-A or SY-B) if it
-            picked a different one.
+            We picked the sheet that looks like a timetable. Choose your own semester and class sheet from the full
+            workbook list if it picked a different one.
           </span>
         </div>
       ) : null}
@@ -411,8 +411,14 @@ export function TimetableUpload({
           })}
         </div>
         <p className={cx('mt-1.5 text-[10.5px] leading-relaxed', theme.soft)}>
-          Showing batch <strong className={theme.ink}>{chosen}</strong>. Rows for another batch stay hidden. Tap another
-          chip to change it any time.
+          {batches.length === 0
+            ? 'This sheet has no batch split — all classes show.'
+            : (
+              <>
+                Showing batch <strong className={theme.ink}>{chosen || 'All'}</strong>. These chips come from the sheet
+                you uploaded. Rows for another batch stay hidden. Tap another chip to change it any time.
+              </>
+            )}
         </p>
       </div>
 

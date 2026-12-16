@@ -20,7 +20,7 @@ import {
   TiltCard,
   useReducedMotion,
 } from '../components/zine'
-import { CHANGELOG, V2_INGREDIENTS, APP_VERSION_LABEL } from '../lib/version'
+import { APP_VERSION, CHANGELOG, V2_INGREDIENTS, APP_VERSION_LABEL } from '../lib/version'
 import { cx } from '../lib/cx'
 
 const TICKER = [
@@ -49,10 +49,8 @@ function desktopTarget(key: AccessKey) {
       return '/app'
     case 'timetable':
       return '/app?tab=tools#timetable'
-    case 'dates':
-      return '/app?tab=calendar#dates'
     case 'calendar':
-      return '/app?tab=calendar#calendar'
+      return '/app?tab=calendar'
     case 'work':
       return '/app?tab=work'
     case 'you':
@@ -66,10 +64,8 @@ function phoneTarget(key: AccessKey) {
       return '/m'
     case 'timetable':
       return '/m?tab=timetable'
-    case 'dates':
-      return '/m?tab=calendar'
     case 'calendar':
-      return '/m?tab=calendar#calendar'
+      return '/m?tab=calendar'
     case 'work':
       return '/m?tab=work'
     case 'you':
@@ -156,7 +152,7 @@ export function Landing() {
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <span className="red-block inline-flex items-center px-3 py-1.5 font-mono text-[11px] font-bold tracking-[0.16em] sm:text-[13px]">
-                  TIMETABLE / ATTENDANCE / DATES
+                  TIMETABLE / ATTENDANCE / CALENDAR
                 </span>
                 <ScrambleLabel
                   text="02 / TIMETABLE"
@@ -187,7 +183,7 @@ export function Landing() {
                   download
                   className="ink-underline inline-flex items-center gap-1.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#d6d2c8]"
                 >
-                  <Download className="size-3.5" /> Android APK · v2.0
+                  <Download className="size-3.5" /> Android APK · {APP_VERSION_LABEL}
                 </a>
               </div>
             </div>
@@ -313,13 +309,13 @@ export function Landing() {
               className="mt-3 font-display text-[clamp(52px,10vw,140px)] leading-[0.85] text-[#f2efe8]"
             />
             <p className="mt-4 max-w-lg text-[14px] leading-relaxed text-[#9b968b]">
-              Four stops from the first quiet page to the ink zine. One line each.
+              {CHANGELOG.length} stops from the first quiet page to the ink zine. One line each.
             </p>
           </Reveal>
 
           <div className="relative mt-16">
             <RouteLine className="text-[#f2efe8]/50" />
-            <ol className="relative grid gap-10 md:grid-cols-4 md:gap-6">
+            <ol className="relative grid gap-10 sm:grid-cols-2 md:grid-cols-5 md:gap-5">
               {CHANGELOG.map((item, i) => (
                 <Reveal as="li" key={item.version} variant="up" delay={i * 90} className="relative">
                   <span
@@ -386,7 +382,7 @@ export function Landing() {
                 download
                 className="ink-underline inline-flex items-center gap-1.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#0a0a0a]"
               >
-                <Download className="size-3.5" /> Download Android APK · v2.0.0
+                <Download className="size-3.5" /> Download Android APK · {APP_VERSION}
               </a>
             </div>
           </Reveal>
@@ -413,7 +409,7 @@ export function Landing() {
                 <div>
                   <p className="font-display text-[30px] leading-none text-[#0a0a0a]">SIT INTELLIGENCE</p>
                   <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[#56524a]">
-                    SIT Pune · v2.0.0 · independent student project
+                    SIT Pune · {APP_VERSION} · independent student project
                   </p>
                 </div>
                 <DoodleStar className="wobble size-8 shrink-0 text-[#0a0a0a]" />

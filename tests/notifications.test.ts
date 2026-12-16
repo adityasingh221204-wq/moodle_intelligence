@@ -6,9 +6,11 @@ import {
   notificationId,
   permissionMessage,
   permissionRequestAction,
+  planClassAlerts,
   planDeadlineAlerts,
 } from '../src/lib/notificationPlan'
 import type { Assignment } from '../src/shared/types'
+import type { TimetableClass } from '../src/lib/timetable'
 
 const NOW = Date.parse('2026-12-15T08:00:00.000Z')
 const HOUR = 3_600_000
@@ -62,6 +64,39 @@ describe('phone notification permission mapping', () => {
     expect(permissionMessage('granted', false)).toMatch(/allowed/i)
     expect(permissionMessage('default', true)).toMatch(/allow notifications/i)
     expect(permissionMessage('unsupported', true)).toMatch(/cannot show/i)
+  })
+})
+
+describe('phone class reminders', () => {
+  const classes: TimetableClass[] = [
+    { id: 'c1', day: 1, start: '09:00', end: '10:00', period: '', subject: 'Data Structures', teacher: 'Prof. Rao', room: 'C-204', batch: 'A1', source: 'sheet' },
+    { id: 'c2', day: 2, start: '14:30', end: '15:25', period: '', subject: 'DBMS', teacher: 'Dr. Iyer', room: 'Lab 2', batch: 'B', source: 'sheet' },
+    { id: 'c3', day: 3, start: '', end: '', period: 'P4', subject: 'Library', teacher: '', room: '', batch: 'A1', source: 'sheet' },
+    { id: 'c4', day: 4, start: '00:05', end: '01:00', period: '', subject: 'Midnight', teacher: '', room: '', batch: 'A1', source: 'sheet' },
+  ]
+
+  it('plans a reminder 15 minutes before each class of the chosen batch', () => {
+    const plan = planClassAlerts(classes, 'A1')
+    expect(plan).toHaveLength(1)
+    expect(plan[0]).toMatchObject({
+      weekday: 2, // Monday = 2 in Capacitor's Sunday-first week
+      hour: 8,
+      minute: 45,
+      title: 'Class in 15 min: Data Structures',
+    })
+    expect(plan[0].body).toContain('09:00')
+    expect(plan[0].body).toContain('C-204')
+    expect(plan[0].body).toContain('Prof. Rao')
+    expect(plan[0].id).toBe(notificationId(plan[0].tag))
+    // Batch B sees only its own class at 14:15.
+    const b = planClassAlerts(classes, 'B')
+    expect(b).toHaveLength(1)
+    expect(b[0]).toMatchObject({ weekday: 3, hour: 14, minute: 15, title: 'Class in 15 min: DBMS' })
+  })
+
+  it('skips classes without a start time or whose lead time falls on the previous day', () => {
+    expect(planClassAlerts(classes, 'A1').map((item) => item.title)).not.toContain('Class in 15 min: Library')
+    expect(planClassAlerts(classes, 'A1').map((item) => item.title)).not.toContain('Class in 15 min: Midnight')
   })
 })
 

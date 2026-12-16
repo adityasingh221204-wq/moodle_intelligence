@@ -17,7 +17,7 @@ import {
   emptyTimetable,
 } from '../src/lib/timetable'
 import type { TimetableClass, TimetableStore } from '../src/lib/timetable'
-import { parseBatchLabCell, timetableSheetScore } from '../src/lib/timetable'
+import { applyFaculty, extractFacultyMap, parseBatchLabCell, resolveFacultyName, timetableSheetScore } from '../src/lib/timetable'
 import { parseCsv, pickTimetableSheet, readXlsxSheets, readTimetableFile } from '../src/lib/sheet'
 import tyARawDump from './fixtures/ty-a-raw-dump.txt?raw'
 import tyAReference from './fixtures/ty-a-timetable.csv?raw'
@@ -328,14 +328,43 @@ describe('batch filter and storage helpers', () => {
     expect(classMatchesBatch('A1', 'B')).toBe(false)
   })
 
-  it('offers A, B, C, A1–A3 plus any extra batch in the sheet, and picks a default', () => {
+  it('offers only the batches present in the sheet, and picks a default', () => {
     const options = batchOptions([...tuesday, { ...tuesday[0], id: 'x', batch: 'D1' }], 'A1')
-    expect(options.slice(0, 6)).toEqual(['A', 'B', 'C', 'A1', 'A2', 'A3'])
-    expect(options).toContain('D1')
+    expect(options).toEqual(['A1', 'B', 'D1'])
+    expect(options).not.toContain('C')
+    expect(batchOptions(tuesday, '')).toEqual(['A1', 'B'])
     expect(defaultBatch(tuesday, '', '')).toBe('A1')
     expect(defaultBatch(tuesday, '', 'B')).toBe('B')
     expect(defaultBatch(tuesday, 'A2', 'B')).toBe('B')
     expect(defaultBatch([tuesday[0]], 'A2', '')).toBe('A2')
+  })
+
+  it('reads faculty codes into full names from the sheet table', () => {
+    const rows = [
+      ['Subjects', 'Faculty', 'Credits'],
+      ['Service Learning (SL)', 'Dr. Aditi Saxena (ADS)', '4'],
+      ['Deep Learning (DL)', 'Dr. Tanveer Ahmed (TAA)', '3'],
+      ['NLP (NLP)', 'Mr. Mayur Gaikwad (MAG)', '3'],
+      ['Other', 'Aditi Saxena (ADS)', '1'],
+    ]
+    const map = extractFacultyMap(rows)
+    expect(map).toMatchObject({
+      ADS: 'Dr. Aditi Saxena',
+      TAA: 'Dr. Tanveer Ahmed',
+      MAG: 'Mr. Mayur Gaikwad',
+    })
+    // A subject code in parentheses is not a faculty name.
+    expect(map.SL).toBeUndefined()
+    expect(map.NLP).toBeUndefined()
+    expect(resolveFacultyName('HRA', map)).toBe('Mr. Harshad Raut')
+    expect(resolveFacultyName('MAG', map)).toBe('Mr. Mayur Gaikwad')
+    expect(resolveFacultyName('XYZ', map)).toBe('XYZ')
+    expect(resolveFacultyName('', map)).toBe('')
+
+    // Parsed classes get the same names applied.
+    const mapped = applyFaculty([{ ...tuesday[0], teacher: 'TAA' }, { ...tuesday[0], teacher: 'GES' }], map)
+    expect(mapped[0].teacher).toBe('Dr. Tanveer Ahmed')
+    expect(mapped[1].teacher).toBe('GES')
   })
 
   it('adds, edits and deletes one class', () => {
@@ -552,6 +581,7 @@ describe('real SIT master timetable (sheet TY-A)', () => {
     expect(reference).toHaveLength(33)
     expect(parsed.classes).toHaveLength(33)
 
+    const faculty = extractFacultyMap(fullRows)
     const actual = parsed.classes
       .map((item) => ({
         day: item.day,
@@ -563,7 +593,12 @@ describe('real SIT master timetable (sheet TY-A)', () => {
         batch: item.batch,
       }))
       .sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
-    expect(actual).toEqual([...reference].sort((a, b) => sortKey(a).localeCompare(sortKey(b))))
+    // Codes with a name in the sheet (or the confirmed fallback) come back as
+    // full names; codes without one stay as printed.
+    const expected = reference
+      .map((item) => ({ ...item, teacher: resolveFacultyName(item.teacher, faculty) }))
+      .sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
+    expect(actual).toEqual(expected)
   })
 
   it('gives batch A1 the right Monday: common classes plus only the A1 lab', () => {
@@ -581,10 +616,10 @@ describe('real SIT master timetable (sheet TY-A)', () => {
         batch: item.batch,
       })),
     ).toEqual([
-      { subject: 'FAAI', start: '09:00', end: '09:55', room: '502', teacher: 'HRA', batch: '' },
-      { subject: 'DL', start: '09:55', end: '10:50', room: '502', teacher: 'TAA', batch: '' },
+      { subject: 'FAAI', start: '09:00', end: '09:55', room: '502', teacher: 'Mr. Harshad Raut', batch: '' },
+      { subject: 'DL', start: '09:55', end: '10:50', room: '502', teacher: 'Dr. Tanveer Ahmed', batch: '' },
       { subject: 'CN', start: '10:55', end: '11:50', room: '503', teacher: 'GES', batch: '' },
-      { subject: 'DL Lab', start: '12:45', end: '14:30', room: 'IMAC Lab', teacher: 'TAA', batch: 'A1' },
+      { subject: 'DL Lab', start: '12:45', end: '14:30', room: 'IMAC Lab', teacher: 'Dr. Tanveer Ahmed', batch: 'A1' },
       { subject: 'Mentor-Mentee Meeting', start: '14:30', end: '15:25', room: '503', teacher: '', batch: '' },
       { subject: 'AIE', start: '15:25', end: '16:20', room: '502', teacher: 'ASH', batch: '' },
     ])
@@ -605,7 +640,7 @@ describe('real SIT master timetable (sheet TY-A)', () => {
     expect(saturday).toHaveLength(2)
     expect(saturday[0]).toMatchObject({
       subject: 'SL',
-      teacher: 'ADS',
+      teacher: 'Dr. Aditi Saxena',
       room: 'DS&AI Lab',
       batch: 'A',
       start: '12:45',

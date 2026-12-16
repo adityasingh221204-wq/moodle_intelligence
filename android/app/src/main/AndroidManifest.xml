@@ -41,4 +41,6 @@
     <!-- Android 13+ needs this to show notifications at all. Without it the
          system blocks every notification and greys out the Allow switch. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Exact alarms let a class reminder fire at 08:45 for a 09:00 class. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 </manifest>

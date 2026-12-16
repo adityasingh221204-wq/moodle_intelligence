@@ -3,9 +3,9 @@
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "You" read from here.
 */
-export const APP_VERSION = '2.0.0'
-export const APP_VERSION_LABEL = 'v2.0'
-export const APP_VERSION_CODE = 4
+export const APP_VERSION = '2.1.0'
+export const APP_VERSION_LABEL = 'v2.1'
+export const APP_VERSION_CODE = 5
 
 export interface ReleaseNote {
   version: string
@@ -40,6 +40,12 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Ink zine',
     line: 'One black, bone and blood-red look, access bar, quick dock and About.',
   },
+  {
+    version: '2.1.0',
+    label: 'v2.1',
+    title: 'Any semester, real bells',
+    line: 'Any sheet, full faculty names, live clock and class reminders 15 min before.',
+  },
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */
@@ -50,10 +56,10 @@ export interface Ingredient {
 }
 
 export const V2_INGREDIENTS: Ingredient[] = [
-  { index: '01', title: 'Real Excel upload', line: 'Drop the SIT master timetable workbook and it reads the real grid.' },
-  { index: '02', title: 'Batch labs', line: 'Pick your batch and only your lab and tutorial slots stay in view.' },
-  { index: '03', title: 'Sheet picker', line: 'More than one sheet in the file? Choose which sheet to read.' },
-  { index: '04', title: 'Realtime alerts', line: 'Notices, deadlines, new files and attendance marks arrive on your phone.' },
+  { index: '01', title: 'Real Excel upload', line: 'Drop the SIT master timetable workbook and it reads the grid and faculty names.' },
+  { index: '02', title: 'Batch labs', line: 'Pick your batch from the sheet and only your lab and tutorial slots stay in view.' },
+  { index: '03', title: 'Any semester sheet', line: 'Every sheet in the workbook is listed; pick your class and the batches come from it.' },
+  { index: '04', title: 'Class reminders', line: 'Class alerts 15 min before, plus notices, deadlines and attendance marks on your phone.' },
   { index: '05', title: 'Attendance maths', line: 'Safe-bunk and recovery numbers for every course, from your target.' },
   { index: '06', title: 'Calendar sync', line: 'Subscribe in any calendar app with the .ics feed or Google Calendar.' },
   { index: '07', title: 'Offline copy', line: 'The last synced snapshot is cached, so the app opens without signal.' },

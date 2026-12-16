@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  CalendarClock,
   CalendarDays,
   CalendarRange,
   Command,
@@ -11,17 +10,17 @@ import {
 } from 'lucide-react'
 
 import { cx } from '../lib/cx'
+import { classCountdown } from '../lib/clock'
 import { classTimeLabel, todaySchedule, type TimetableClass } from '../lib/timetable'
 
-export type AccessKey = 'today' | 'timetable' | 'dates' | 'calendar' | 'work' | 'you'
+export type AccessKey = 'today' | 'timetable' | 'calendar' | 'work' | 'you'
 
 export const ACCESS_ITEMS: Array<{ key: AccessKey; index: string; label: string; icon: typeof Inbox }> = [
   { key: 'today', index: '01', label: 'Today', icon: Inbox },
   { key: 'timetable', index: '02', label: 'Timetable', icon: CalendarRange },
-  { key: 'dates', index: '03', label: 'Dates', icon: CalendarDays },
-  { key: 'calendar', index: '04', label: 'Calendar', icon: CalendarClock },
-  { key: 'work', index: '05', label: 'Work', icon: LayoutGrid },
-  { key: 'you', index: '06', label: 'You', icon: User },
+  { key: 'calendar', index: '03', label: 'Calendar', icon: CalendarDays },
+  { key: 'work', index: '04', label: 'Work', icon: LayoutGrid },
+  { key: 'you', index: '05', label: 'You', icon: User },
 ]
 
 /* Small "next class" chip. Reads the saved timetable only, never invents a class. */
@@ -38,12 +37,20 @@ export function NextClassChip({
 }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
   const schedule = useMemo(() => todaySchedule(classes, batch, now), [classes, batch, now])
   const next = schedule.next ?? schedule.nextDayFirst
-  const when = schedule.next ? (schedule.nextIsNow ? 'now' : classTimeLabel(schedule.next)) : schedule.nextDayLabel
+  const countdown = schedule.next ? classCountdown(schedule.next, now) : ''
+  const compact = countdown
+    .replace(/^starts in (\d+) min$/, 'in $1m')
+    .replace(/^(\d+) min left$/, '$1m left')
+  const when = schedule.next
+    ? schedule.nextIsNow
+      ? compact || 'now'
+      : compact || classTimeLabel(schedule.next)
+    : schedule.nextDayLabel
   const label = next ? `${next.subject}${when ? ` · ${when}` : ''}` : 'No classes saved yet'
 
   const body = (
@@ -195,7 +202,7 @@ function CommandPalette({
 }
 
 /*
-  The access bar. On desktop it is a top nav with the six destinations, a
+  The access bar. On desktop it is a top nav with the five destinations, a
   next-class chip and the search/command button. On a phone it collapses to
   the brand + command button; the floating dock below takes over navigation.
 */
@@ -302,7 +309,7 @@ export function AccessBar({
   )
 }
 
-/* Floating bottom dock for phones: six thumb-sized stops, safe-area aware. */
+/* Floating bottom dock for phones: five thumb-sized stops, safe-area aware. */
 export function MobileDock({
   active,
   onSelect,

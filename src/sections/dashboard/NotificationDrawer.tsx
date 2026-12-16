@@ -4,6 +4,7 @@ import { ArrowUpRight, BellOff, BellRing, CheckCheck, Radio, Settings2, X } from
 import type { NotificationItem, Prefs } from '../../lib/diff'
 import { cx } from '../../lib/cx'
 import { isNativeApp, openNotificationSettings } from '../../lib/notify'
+import { permissionMessage } from '../../lib/notificationPlan'
 import { Button } from '../../components/ui'
 
 const kindColor: Record<string, string> = {
@@ -101,16 +102,16 @@ export function NotificationDrawer({
                     <p className="text-[13px] font-semibold text-[#0a0a0a]">Realtime alerts</p>
                     <p className="mt-0.5 text-[10.5px] leading-snug text-[#56524a]">
                       {permission === 'unsupported'
-                        ? 'This device cannot show system alerts.'
+                        ? permissionMessage(permission, isNativeApp())
                         : permission === 'denied'
                           ? isNativeApp()
                             ? 'Phone notifications are off for this app.'
                             : 'Blocked in browser settings. Allow notifications for this site.'
-                          : live
-                            ? `On · checks the portal every minute${prefs.quietHours.enabled ? ' (quiet hours pause sound)' : ''}`
-                            : prefs.live
-                              ? 'Allow notifications to switch this on.'
-                              : 'Off. New alerts stay in this inbox only.'}
+                          : permission === 'default'
+                            ? 'Allow notifications to get class and deadline alerts on your phone.'
+                            : live
+                              ? `On · class reminders 15 min before · checks the portal every minute${prefs.quietHours.enabled ? ' (quiet hours pause sound)' : ''}`
+                              : 'On · class reminders 15 min before · new alerts stay in this inbox only.'}
                     </p>
                   </div>
                   <Switch
@@ -128,7 +129,7 @@ export function NotificationDrawer({
                   >
                     <Settings2 className="size-3.5" /> Open notification settings
                   </button>
-                ) : prefs.live && permission === 'default' ? (
+                ) : permission === 'default' ? (
                   <button
                     type="button"
                     onClick={onAskPermission}
@@ -270,13 +271,15 @@ export function NotificationDrawer({
                 <p className="mt-0.5 text-[10.5px] leading-snug text-muted">
                   {permission === 'granted'
                     ? prefs.live
-                      ? 'On · portal checked every minute'
-                      : 'Off · alerts stay in this centre'
+                      ? 'On · class reminders 15 min before · portal checked every minute'
+                      : 'On · class reminders 15 min before · alerts stay in this centre'
                     : permission === 'denied'
                       ? isNativeApp()
                         ? 'Phone notifications are off for this app'
                         : 'Blocked in the browser settings'
-                      : 'Allow notifications to switch this on'}
+                      : permission === 'unsupported'
+                        ? permissionMessage(permission, isNativeApp())
+                        : 'Allow notifications to get class and deadline alerts on your phone.'}
                 </p>
               </div>
               <Switch
@@ -295,7 +298,7 @@ export function NotificationDrawer({
               >
                 <Settings2 className="size-3.5" /> Open notification settings
               </button>
-            ) : prefs.live && permission === 'default' ? (
+            ) : permission === 'default' ? (
               <button
                 type="button"
                 onClick={onAskPermission}
