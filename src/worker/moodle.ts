@@ -273,7 +273,7 @@ export function parseDate(value: string): string | null {
   const source = hit?.[1] ?? raw
   const time = /(\d{1,2}):(\d{2})\s*(am|pm)?/i.exec(raw)
   let candidate = source
-  if (time) candidate += ` ${time[1]}:${time[2]}${time[3] ?? ''}`
+  if (time) candidate += ` ${time[1]}:${time[2]}${time[3] ? ` ${time[3]}` : ''}`
   const parsed = Date.parse(candidate)
   if (!Number.isNaN(parsed)) return new Date(parsed).toISOString()
   const fallback = Date.parse(raw)
@@ -282,11 +282,51 @@ export function parseDate(value: string): string | null {
 
 export function statusFromLetter(raw: string): SessionStatus {
   const value = raw.trim().toLowerCase()
-  if (value.startsWith('p')) return 'present'
-  if (value.startsWith('a')) return value.startsWith('at') ? 'unmarked' : 'absent'
-  if (value.startsWith('l')) return 'late'
-  if (value.startsWith('e')) return 'excused'
+  if (!value || /^(?:[-—?]|n\/a|na|not marked|unmarked|no record)$/.test(value)) return 'unmarked'
+  if (/^(?:p|present)\b/.test(value)) return 'present'
+  if (/^(?:a|absent)\b/.test(value)) return 'absent'
+  if (/^(?:l|late)\b/.test(value)) return 'late'
+  if (/^(?:e|excused)\b/.test(value)) return 'excused'
+  if (/not marked|unmarked|no record/.test(value)) return 'unmarked'
   return 'unmarked'
+}
+
+function looksLikeStatus(raw: string): boolean {
+  const value = raw.trim().toLowerCase()
+  if (!value) return false
+  if (/^(?:[-—?]|n\/a|na|not marked|unmarked|no record)$/.test(value)) return true
+  return /^(?:p|a|l|e|present|absent|late|excused)\b/.test(value)
+}
+
+/** Read the first clock time in a cell as HH:MM (24 hour). */
+export function parseClockTime(raw: string): string | null {
+  const value = text(raw)
+  const withMer = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/i.exec(value)
+  if (withMer) {
+    let hour = Number(withMer[1])
+    const minute = Number(withMer[2] ?? 0)
+    if (hour >= 1 && hour <= 12 && minute <= 59) {
+      if (withMer[3].toLowerCase() === 'pm' && hour < 12) hour += 12
+      if (withMer[3].toLowerCase() === 'am' && hour === 12) hour = 0
+      return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+    }
+  }
+  const plain = /\b(\d{1,2}):(\d{2})(?::\d{2})?\b/.exec(value)
+  if (plain) {
+    const hour = Number(plain[1])
+    const minute = Number(plain[2])
+    if (hour <= 23 && minute <= 59) return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  }
+  return null
+}
+
+function parsePoints(raw: string): { points: number; maxPoints: number } | null {
+  const hit = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(text(raw))
+  if (!hit) return null
+  const points = Number(hit[1])
+  const maxPoints = Number(hit[2])
+  if (!Number.isFinite(points) || !Number.isFinite(maxPoints) || maxPoints <= 0) return null
+  return { points, maxPoints }
 }
 
 export function submissionStatus(value: string): SubmissionStatus {
@@ -300,7 +340,13 @@ export function submissionStatus(value: string): SubmissionStatus {
   return 'unknown'
 }
 
-/** Read one attendance page: plugin percentage and every session row. */
+/**
+ * Read one Moodle attendance page. Supports the mod_attendance student view
+ * (table.generaltable.attwidth with Date, Description, Status, Points,
+ * Remarks and a summary table with Present/Absent/Late/Excused counts and
+ * "Points: X/Y (Z%) to date"), the all-sessions table, report tables and the
+ * older simple table used by the fixtures.
+ */
 export function parseAttendance(
   html: string,
   courseId: string,
@@ -312,21 +358,65 @@ export function parseAttendance(
   const seen = new Set<string>()
 
   $('table tr').each((_, row) => {
-    const cells = $(row)
-      .find('td, th')
-      .map((__, cell) => text($(cell).text()))
-      .get()
+    const $cells = $(row).find('td, th')
+    const cells = $cells.map((__, cell) => text($(cell).text())).get()
     if (cells.length < 2) return
-    const statusCell = cells.find((cell) => /^(P|A|L|E|—|-|Present|Absent|Late|Excused|N\/A)$/i.test(cell))
-    if (!statusCell) return
-    const dateCell = cells.find((cell) => /^\d{1,2}[\/\-\s]|[A-Za-z]{3}/.test(cell) && /\d/.test(cell) && cell !== statusCell)
-    const date = parseDate(dateCell ?? '')
+    const lower = cells.map((cell) => cell.toLowerCase())
+    const isHeader = $cells.filter('th').length >= Math.max(2, Math.ceil(cells.length / 2)) ||
+      (lower.some((cell) => cell === 'date') && lower.some((cell) => /status|attendance/.test(cell)))
+    if (isHeader) return
+
+    // Date cell: prefer a cell that carries a real date, not a header or points.
+    let dateIndex = cells.findIndex((cell) => DATE_HINT.test(cell))
+    if (dateIndex < 0) return
+    const dateText = cells[dateIndex]
+    const timeIndex = cells.findIndex((cell, index) => index !== dateIndex && /^\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?(?:\s*[-–]\s*\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?)?$/i.test(cell) && /[:.]|am|pm/i.test(cell))
+    const timeText = timeIndex >= 0 ? cells[timeIndex] : ''
+    const date = parseDate(`${dateText} ${timeText}`.trim())
     if (!date) return
-    const description = cells.find((cell) => cell !== statusCell && cell !== dateCell) ?? ''
-    const id = `${date}|${description}`.slice(0, 120)
+    const time = parseClockTime(timeText) ?? parseClockTime(dateText)
+
+    // Status cell: a known status word/letter, or the cell after the description.
+    let statusIndex = cells.findIndex((cell, index) => index !== dateIndex && index !== timeIndex && looksLikeStatus(cell))
+    if (statusIndex < 0) {
+      // Some themes wrap the status in a span; look at the raw cell HTML.
+      statusIndex = $cells.toArray().findIndex((cell, index) => index !== dateIndex && index !== timeIndex && looksLikeStatus(text($(cell).text())))
+    }
+    if (statusIndex < 0) return
+    const status = statusFromLetter(cells[statusIndex])
+
+    // Description: the cell after the date/time, unless it is the status cell.
+    let description = ''
+    for (let index = 0; index < cells.length; index += 1) {
+      if (index === dateIndex || index === timeIndex || index === statusIndex) continue
+      const cell = cells[index]
+      if (!cell || looksLikeStatus(cell) || /^\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?$/.test(cell)) continue
+      if (DATE_HINT.test(cell)) continue
+      description = cell
+      break
+    }
+
+    // Points and remarks, when Moodle prints them.
+    let points: number | null = null
+    let maxPoints: number | null = null
+    let remarks: string | null = null
+    for (let index = 0; index < cells.length; index += 1) {
+      if (index === dateIndex || index === timeIndex || index === statusIndex) continue
+      const parsed = parsePoints(cells[index])
+      if (parsed && points === null) {
+        points = parsed.points
+        maxPoints = parsed.maxPoints
+        continue
+      }
+      if (cells[index] && cells[index] !== description && !DATE_HINT.test(cells[index]) && !looksLikeStatus(cells[index])) {
+        remarks = cells[index]
+      }
+    }
+
+    const id = `${date}|${time ?? ''}|${description}`.slice(0, 120)
     if (seen.has(id)) return
     seen.add(id)
-    sessions.push({ id, date, description, status: statusFromLetter(statusCell) })
+    sessions.push({ id, date, time, description, status, points, maxPoints, remarks })
   })
 
   // Fallback: some themes print one badge per session, not a table.
@@ -339,6 +429,7 @@ export function parseAttendance(
       sessions.push({
         id: `${date}|${index}`,
         date,
+        time: parseClockTime(parent),
         description: '',
         status: statusFromLetter(value),
       })
@@ -346,21 +437,61 @@ export function parseAttendance(
   }
 
   const pageText = text($('body').text())
-  const summary = /(?:attendance|percentage)[^\d]{0,40}(\d{1,3}(?:\.\d+)?)\s*%/i.exec(pageText)
-  const counts = /(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})/.exec(
-    text($('.attendancesummary, .statusdesc, #mod_attendance_stummary').text()),
-  )
+  const summaryText = text($('.attendancesummary, .statusdesc, #mod_attendance_stummary, .allsessionssummary, .attlist').text())
+
+  // Status counts from the Moodle summary table: "Present: 18", "Absent: 2"...
+  const statusCounts: Record<string, number> = {}
+  const countRe = /\b(Present|Absent|Late|Excused)\s*:\s*(\d+)/gi
+  let countMatch: RegExpExecArray | null
+  while ((countMatch = countRe.exec(pageText)) !== null) {
+    const key = countMatch[1].toLowerCase()
+    if (!(key in statusCounts)) statusCounts[key] = Number(countMatch[2])
+  }
+
+  // Moodle points line: "Points: 18.0/25.0 (72.0%) to date" or "Points: 18/25".
+  const pointsLine = /Points\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?/i.exec(pageText)
+  let officialAttended: number | null = pointsLine ? Number(pointsLine[1]) : null
+  let officialTotal: number | null = pointsLine ? Number(pointsLine[2]) : null
+  let officialPercent: number | null = pointsLine && pointsLine[3] ? Number(pointsLine[3]) : null
+
+  // Older/simple summary: "18 of 25" and "Attendance percentage: 72.0%".
+  if (officialAttended === null || officialTotal === null) {
+    const counts = /(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})/.exec(summaryText || pageText)
+    if (counts) {
+      officialAttended = Number(counts[1])
+      officialTotal = Number(counts[2])
+    }
+  }
+  if (officialPercent === null) {
+    const summary = /(?:attendance\s*percentage|percentage(?:\s+sessions)?(?:\s+completed)?|attendance)\s*:?\s*(\d{1,3}(?:\.\d+)?)\s*%/i.exec(pageText)
+    if (summary) officialPercent = Number(summary[1])
+  }
+  if (officialPercent === null && officialAttended !== null && officialTotal !== null && officialTotal > 0) {
+    officialPercent = (officialAttended / officialTotal) * 100
+  }
+  // If Moodle printed only status counts, use them for the official totals.
+  if ((officialAttended === null || officialTotal === null) && Object.keys(statusCounts).length > 0) {
+    const present = statusCounts.present ?? 0
+    const late = statusCounts.late ?? 0
+    const absent = statusCounts.absent ?? 0
+    officialAttended = present + late
+    officialTotal = present + late + absent
+    if (officialPercent === null && officialTotal > 0) officialPercent = (officialAttended / officialTotal) * 100
+  }
 
   sessions.sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+  const available = sessions.length > 0 || officialPercent !== null || officialAttended !== null
 
   return {
     courseId,
     courseName,
     sessions,
-    officialPercent: summary ? Number(summary[1]) : null,
-    officialAttended: counts ? Number(counts[1]) : null,
-    officialTotal: counts ? Number(counts[2]) : null,
+    officialPercent,
+    officialAttended,
+    officialTotal,
     sourceUrl,
+    available,
+    moodleName: null,
   }
 }
 
@@ -672,7 +803,18 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
       const coursePageResources = parseResources(page, course.id, course.name, base)
       resources.push(...coursePageResources)
 
-      const attendanceHref = absolute(base, $('a[href*="/mod/attendance/"]').first().attr('href'))
+      let attendanceHref = absolute(base, $('a[href*="/mod/attendance/view.php"]').first().attr('href')) ??
+        absolute(base, $('a[href*="/mod/attendance/"]').first().attr('href'))
+      // Some themes hide the activity link on the course page. Try the module index once.
+      if (!attendanceHref) {
+        try {
+          const indexHtml = await fetcher.get(`${base}/mod/attendance/index.php?id=${course.id}`)
+          const $index = cheerio.load(indexHtml)
+          attendanceHref = absolute(base, $index('a[href*="/mod/attendance/view.php"]').first().attr('href'))
+        } catch (error) {
+          if (error instanceof MoodleError && error.code === 'budget') throw error
+        }
+      }
       const assignHref = absolute(base, $('a[href*="/mod/assign/"]').first().attr('href'))
       const quizHref = absolute(base, $('a[href*="/mod/quiz/"]').first().attr('href'))
       const forumHref = absolute(base, $('a[href*="/mod/forum/"]').first().attr('href'))
@@ -680,11 +822,40 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
       if (attendanceHref) {
         try {
           const html = await fetcher.get(attendanceHref)
-          attendance.push(parseAttendance(html, course.id, course.name, attendanceHref))
+          const parsed = parseAttendance(html, course.id, course.name, attendanceHref)
+          if (parsed.available) {
+            attendance.push(parsed)
+          } else {
+            attendance.push({ ...parsed, available: false })
+            if (!/no attendance|no sessions|not marked yet/i.test(html)) {
+              warnings.push(`Attendance page had no readable sessions for ${course.name}.`)
+            }
+          }
         } catch (error) {
           if (error instanceof MoodleError && error.code === 'budget') throw error
+          attendance.push({
+            courseId: course.id,
+            courseName: course.name,
+            sessions: [],
+            officialPercent: null,
+            officialAttended: null,
+            officialTotal: null,
+            sourceUrl: attendanceHref,
+            available: false,
+          })
           warnings.push(`Attendance page unavailable for ${course.name}.`)
         }
+      } else {
+        attendance.push({
+          courseId: course.id,
+          courseName: course.name,
+          sessions: [],
+          officialPercent: null,
+          officialAttended: null,
+          officialTotal: null,
+          sourceUrl: null,
+          available: false,
+        })
       }
 
       if (assignHref) {

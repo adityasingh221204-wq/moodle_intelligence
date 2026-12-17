@@ -13,9 +13,7 @@ import {
 } from '../lib/timetable'
 import type { TimetableClass } from '../lib/timetable'
 import type { TimetableUploadResult } from '../lib/sheet'
-import type { CourseAttendance, MoodleCalendarEvent, SessionStatus } from '../shared/types'
-import { courseForSubject } from '../lib/bunk'
-import { MARK_STATUS, type MarkChoice } from '../lib/marks'
+import type { MoodleCalendarEvent } from '../shared/types'
 
 /*
   "Today" card: the next class, the rest of today's classes, and — once the
@@ -59,8 +57,6 @@ export function TodayCard({
   goCalendar,
   goTimetable,
   clockFormat = '24',
-  attendance = [],
-  onMark,
 }: {
   classes: TimetableClass[]
   batch: string
@@ -72,8 +68,6 @@ export function TodayCard({
   goCalendar: () => void
   goTimetable: () => void
   clockFormat?: ClockFormat
-  attendance?: CourseAttendance[]
-  onMark?: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
 }) {
   const theme = themeFor(mobile)
   const [now, setNow] = useState(() => new Date())
@@ -238,7 +232,6 @@ export function TodayCard({
               Batch {schedule.next.batch || batch || 'All'}
             </span>
           </div>
-          <TodayMarks item={schedule.next} todayKey={todayKey} attendance={attendance} onMark={onMark} mobile={mobile} />
         </div>
       ) : null}
 
@@ -259,7 +252,6 @@ export function TodayCard({
                     {[item.room, item.teacher].filter(Boolean).join(' · ') || 'No room or teacher given'}
                     {item.batch ? ` · ${item.batch}` : ''}
                   </span>
-                  <TodayMarks item={item} todayKey={todayKey} attendance={attendance} onMark={onMark} mobile={mobile} />
                 </span>
               </li>
             ))}
@@ -353,75 +345,6 @@ function UploadFeedback({ result, theme }: { result: TimetableUploadResult; them
           ))}
         </span>
       </p>
-    </div>
-  )
-}
-
-/** Per-class attended / bunked / cancelled marks. Updates the shared attendance snapshot live. */
-function TodayMarks({
-  item,
-  todayKey,
-  attendance,
-  onMark,
-  mobile,
-}: {
-  item: TimetableClass
-  todayKey: string
-  attendance: CourseAttendance[]
-  onMark?: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
-  mobile: boolean
-}) {
-  if (!onMark) return null
-  const course = courseForSubject(item.subject, attendance)
-  if (!course) return null
-  const prefix = `mark:${course.courseId}:${todayKey}:${item.id}`
-  const current = course.sessions.find((session) => session.id.startsWith(prefix))?.status ?? null
-  const apply = (choice: MarkChoice) => {
-    onMark(course.courseId, MARK_STATUS[choice], {
-      id: prefix,
-      date: `${todayKey}T${item.start || '12:00'}:00`,
-      description: `${item.subject}${item.start ? ` · ${item.start}` : ''}`,
-    })
-  }
-  const choices: Array<{ choice: MarkChoice; label: string }> = [
-    { choice: 'attended', label: 'Attended' },
-    { choice: 'bunked', label: 'Bunked' },
-    { choice: 'cancelled', label: 'Cancelled' },
-  ]
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label={`Mark ${item.subject}`}>
-      {choices.map(({ choice, label }) => {
-        const active = current === MARK_STATUS[choice]
-        const tone =
-          choice === 'attended'
-            ? active
-              ? 'border-transparent bg-[#0a0a0a] text-[#f2efe8]'
-              : mobile
-                ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]'
-                : 'border-white/15 bg-white/[0.04] text-body'
-            : choice === 'bunked'
-              ? active
-                ? 'border-transparent bg-[#e03131] text-[#f2efe8]'
-                : mobile
-                  ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]'
-                  : 'border-white/15 bg-white/[0.04] text-body'
-              : active
-                ? 'border-transparent bg-[#56524a] text-[#f2efe8]'
-                : mobile
-                  ? 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]'
-                  : 'border-white/15 bg-white/[0.04] text-body'
-        return (
-          <button
-            key={choice}
-            type="button"
-            onClick={() => apply(choice)}
-            aria-pressed={active}
-            className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-semibold transition-colors ${tone}`}
-          >
-            {label}
-          </button>
-        )
-      })}
     </div>
   )
 }

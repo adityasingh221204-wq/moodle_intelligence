@@ -7,6 +7,7 @@
     POST /api/login       — log in to lms.sitpune.edu.in, seal the session
     POST /api/logout
     GET  /api/sync        — scrape the live portal, return a snapshot
+    GET  /api/attendance  — last good Moodle attendance saved for this user
     GET  /api/push/key    — VAPID public key, when configured
     GET  /api/alerts      — the notification centre, newest first (Postgres)
     POST /api/alerts      — store the alerts a sync just raised
@@ -23,6 +24,7 @@ import { decryptJson, encryptJson, vaultKey } from './crypto'
 import { login, MoodleError, scrape } from './moodle'
 import { ALERT_LIMIT, createAlerts, loadAlerts, markAlertsRead, parseAlerts } from './alerts'
 import { DatabaseUnavailable } from './db'
+import { isDatabaseUnavailable, loadSavedAttendance, mergeAttendance, saveAttendance } from './attendanceStore'
 import type { Credentials } from './moodle'
 import { BAD_LINK, cachedFeed, cleanCalendarUrl, fetchCalendar, forgetFeed, maskUrl } from './calendar'
 import type { CalendarFeed } from './calendar'
@@ -209,12 +211,61 @@ app.post('/api/logout', (c) => {
   return c.json({ ok: true })
 })
 
+/** Merge a fresh scrape with the saved attendance, then save the result. */
+async function mergeAndSaveAttendance(
+  snapshot: Awaited<ReturnType<typeof scrape>>,
+  username: string,
+  binding: string | undefined,
+): Promise<Awaited<ReturnType<typeof scrape>>> {
+  let saved: { attendance: Awaited<ReturnType<typeof scrape>>['attendance']; fetchedAt: string | null } = {
+    attendance: [],
+    fetchedAt: null,
+  }
+  try {
+    saved = await loadSavedAttendance(username, binding)
+  } catch {
+    // No database yet: the fresh numbers still return with this sync.
+  }
+  const merged = mergeAttendance(saved.attendance, snapshot.attendance)
+  const warnings = snapshot.warnings.slice()
+  if (merged.keptPrevious.length > 0) {
+    warnings.push(
+      `Attendance page had no readable data for ${merged.keptPrevious.join(', ')}; showing the last good numbers.`,
+    )
+  }
+  const next = { ...snapshot, attendance: merged.attendance, warnings }
+  if (next.attendance.length > 0) {
+    await saveAttendance(username, next.attendance, next.fetchedAt, binding).catch(() => undefined)
+  }
+  return next
+}
+
+app.get('/api/attendance', async (c) => {
+  const { credentials } = await readVault(c)
+  if (!credentials) return c.json({ error: 'Sign in to Moodle first.', code: 'unauthenticated' }, 401)
+  try {
+    const saved = await loadSavedAttendance(credentials.username, c.env.DATABASE_URL)
+    return c.json(
+      { attendance: saved.attendance, fetchedAt: saved.fetchedAt, saved: Boolean(saved.fetchedAt) },
+      200,
+      { 'cache-control': 'no-store' },
+    )
+  } catch (error) {
+    if (isDatabaseUnavailable(error)) {
+      return c.json({ attendance: [], fetchedAt: null, saved: false }, 200, { 'cache-control': 'no-store' })
+    }
+    return c.json({ error: 'The attendance store did not answer. Try again in a moment.', code: 'attendance' }, 502, {
+      'cache-control': 'no-store',
+    })
+  }
+})
+
 app.get('/api/sync', async (c) => {
   const { credentials, calendar, key, mode } = await readVault(c)
   if (!credentials) return c.json({ error: 'Sign in to Moodle first.', code: 'unauthenticated' }, 401)
 
   try {
-    const snapshot = await scrape(credentials)
+    const snapshot = await mergeAndSaveAttendance(await scrape(credentials), credentials.username, c.env.DATABASE_URL)
     // Persist refreshed cookies (Moodle rotates MoodleSession silently).
     const refreshed: Credentials = { ...credentials, savedAt: new Date().toISOString() }
     await writeVault(c, key, { credentials: refreshed, calendar })
@@ -223,7 +274,7 @@ app.get('/api/sync', async (c) => {
     if (error instanceof MoodleError && error.code === 'session') {
       try {
         const fresh = await login(credentials.baseUrl, credentials.username, credentials.password)
-        const snapshot = await scrape(fresh)
+        const snapshot = await mergeAndSaveAttendance(await scrape(fresh), fresh.username, c.env.DATABASE_URL)
         await writeVault(c, key, { credentials: fresh, calendar })
         return c.json({ ...snapshot, vault: mode, refreshed: true }, 200, { 'cache-control': 'no-store' })
       } catch (retry) {

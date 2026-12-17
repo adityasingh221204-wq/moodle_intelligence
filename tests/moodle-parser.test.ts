@@ -95,6 +95,7 @@ describe('parseAttendance', () => {
     expect(page.courseId).toBe('12')
     expect(page.courseName).toBe('Data Structures')
     expect(page.sourceUrl).toBe(`${BASE}/mod/attendance/view.php?id=120`)
+    expect(page.available).toBe(true)
     expect(page.officialPercent).toBe(72)
     expect(page.officialAttended).toBe(18)
     expect(page.officialTotal).toBe(25)
@@ -125,6 +126,7 @@ describe('parseAttendance', () => {
     expect(empty.sessions).toEqual([])
     expect(empty.officialPercent).toBeNull()
     expect(empty.officialAttended).toBeNull()
+    expect(empty.available).toBe(false)
   })
 })
 
@@ -243,10 +245,12 @@ describe('scrape with fixture pages', () => {
     ])
     expect(snapshot.warnings).toEqual([])
 
-    expect(snapshot.attendance).toHaveLength(1)
-    expect(snapshot.attendance[0].courseName).toBe('Data Structures')
-    expect(snapshot.attendance[0].officialPercent).toBe(72)
+    expect(snapshot.attendance).toHaveLength(2)
+    expect(snapshot.attendance[0]).toMatchObject({ courseName: 'Data Structures', officialPercent: 72, available: true })
     expect(snapshot.attendance[0].sessions).toHaveLength(5)
+    // Database Systems has no Attendance activity: keep a clean placeholder, not 0%.
+    expect(snapshot.attendance[1]).toMatchObject({ courseName: 'Database Systems', available: false, officialPercent: null })
+    expect(snapshot.attendance[1].sessions).toEqual([])
 
     expect(snapshot.assignments.map((item) => item.id)).toEqual([
       '12:assignment:503',
@@ -266,8 +270,9 @@ describe('scrape with fixture pages', () => {
       'ER diagrams',
     ])
 
-    // One dashboard call, two course pages, one call per module page, and the calendar page.
-    expect(fetchMock).toHaveBeenCalledTimes(8)
+    // One dashboard call, two course pages, the attendance index fallback for the second course,
+    // one call per module page, and the calendar page.
+    expect(fetchMock).toHaveBeenCalledTimes(9)
     expect(snapshot.calendarEvents.map((event) => event.title)).toContain('DBMS Unit Test')
   })
 
@@ -285,7 +290,9 @@ describe('scrape with fixture pages', () => {
     mockFetch({ [`${BASE}/mod/attendance/view.php?id=120`]: respond('Forbidden', 403) })
     const snapshot = await scrape(credentials)
 
-    expect(snapshot.attendance).toEqual([])
+    expect(snapshot.attendance[0]).toMatchObject({ courseName: 'Data Structures', available: false, officialPercent: null })
+    expect(snapshot.attendance[0].sessions).toEqual([])
+    expect(snapshot.attendance).toHaveLength(2)
     expect(snapshot.warnings).toContain('Attendance page unavailable for Data Structures.')
     // The other modules still made it in.
     expect(snapshot.assignments).toHaveLength(4)

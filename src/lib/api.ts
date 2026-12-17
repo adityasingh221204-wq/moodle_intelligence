@@ -1,7 +1,7 @@
 /* Made By Aditya Singh */
 /* Client for the Worker API. Every call carries the encrypted session cookie. */
 
-import type { MoodleSnapshot, SessionState } from '../shared/types'
+import type { CourseAttendance, MoodleSnapshot, SessionState } from '../shared/types'
 import { friendlyApiMessage } from './errors'
 
 export interface SyncResponse extends MoodleSnapshot {
@@ -93,6 +93,10 @@ export const api = {
   logout: () => request<{ ok: true }>('/api/logout', { method: 'POST' }),
 
   sync: () => request<SyncResponse>('/api/sync', { method: 'GET' }),
+
+  /** Last good Moodle attendance saved on the server for this user. */
+  attendance: () =>
+    request<{ attendance: CourseAttendance[]; fetchedAt: string | null; saved: boolean }>('/api/attendance'),
 
   pushKey: () => request<{ key: string | null; enabled: boolean; hint?: string }>('/api/push/key'),
 

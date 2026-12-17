@@ -21,6 +21,8 @@ export interface OfflineFileInput {
   attendance: CourseAttendance[]
   target: number
   studentName?: string | null
+  /** When the Moodle attendance was last synced, shown on the sheet. */
+  syncedAt?: string | null
 }
 
 export interface OfflineFileMeta {
@@ -28,6 +30,8 @@ export interface OfflineFileMeta {
   name: string
   madeAt: string
   signature: string
+  /** Attendance-only data hash, used to auto-refresh the sheet when a sync brings new rows. */
+  dataSignature?: string
   size: number
 }
 
@@ -40,7 +44,7 @@ export const OFFLINE_FILE_ORDER: OfflineFileKind[] = ['timetable', 'week', 'atte
 export const OFFLINE_FILE_LABELS: Record<OfflineFileKind, { title: string; line: string }> = {
   timetable: { title: 'Timetable', line: 'Week grid with rooms and full faculty names' },
   week: { title: 'Week calendar', line: 'Next 7 dated days and skip cost' },
-  attendance: { title: 'Attendance & bunk sheet', line: 'Every subject, safe bunks and recovery' },
+  attendance: { title: 'Attendance & bunk sheet', line: 'Moodle attendance, safe bunks, 75/80 recovery and missed days' },
 }
 
 function hash(value: string): string {
@@ -56,17 +60,24 @@ function dayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
 }
 
-function attendanceSignature(attendance: CourseAttendance[], target: number): string {
+export function attendanceDataSignature(attendance: CourseAttendance[]): string {
   return hash(
-    JSON.stringify({
-      target,
-      courses: attendance.map((course) => ({
+    JSON.stringify(
+      attendance.map((course) => ({
         id: course.courseId,
         name: course.courseName,
-        sessions: course.sessions.map((session) => [session.id, session.date, session.status]),
+        available: course.available,
+        officialPercent: course.officialPercent,
+        officialAttended: course.officialAttended,
+        officialTotal: course.officialTotal,
+        sessions: course.sessions.map((session) => [session.id, session.date, session.time ?? '', session.status, session.points ?? '', session.maxPoints ?? '']),
       })),
-    }),
+    ),
   )
+}
+
+function attendanceSignature(attendance: CourseAttendance[], target: number): string {
+  return hash(JSON.stringify({ attendance: attendanceDataSignature(attendance), target }))
 }
 
 export function fileSignature(kind: OfflineFileKind, input: OfflineFileInput): string {
@@ -124,6 +135,7 @@ export async function buildOfflineFile(kind: OfflineFileKind, input: OfflineFile
       attendance: input.attendance,
       target: input.target,
       studentName: input.studentName,
+      syncedAt: input.syncedAt,
       generatedAt: now,
     })
   }
@@ -132,6 +144,7 @@ export async function buildOfflineFile(kind: OfflineFileKind, input: OfflineFile
     name: fileNameFor(kind, input),
     madeAt: now.toISOString(),
     signature: fileSignature(kind, input),
+    ...(kind === 'attendance' ? { dataSignature: attendanceDataSignature(input.attendance) } : {}),
     size: blob.size,
     blob,
   }

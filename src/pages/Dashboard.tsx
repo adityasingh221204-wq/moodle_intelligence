@@ -15,7 +15,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 
-import type { CourseAttendance, MoodleSnapshot, SessionState, Assignment, SessionStatus } from '../shared/types'
+import type { CourseAttendance, MoodleSnapshot, SessionState, Assignment } from '../shared/types'
 import { formatPercent, statsFor } from '../shared/attendance'
 import { api, ApiError } from '../lib/api'
 import { readCache, writeCache, clearCache } from '../lib/cache'
@@ -75,7 +75,7 @@ import { Ticker } from '../components/zine'
 import { loadClockFormat, saveClockFormat, type ClockFormat } from '../lib/clock'
 import { APP_CREDIT } from '../lib/brand'
 import { BunkPlanner } from '../components/BunkPlanner'
-import { applyMark, mergeManualSessions } from '../lib/marks'
+import { stripManualMarks } from '../lib/marks'
 
 type Tab = 'overview' | 'planner' | 'work' | 'calendar' | 'updates' | 'tools'
 
@@ -102,6 +102,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [cache, setCache] = useState<CachedSnapshot | null>(null)
   const [status, setStatus] = useState<'loading' | 'idle' | 'syncing' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
+  const [syncNote, setSyncNote] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [privacy, setPrivacy] = useState(false)
   const [target, setTarget] = useState(0.8)
@@ -187,13 +188,37 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
     void Promise.all([api.session().catch(() => null), readCache()]).then(([session, cached]) => {
       if (session) setSession(session)
       if (cached) {
-        setCache(cached)
-        cacheRef.current = cached
-        setSnapshot(cached.snapshot)
-        snapshotRef.current = cached.snapshot
-        if (isNativeApp()) void syncScheduledAlerts(cached.snapshot.assignments)
+        // Old v2.4 manual marks are ignored from now on: Moodle is the only source.
+        const clean = stripManualMarks(cached.snapshot)
+        const record = clean === cached.snapshot ? cached : { ...cached, snapshot: clean }
+        setCache(record)
+        cacheRef.current = record
+        setSnapshot(clean)
+        snapshotRef.current = clean
+        if (record !== cached) void writeCache(clean)
+        if (isNativeApp()) void syncScheduledAlerts(clean.assignments)
       }
       setStatus('idle')
+      // Bring in the last good attendance saved on the server, for a new device
+      // or after a restart when the local cache is older than the last sync.
+      if (session?.authenticated) {
+        void api
+          .attendance()
+          .then((saved) => {
+            if (!saved.saved || saved.attendance.length === 0 || !saved.fetchedAt) return
+            const current = cacheRef.current
+            if (!current) return
+            if (Date.parse(saved.fetchedAt) <= Date.parse(current.snapshot.fetchedAt)) return
+            const next = stripManualMarks({ ...current.snapshot, attendance: saved.attendance })
+            const record = { snapshot: next, savedAt: saved.fetchedAt }
+            cacheRef.current = record
+            snapshotRef.current = next
+            setCache(record)
+            setSnapshot(next)
+            void writeCache(next)
+          })
+          .catch(() => undefined)
+      }
     })
     return () => {
       document.removeEventListener('visibilitychange', refreshPermission)
@@ -231,8 +256,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       try {
         const incoming = await api.sync()
         const previous = cacheRef.current?.snapshot ?? snapshotRef.current
-        // Keep the student's own attended / bunked / cancelled marks across syncs.
-        const next = mergeManualSessions(incoming, previous)
+        // Attendance is read-only from Moodle. Old manual marks are dropped.
+        const next = stripManualMarks(incoming)
         const changes = diffSnapshots(previous, next)
         snapshotRef.current = next
         setSnapshot(next)
@@ -240,6 +265,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         cacheRef.current = record
         setCache(record)
         await writeCache(next)
+        setSyncNote(null)
         setStatus('idle')
         // Hand upcoming deadline reminders to the phone OS so they arrive even
         // when the app is closed.
@@ -275,7 +301,13 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         } else if ((failure.status >= 500 || failure.status === 0) && (cacheRef.current || snapshotRef.current)) {
           // Moodle or the gateway is down: keep the saved snapshot on screen
           // and do not cover it with a red error banner.
+          const savedAt = cacheRef.current?.savedAt ?? snapshotRef.current?.fetchedAt ?? null
           setError(null)
+          setSyncNote(
+            savedAt
+              ? `Moodle did not answer just now. Showing the last synced numbers from ${new Date(savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`
+              : 'Moodle did not answer just now. Showing the last synced numbers.',
+          )
           setStatus('idle')
         } else {
           setError(failure.message)
@@ -319,21 +351,6 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       window.removeEventListener('online', onVisible)
     }
   }, [session?.authenticated, runSync, prefs.live])
-
-  const markSession = useCallback(
-    (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => {
-      const current = snapshotRef.current ?? cacheRef.current?.snapshot ?? null
-      if (!current) return
-      const next = applyMark(current, { courseId, status, id: mark.id, date: mark.date, description: mark.description })
-      snapshotRef.current = next
-      setSnapshot(next)
-      const record = { snapshot: next, savedAt: new Date().toISOString() }
-      cacheRef.current = record
-      setCache(record)
-      void writeCache(next)
-    },
-    [],
-  )
 
   function changeTarget(value: number) {
     setTarget(value)
@@ -682,6 +699,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           privacy={privacy}
           unread={unread}
           lastSync={lastSync}
+          syncNote={syncNote}
           offline={offline}
           onSignIn={() => setAuthOpen(true)}
           onSignOut={() => void signOut()}
@@ -689,7 +707,6 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           onPrivacy={() => setPrivacy((value) => !value)}
           onBell={() => setBellOpen(true)}
           onCourse={setCourseModal}
-          onMark={markSession}
           onTarget={changeTarget}
           onClearCache={() => {
             void clearCache()
@@ -965,8 +982,6 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   uploading={timetableUploading}
                   result={timetableResult}
                   clockFormat={clockFormat}
-                  attendance={attendance}
-                  onMark={markSession}
                   onFile={applyTimetableFile}
                   goCalendar={() => setTab('calendar')}
                   goTimetable={() => setTab('tools')}
@@ -987,7 +1002,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                     <span className="mt-1 block text-[14px] font-medium text-ink">
                       You can bunk <span className="private text-[#f2efe8]">{aggregateAttendanceSafe(attendance, target)}</span> more classes at {Math.round(target * 100)}%
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-muted">Recovery steps, cheapest day to skip, and per-class marks.</span>
+                    <span className="mt-0.5 block text-[11px] text-muted">Moodle attendance, recovery to 75% and 80%, days missed and the cheapest day to skip.</span>
                   </span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">open →</span>
                 </button>
@@ -1014,7 +1029,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                 onTargetChange={changeTarget}
                 classes={timetable.classes}
                 batch={timetable.batch}
-                onMark={markSession}
+                lastSync={lastSync}
+                syncNote={syncNote}
                 onOpenTimetable={() => {
                   setTab('tools')
                   window.setTimeout(() => document.getElementById('timetable')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90)

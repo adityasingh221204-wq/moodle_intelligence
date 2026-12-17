@@ -3,7 +3,7 @@
 This guide puts the **same SIT Zine website and the same API** on one Vercel
 project, with a free Neon Postgres database for alerts. No feature is removed:
 `/api/health`, `/api/session`, `/api/login`, `/api/logout`, `/api/sync`,
-`/api/push/key`, `/api/alerts`, `/api/alerts/read` and `/api/calendar/*` all run
+`/api/attendance`, `/api/push/key`, `/api/alerts`, `/api/alerts/read` and `/api/calendar/*` all run
 from `api/index.ts` through the exact same Hono app the Cloudflare Worker uses
 (`src/worker/index.ts`). There is no second copy of any route.
 
@@ -87,8 +87,9 @@ If the copy misses `?sslmode=require`, add it at the end. `src/worker/db.ts` and
 ## Part 2 — Create the alerts table (`db:migrate`)
 
 Run this once from your computer, in the project folder, before or after the
-first deploy. It creates `alerts` and `alerts_read` from
-`db/migrations/001_alerts.sql`.
+first deploy. It creates `alerts` from `db/migrations/001_alerts.sql` and
+`attendance_cache` (the last good Moodle attendance per user) from
+`db/migrations/002_attendance.sql`.
 
 1. Install packages if you have not already: `npm ci`
 2. Create a file named `.env` in the project folder (it is git-ignored). Put
@@ -169,7 +170,7 @@ curl -s https://sit-zine.vercel.app/api/sync
 curl -s -o /dev/null -w "%{http_code}\n" https://sit-zine.vercel.app/version.json
 # 200
 curl -s https://sit-zine.vercel.app/version.json
-# {"version":"2.4.0","build":"...","date":"...","environment":"production"}
+# {"version":"2.5.0","build":"...","date":"...","environment":"production"}
 
 curl -sIL https://sit-zine.vercel.app/downloads/sit-zine.apk | grep -iE '^HTTP|content-length'
 curl -sIL https://sit-zine.vercel.app/downloads/sit-intelligence.apk | grep -iE '^HTTP|content-length'

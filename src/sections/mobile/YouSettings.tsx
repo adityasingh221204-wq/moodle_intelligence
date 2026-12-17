@@ -467,6 +467,7 @@ export function You(props: YouProps) {
             attendance={attendance}
             target={target}
             studentName={name}
+            syncedAt={lastSync}
           />
         </div>
       </Section>

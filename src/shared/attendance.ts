@@ -40,6 +40,14 @@ export function isAttended(status: AttendanceSession['status']): boolean {
   return status === 'present' || status === 'late'
 }
 
+/** True when Moodle gave this course readable attendance rows or a printed percentage. */
+export function hasAttendanceData(course: CourseAttendance): boolean {
+  if (course.available === false) return false
+  if (course.officialPercent !== null && course.officialPercent !== undefined) return true
+  if (course.officialAttended !== null && course.officialAttended !== undefined && course.officialTotal !== null && course.officialTotal !== undefined) return true
+  return course.sessions.some((session) => session.status !== 'unmarked' && !session.id.startsWith('mark:'))
+}
+
 /** Safe bunks: floor((A − t·N) / t), clamped at zero. */
 export function safeBunks(attended: number, total: number, target: number): number {
   if (total <= 0) return 0
@@ -61,6 +69,8 @@ export function statsFor(course: CourseAttendance, target = 0.75): AttendanceSta
   let excused = 0
   let pending = 0
   for (const session of course.sessions) {
+    // Old v2.4 manual marks are ignored: attendance is read-only from Moodle.
+    if (session.id.startsWith('mark:')) continue
     if (session.status === 'present') attended += 1
     else if (session.status === 'late') {
       late += 1
@@ -71,7 +81,7 @@ export function statsFor(course: CourseAttendance, target = 0.75): AttendanceSta
   }
   const total = attended + absent
   const percent = total > 0 ? (attended / total) * 100 : null
-  const officialPercent = course.officialPercent
+  const officialPercent = course.available === false ? null : course.officialPercent
   const delta = percent !== null && officialPercent !== null ? officialPercent - percent : null
   const targetPct = target * 100
 
@@ -121,6 +131,7 @@ export function aggregate(list: CourseAttendance[], target = 0.75): Aggregate {
   let officialWeight = 0
   let withData = 0
   for (const course of list) {
+    if (!hasAttendanceData(course)) continue
     const s = statsFor(course, target)
     if (s.total > 0) withData += 1
     attended += s.attended

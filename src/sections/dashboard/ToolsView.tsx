@@ -200,6 +200,7 @@ export function ToolsView({
             attendance={snapshot?.attendance ?? []}
             target={target}
             studentName={name}
+            syncedAt={lastSync}
           />
         </div>
       </div>
@@ -278,7 +279,7 @@ export function ToolsView({
           Every safe-bunk and recovery figure is recalculated the moment you change this.
         </p>
         <div className="mt-4 flex gap-2">
-          {[0.7, 0.75, 0.8, 0.85].map((value) => (
+          {[0.65, 0.75, 0.8, 0.85].map((value) => (
             <button
               key={value}
               type="button"

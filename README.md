@@ -6,7 +6,7 @@ SIT master timetable workbook. It turns your own semester into one black, bone
 and blood-red zine: live attendance, deadlines, real timetable, calendar,
 notices, files and class reminders on your phone.
 
-> Version **2.4.0** · versionCode **8** · Made By **Aditya Singh** · MIT Licence
+> Version **2.5.0** · versionCode **9** · Made By **Aditya Singh** · MIT Licence
 > Independent student project. Not affiliated with SIT Pune.
 
 ![SIT Zine landing page on desktop](docs/screenshots/landing-desktop.png)
@@ -30,43 +30,49 @@ notices and files, keeps your timetable on your device, and shows it all in an
 ink-zine look.
 
 - **It never writes to Moodle.** It only reads your own pages.
-- **It does not invent numbers.** Attendance, marks and classes come from your
-  portal or from a sheet you uploaded. No samples, no fake percentages.
+- **It does not invent numbers.** Attendance, labs and classes come from your
+  Moodle attendance pages or from a sheet you uploaded. No samples, no fake percentages.
 - **Your timetable stays on your device.** The Excel sheet is parsed in the
   browser and saved in `localStorage`; it is never uploaded to a server.
 
-### New in 2.4 — Bunk Planner and Offline PDFs
+### New in 2.5 — Real Moodle attendance
 
-- **Bunk Planner screen**: turns your marked attendance into a planning tool.
-  Every subject and lab shows attended, held, current %, and the big
-  **"you can bunk N more"** number at your target. Below target, it lists how
-  many classes to attend in a row and the % after each one. Target chips
-  **65 / 75 / 80 / 85%** are saved for the whole app (default 80%).
-- **Week view**: next 7 days for your selected batch, with each day's classes
-  and the % after skipping that whole day. Safe days get the bone/red accent,
-  and the cheapest safe day is marked. Batch labs beat a common class in the
-  same slot, the same rule as Today.
-- **Live class marks**: mark a class **Attended**, **Bunked** or **Cancelled**
-  from Today or the planner. Cancelled is excused and leaves the count. Marks
-  live in the existing cached snapshot, update every number at once, and
-  survive the next Moodle sync.
-- **Navigation**: the phone dock stays at five stops so it is not crowded.
-  Bunk Planner opens from a clear black card on **Today** (phone and desktop)
-  and from the desktop **command palette** (`Ctrl/⌘ K` → Bunk planner).
-- **Offline PDFs**: a small **Files** list inside **YOU > 01 Timetable** (also
-  on the desktop You tab). It makes three real PDFs on the device with jsPDF
-  (loaded lazily, no CDN, no server call): the weekly **Timetable** grid with
-  rooms and full faculty names, the dated **Week calendar**, and the
-  **Attendance & bunk sheet**. View, Share (Web Share on supported phones) or
-  Download; inside the Android shell without file share it falls back to a
-  download. PDFs are saved in IndexedDB and open with no internet. Timetable
-  and week PDFs regenerate when the timetable or batch changes; a
-  **Newer version available** hint appears when marks or target change.
-- Version **2.4.0**, versionCode **8**. The alerts, class reminders, rename,
-  icon, YOU settings, 12/24 clock and both deploy paths are unchanged.
+- **Attendance comes from Moodle, not taps.** The worker reads each course's
+  Attendance activity (`/mod/attendance/view.php?id=...`) and the course page
+  link. It parses the student session table: date, start time, description,
+  status (Present, Absent, Late, Excused), Moodle points and remarks. It also
+  reads Moodle's own summary counts and printed percentage. A course with no
+  readable attendance is marked **“Not on Moodle yet”**, shows no 0%, and stays
+  out of the overall number.
+- **Read-only:** the v2.4 Attended / Bunked / Cancelled buttons are gone from
+  Today and Bunk Planner. Old `mark:` sessions left in a cached snapshot are
+  ignored and stripped on load and sync, so Moodle is the only source.
+- **Server-side history:** a sync saves the merged attendance per user (PRN)
+  in the `attendance_cache` table and returns it with `/api/sync`. The new
+  `GET /api/attendance` returns the last good numbers for that user on any
+  device. If Moodle is down or an attendance page changes shape, the last good
+  course rows stay and the app shows a calm last-synced note, not an error
+  banner. The 22 second sync time limit and request budget are unchanged.
+- **Bunk Planner from Moodle numbers:** per subject and per lab (plus overall)
+  it shows attended / held, current %, the Moodle-printed % when it differs,
+  safe bunks at the saved target, classes to attend in a row for **75%** and
+  **80%**, what can still be bunked at each threshold, and recovery steps with
+  the % after each class. Target chips stay **65 / 75 / 80 / 85%** (default 80%).
+- **Days you missed:** absent, late and excused Moodle sessions grouped by
+  date, newest first, with course, slot time and status.
+- **Timetable matches:** each timetable subject shows the Moodle course it
+  matched (exact name, words, code or initials, with a lab preference).
+  Unmatched subjects say **Not on Moodle yet**. The week-ahead view still
+  marks the cheapest safe day, now calculated from the Moodle numbers.
+- **Offline PDFs:** the **Attendance & bunk sheet** now uses Moodle attendance,
+  the 75% / 80% thresholds and the missed-days list. It refreshes when a sync
+  brings new attendance and shows **Newer version available** when the target
+  changes. Timetable and week PDFs are unchanged.
+- Version **2.5.0**, versionCode **9**. The alerts, class reminders, rename,
+  icon, YOU settings, 12/24 clock, navigation and both deploy paths are unchanged.
 
 Alerts are confirmed working on a real Android phone: the 08:45 reminder fired
-for a 09:00 class. v2.4 does not change the reminder maths or schedule.
+for a 09:00 class. v2.5 does not change the reminder maths or schedule.
 
 ---
 
@@ -74,10 +80,10 @@ for a 09:00 class. v2.4 does not change the reminder maths or schedule.
 
 | Area | What you get |
 | --- | --- |
-| **Attendance** | Portal percentage and marked sessions side by side. Safe-bunk and recovery numbers for every course, from your saved target (65 / 75 / 80 / 85%, default 80%). |
-| **Bunk Planner** | Its own screen from the Today card and the command palette. Safe bunks per subject and lab, recovery steps with the % after each class, 7-day skip planner, per-class attended / bunked / cancelled marks. |
-| **Offline PDFs** | Three device-made PDFs in YOU > 01 Timetable: weekly timetable grid with rooms and faculty names, next 7 dated days, attendance & bunk sheet. Saved on the device; View, Share or Download with no internet. |
-| **Today** | Next class, in-class countdown, rest of the day, tomorrow's first class, Moodle calendar entries, next deadline and next calendar item. Per-class Attended / Bunked / Cancelled marks update attendance live. |
+| **Attendance** | Real Moodle sessions and totals: present, absent, late and excused, attended / held, current % and the Moodle-printed %. Courses with no Moodle attendance say “Not on Moodle yet” and stay out of overall. |
+| **Bunk Planner** | Its own screen from the Today card and the command palette. Safe bunks per subject, per lab and overall, recovery steps for 75% and 80%, days you missed, timetable-to-Moodle matches and the 7-day cheapest-day skip planner, all from Moodle numbers. |
+| **Offline PDFs** | Three device-made PDFs in YOU > 01 Timetable: weekly timetable grid with rooms and faculty names, next 7 dated days, attendance & bunk sheet with Moodle numbers and missed days. Saved on the device; View, Share or Download with no internet. |
+| **Today** | Next class, in-class countdown, rest of the day, tomorrow's first class, Moodle calendar entries, next deadline and next calendar item. Read-only; no manual attendance buttons. |
 | **Timetable** | Upload the real SIT master workbook (`.xlsx`, `.csv`). Any semester sheet, batch labs and tutorials, full faculty names, manual add / edit / delete. |
 | **Calendar** | Month view with Moodle deadlines, weekly timetable classes for your batch and your own events. Export `.ics` or subscribe in Google Calendar. |
 | **Work** | Deadlines sorted by urgency, urgency queue for the next 48 hours, focus room timer, grade-free assignment list. |
@@ -108,8 +114,8 @@ needed to use the app.
 | **Scramble labels** | Mono section labels | `ScrambleLabel` cycles characters on hover / focus, then settles. |
 | **Tilt cards** | Landing stickers, About and timetable cards | `TiltCard` sets CSS 3D rotation from the pointer with a hard red offset shadow. Disabled on touch and reduced motion. |
 | **Bunk Planner week cards** | Bunk Planner screen | Safe days get a red bone accent; the cheapest safe day gets a red badge; target chips recalculate every card and recovery step at once. |
-| **Per-class marks** | Today card and Bunk Planner | Attended / Bunked / Cancelled pills switch a session in the shared snapshot. Every number updates live and the active mark stays highlighted. |
-| **Offline PDF maker** | YOU > 01 Timetable (and desktop You) | Lazy-loads jsPDF only when needed, then saves a real A4 PDF in IndexedDB. View opens a new tab or downloads; Share uses Web Share with a download fallback. |
+| **Moodle target chips** | Bunk Planner, YOU and desktop Tools | 65 / 75 / 80 / 85% target buttons recalculate safe bunks, recovery steps and the 75% / 80% threshold lines at once. |
+| **Offline PDF maker** | YOU > 01 Timetable (and desktop You) | Lazy-loads jsPDF only when needed, then saves a real A4 PDF in IndexedDB. View opens a new tab or downloads; Share uses Web Share with a download fallback. Attendance sheet auto-refreshes when a sync brings new attendance. |
 | **Halftone image hover** | Sticker collage, About | Dot grid shifts and scales on hover. |
 | **Underline draw** | Titles and footer links | Red 2px line draws left to right on hover / focus. |
 | **Torn paper dividers** | Between landing sections | Jagged SVG dividers (`TornDivider`) separate dark and bone bands. |
@@ -158,7 +164,7 @@ notification/calendar config.
 | `/` | Landing page: hero, What is in v2, the path, About, download links |
 | `/app` | Desktop dashboard (`?tab=planner`, `?tab=work`, `?tab=calendar`, `?tab=tools`, `?tab=updates`) |
 | `/m` | Phone app (`?tab=planner`, `?tab=timetable`, `?tab=work`, `?tab=calendar`, `?tab=you`) |
-| `/downloads/sit-zine.apk` | Android APK (v2.4.0) |
+| `/downloads/sit-zine.apk` | Android APK (v2.5.0) |
 | `/downloads/sit-intelligence.apk` | Same APK at the old path, so old links keep working |
 | `/version.json` | Build stamp: `{ version, build, date, environment }` |
 | anything else | Themed 404; 403 / 500 / 503 have their own pages |
@@ -172,7 +178,7 @@ with SPA fallback.
 1. `npm run build`
 2. Deploy the `deploy.json` manifest with Freebuff Sites (or run
    `npx wrangler deploy` in your own Cloudflare account).
-3. Check `/version.json` shows the new `build`, `version: "2.4.0"` and
+3. Check `/version.json` shows the new `build`, `version: "2.5.0"` and
    `environment`, and `/api/health` returns OK.
 
 `SIT_ENV` overrides the `environment` field; it defaults to `production`. The
@@ -204,7 +210,7 @@ cp app/build/outputs/apk/debug/app-debug.apk ../public/downloads/sit-intelligenc
 - App id: `in.edu.sit.intelligence` (kept from v1 so updates install over the
   old app)
 - App label: **SIT Zine**
-- versionName **2.4.0**, versionCode **8** (`android/app/build.gradle`)
+- versionName **2.5.0**, versionCode **9** (`android/app/build.gradle`)
 - Launcher icon: `node scripts/make-android-assets.mjs` writes the new mark at
   all densities, plus the transparent adaptive foreground (mark in the middle
   60%), splash screens, favicons and web icons.
@@ -240,12 +246,14 @@ Where things live on your device (all keys keep the old `sip:` prefix):
 | `sip:profile:v1` | Display name, programme, batch |
 | `sip:target` | Attendance target (`0.65`, `0.75`, `0.8` default, `0.85`) |
 | `sip:clockFormat` | `24` or `12` clock choice (added in 2.3) |
-| IndexedDB `sip-intel` → `snaps` | Last synced Moodle snapshot for offline reading, including your own local class marks |
+| IndexedDB `sip-intel` → `snaps` | Last synced Moodle snapshot for offline reading. Old v2.4 `mark:` sessions are ignored and removed |
 | IndexedDB `sip-intel` → `files` | The three offline PDFs saved on this device |
 
 Server side: the Moodle session cookie is encrypted and stored in Postgres; the
-alert centre is stored in the `alerts` table. Sign out clears the local copy and
-the sealed server session.
+alert centre is stored in the `alerts` table and the last good attendance per
+user (PRN) is stored in `attendance_cache` (`db/migrations/002_attendance.sql`).
+Both `/api/sync` and `GET /api/attendance` return saved attendance. Sign out
+clears the local copy and the sealed server session.
 
 ---
 
@@ -289,7 +297,7 @@ the sealed server session.
 ## Download
 
 - **Live site:** https://moodle-tracker-y6bl0m-preview.freebuff.site
-- **Android APK (v2.4.0):** https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk
+- **Android APK (v2.5.0):** https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk
 - **Old APK link (same file):** https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-intelligence.apk
 - Android 7.0 or newer, about 5 MB. Allow installs from this source when Android
   asks. Installs over v2.3 with the same debug key.
@@ -314,7 +322,8 @@ landing page read the same facts. Bump the version together in
 | v2.1 | Any semester | One Calendar stop, red batch chip, live clock, class reminders 15 min before, any sheet, faculty names. |
 | v2.2 | Alerts that land | Native alert bridge, exact weekly class reminders, calm sync errors, Monday fix. |
 | v2.3 | SIT Zine | New name and hand-drawn calendar-clock icon, grouped YOU settings, 12/24 hour clock, credits, fresh README, MIT licence. |
-| **v2.4** | **Bunk Planner + Offline PDFs** | **Safe-bunk planner screen with recovery steps, cheapest skip day and live marks; three offline PDFs kept on the device and listed in YOU.** |
+| v2.4 | Bunk Planner + Offline PDFs | Safe-bunk planner screen with recovery steps, cheapest skip day and live marks; three offline PDFs kept on the device and listed in YOU. |
+| **v2.5** | **Real Moodle attendance** | **Read-only attendance scraped from Moodle and saved on the server, with missed days, 75% / 80% requirements and a refreshed attendance PDF. Old manual marks are ignored.** |
 
 The same path is shown on the landing page and in the About card.
 
@@ -326,14 +335,16 @@ The same path is shown on the landing page and in the About card.
 npm test
 ```
 
-**153 tests in 13 files** cover attendance maths, calendar and ICS, error pages,
+**166 tests in 14 files** cover attendance maths, calendar and ICS, error pages,
 Moodle parser, notifications (permission mapping, deadline plans, class
 reminders at 08:45 on Android weekday 2), timetable parser, live clock formats,
 version/changelog facts, the v2.3 release (rename, clock format toggle,
 settings sections, watermark headers and required icon files), the v2.4 Bunk
-Planner (safe bunks, recovery steps, target change, batch precedence, cheapest
-day, local marks across sync) and offline PDF generation (real `%PDF-` output,
-lazy jsPDF import, signatures).
+Planner and offline PDFs, and the v2.5 Moodle attendance work: real
+`mod_attendance` HTML parsing (date, time, status, points, summary), per-course
+and overall percentages, excused handling, safe bunks, must-attend for 75% and
+80%, missed-days list, lab-aware matching, unmatched courses and the server
+merge that keeps the last good numbers.
 
 ---
 
@@ -379,8 +390,8 @@ src/lib/version.ts             version, changelog, what's new, v2 ingredients
 src/lib/settings.ts            YOU section structure
 src/lib/clock.ts               clock formats, 12/24 preference, countdowns
 src/lib/timetable.ts           timetable + Excel parser, batch list, faculty names
-src/lib/bunk.ts                Bunk Planner maths: safe bunks, recovery steps, batch precedence, week skip plan
-src/lib/marks.ts               local Attended / Bunked / Cancelled marks inside the cached snapshot
+src/lib/bunk.ts                Bunk Planner maths: safe bunks, 75/80 thresholds, missed days, matching, week skip plan
+src/lib/marks.ts               strips old v2.4 manual marks; attendance is read-only from Moodle now
 src/lib/pdf.ts                 ink-zine PDF sheets with lazy jsPDF: timetable, week, attendance
 src/lib/offlineFiles.ts        IndexedDB PDF storage, signatures, View and Share/Download
 src/components/BunkPlanner.tsx Bunk Planner screen (phone and desktop)
@@ -395,14 +406,15 @@ src/pages/Dashboard.tsx        shared state and both shells (/app and /m)
 src/sections/mobile/MobileDeck.tsx  phone tabs, dock, Today/Timetable/Work/Calendar
 src/sections/mobile/YouSettings.tsx phone YOU settings in five sections, with Offline PDFs in 01 Timetable
 src/sections/dashboard/        AttendanceView, WorkView, UpdatesView, ToolsView
-src/worker/index.ts            Hono API (session, sync, alerts, calendar)
+src/worker/index.ts            Hono API (session, sync, attendance, alerts, calendar)
+src/worker/attendanceStore.ts  server-side saved attendance per user and last-good merge
 scripts/brand-icon.mjs         vector SIT Zine mark (calendar + clock)
 scripts/make-android-assets.mjs icons, favicons, Android launcher and splash
-android/                       Capacitor shell (SIT Zine 2.4.0 / 8)
-tests/                         153 tests in 13 files
+android/                       Capacitor shell (SIT Zine 2.5.0 / 9)
+tests/                         166 tests in 14 files
 ```
 
-## Not in v2.4
+## Not in v2.5
 
 The home widget, FCM push alerts, a grade sheet and server-side PDF downloads
 are not built. Realtime alerts and class reminders use the on-device

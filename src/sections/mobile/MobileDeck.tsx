@@ -19,8 +19,8 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 
-import type { Assignment, CourseAttendance, MoodleSnapshot, SessionState, SessionStatus } from '../../shared/types'
-import { aggregate, formatPercent, statsFor, thresholdLabel } from '../../shared/attendance'
+import type { Assignment, CourseAttendance, MoodleSnapshot, SessionState } from '../../shared/types'
+import { aggregate, formatPercent, hasAttendanceData, statsFor, thresholdLabel } from '../../shared/attendance'
 import type { AttendanceStats } from '../../shared/attendance'
 import type { CalendarEventDto, CalendarFeedResponse } from '../../lib/api'
 import type { Prefs } from '../../lib/diff'
@@ -63,6 +63,7 @@ export interface MobileDeckProps {
   privacy: boolean
   unread: number
   lastSync: string | null
+  syncNote?: string | null
   offline: boolean
   onSignIn: () => void
   onSignOut: () => void
@@ -70,7 +71,6 @@ export interface MobileDeckProps {
   onPrivacy: () => void
   onBell: () => void
   onCourse: (course: CourseAttendance) => void
-  onMark: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
   onTarget: (value: number) => void
   onClearCache: () => void
   onAndroid: () => void
@@ -233,11 +233,11 @@ export function MobileDeck(props: MobileDeckProps) {
                 courses={courses}
                 target={target}
                 lastSync={props.lastSync}
+                syncNote={props.syncNote}
                 offline={props.offline}
                 error={props.error}
                 onSignIn={props.onSignIn}
                 onCourse={props.onCourse}
-                onMark={props.onMark}
                 onSync={props.onSync}
                 onRetry={props.onRetry}
                 onFocus={props.onFocus}
@@ -261,7 +261,8 @@ export function MobileDeck(props: MobileDeckProps) {
                 onTargetChange={props.onTarget}
                 classes={props.timetablePanel.store.classes}
                 batch={props.timetablePanel.store.batch}
-                onMark={props.onMark}
+                lastSync={props.lastSync}
+                syncNote={props.syncNote}
                 onOpenTimetable={() => {
                   setTab('timetable')
                   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -383,11 +384,11 @@ function Home({
   courses,
   target,
   lastSync,
+  syncNote,
   offline,
   error,
   onSignIn,
   onCourse,
-  onMark,
   onSync,
   onRetry,
   onFocus,
@@ -405,11 +406,11 @@ function Home({
   courses: { course: CourseAttendance; stats: AttendanceStats }[]
   target: number
   lastSync: string | null
+  syncNote?: string | null
   offline: boolean
   error: string | null
   onSignIn: () => void
   onCourse: (course: CourseAttendance) => void
-  onMark?: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
   onSync: () => void
   onRetry: () => void
   onFocus: (assignment: Assignment) => void
@@ -516,6 +517,13 @@ function Home({
         </button>
       ) : null}
 
+      {syncNote ? (
+        <div className="flex items-start gap-2 rounded-[18px] bg-[#e9e5dc] px-4 py-3 text-[12px] leading-snug text-[#56524a]">
+          <RefreshCw className="mt-0.5 size-3.5 shrink-0" />
+          <span>{syncNote}</span>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="flex items-center gap-2 rounded-[18px] bg-[#f3d9d6] px-4 py-3 text-[12.5px] text-[#e03131]">
           <TriangleAlert className="size-4 shrink-0" />
@@ -536,8 +544,6 @@ function Home({
         onFile={timetablePanel.onFile}
         goCalendar={goCalendar}
         goTimetable={goYou}
-        attendance={data.attendance}
-        onMark={onMark}
       />
 
       <button
@@ -553,7 +559,7 @@ function Home({
           <span className="mt-1 block text-[14px] font-semibold leading-snug">
             You can bunk <span className="private text-[#e03131]">{totals.safeBunks}</span> more · see the cheapest day to skip
           </span>
-          <span className="mt-0.5 block text-[11px] text-white/60">Recovery steps, week view and today&apos;s marks</span>
+          <span className="mt-0.5 block text-[11px] text-white/60">Moodle attendance, recovery to 75% and 80%, days missed and week view</span>
         </span>
         <ArrowRight className="size-4 shrink-0 text-[#e03131]" />
       </button>
@@ -573,8 +579,8 @@ function Home({
           <span className="mb-2 font-display text-[26px] leading-none text-[#e03131]/80">%</span>
         </div>
         <p className="mt-1 text-[12.5px] text-white/60">
-          {totals.attended} of {totals.total} marked classes
-          {totals.officialPercent !== null ? ` · portal says ${formatPercent(totals.officialPercent)}` : ''}
+          {totals.total > 0 ? `${totals.attended} of ${totals.total} held classes, scraped from Moodle` : 'No Moodle attendance yet'}
+          {totals.officialPercent !== null ? ` · Moodle says ${formatPercent(totals.officialPercent)}` : ''}
         </p>
 
         <div className="mt-4 flex flex-wrap gap-[5px]" aria-hidden>
@@ -624,7 +630,8 @@ function Home({
       ) : (
         <div className="space-y-2.5">
           {courses.map(({ course, stats }) => {
-            const t = toneFor(stats.percent, target)
+            const hasData = hasAttendanceData(course)
+            const t = toneFor(hasData ? stats.percent : null, target)
             return (
               <button
                 key={course.courseId}
@@ -636,30 +643,33 @@ function Home({
                   <div className="min-w-0 flex-1">
                     <p className={cx('truncate text-[14.5px] font-semibold leading-snug', ink)}>{course.courseName}</p>
                     <p className={cx('mt-0.5 text-[11.5px]', soft)}>
-                      {stats.attended}/{stats.total} attended
-                      {stats.pending > 0 ? ` · ${stats.pending} unmarked` : ''}
+                      {hasData ? `${stats.attended}/${stats.total} attended` : 'Not on Moodle yet · left out of overall'}
+                      {hasData && stats.pending > 0 ? ` · ${stats.pending} unmarked` : ''}
+                      {hasData && stats.excused > 0 ? ` · ${stats.excused} excused` : ''}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-[20px] font-semibold leading-none private" style={{ color: t.text }}>
-                      {formatPercent(stats.percent, 0)}
+                      {hasData ? formatPercent(stats.percent, 0) : '—'}
                     </p>
                     <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[10.5px] font-semibold', t.chip)}>
-                      {t.label}
+                      {hasData ? t.label : 'No Moodle data'}
                     </span>
                   </div>
                 </div>
                 <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#d0cabd]">
                   <div
                     className="h-full rounded-full"
-                    style={{ width: `${Math.min(100, stats.percent ?? 0)}%`, background: t.bar }}
+                    style={{ width: `${Math.min(100, hasData ? (stats.percent ?? 0) : 0)}%`, background: t.bar }}
                   />
                 </div>
                 <div className={cx('mt-2 flex items-center justify-between text-[11.5px]', soft)}>
                   <span>
-                    {stats.safeBunks > 0
-                      ? `Can miss ${stats.safeBunks}`
-                      : `Attend ${stats.mustAttend} to recover`}
+                    {!hasData
+                      ? 'No readable Moodle attendance for this course'
+                      : stats.safeBunks > 0
+                        ? `Can miss ${stats.safeBunks}`
+                        : `Attend ${stats.mustAttend} to recover`}
                   </span>
                   <ArrowUpRight className="size-3.5" />
                 </div>

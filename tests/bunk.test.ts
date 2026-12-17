@@ -7,13 +7,17 @@ import {
   batchStrength,
   courseForSubject,
   markCheapestDay,
+  matchCourse,
+  missedDays,
   plannedClassesForDay,
   plannerCourses,
   recoverySteps,
   skipEffect,
+  subjectMatches,
+  thresholdRequirements,
   weekPlan,
 } from '../src/lib/bunk'
-import { applyMark, mergeManualSessions } from '../src/lib/marks'
+import { isLocalMark, stripManualMarks } from '../src/lib/marks'
 import type { CourseAttendance, MoodleSnapshot } from '../src/shared/types'
 import type { TimetableClass } from '../src/lib/timetable'
 
@@ -92,7 +96,7 @@ describe('bunk planner maths', () => {
     const steps = recoverySteps(9, 12, 0.85)
     expect(steps).toHaveLength(8)
     expect(steps[steps.length - 1]).toMatchObject({ attended: 17, total: 20, reached: true })
-    expect(Object.keys(plannerCourses([c], 0.8)[0])).toEqual(['course', 'stats', 'recovery'])
+    expect(Object.keys(plannerCourses([c], 0.8)[0])).toEqual(['course', 'stats', 'recovery', 'thresholds', 'hasData'])
     expect(plannerCourses([c], 0.75)[0].recovery).toEqual([])
     expect(plannerCourses([course('d', 'Course D', 7, 3)], 0.8)[0].recovery).toHaveLength(5)
   })
@@ -164,38 +168,84 @@ describe('bunk planner maths', () => {
   })
 })
 
-describe('local class marks use the existing snapshot store', () => {
-  it('updates the course stats live and survives the next Moodle sync', () => {
-    const base = snapshot([course('a', 'Course A', 8, 2)])
-    const marked = applyMark(base, {
-      courseId: 'a',
-      status: 'excused',
-      id: 'mark:a:2026-12-17',
-      date: '2026-12-17T09:00:00',
-      description: 'Course A · 09:00',
-    })
-    const stats = statsFor(marked.attendance[0], 0.8)
-    // Excused is removed from the denominator: 8/10 stays 80% and does not hurt.
-    expect(stats.attended).toBe(8)
-    expect(stats.total).toBe(10)
-    expect(stats.excused).toBe(1)
+describe('75% and 80% thresholds', () => {
+  it('shows how many classes in a row are needed for each threshold when below', () => {
+    // 7/10 = 70%: 75% needs 2 (9/12), 80% needs 5 (12/15).
+    const reqs = thresholdRequirements(7, 10)
+    expect(reqs.map((item) => item.threshold)).toEqual([0.75, 0.8])
+    expect(reqs[0]).toMatchObject({ below: true, mustAttend: 2, safeBunks: 0 })
+    expect(reqs[1]).toMatchObject({ below: true, mustAttend: 5, safeBunks: 0 })
+  })
 
-    const bunked = applyMark(marked, {
-      courseId: 'a',
-      status: 'absent',
-      id: 'mark:a:2026-12-17',
-      date: '2026-12-17T09:00:00',
-      description: 'Course A · 09:00',
-    })
-    const afterBunk = statsFor(bunked.attendance[0], 0.8)
-    expect(afterBunk.total).toBe(11)
-    expect(afterBunk.percent).toBeCloseTo((8 / 11) * 100, 5)
-    expect(afterBunk.mustAttend).toBe(4)
+  it('shows safe bunks at each threshold when above', () => {
+    // 16/20 = 80%: at 80% no bunk; at 75% can miss 1 (16/21 = 76.2).
+    const reqs = thresholdRequirements(16, 20)
+    expect(reqs[0]).toMatchObject({ below: false, mustAttend: 0, safeBunks: 1 })
+    expect(reqs[1]).toMatchObject({ below: false, mustAttend: 0, safeBunks: 0 })
+    expect(thresholdRequirements(0, 0).every((item) => item.percent === null && item.mustAttend === 0)).toBe(true)
+  })
+})
 
-    const fresh = snapshot([course('a', 'Course A', 9, 1)])
-    const merged = mergeManualSessions(fresh, bunked)
-    expect(merged.attendance[0].sessions.some((session) => session.id === 'mark:a:2026-12-17')).toBe(true)
-    expect(merged.attendance[0].sessions).toHaveLength(11)
-    expect(mergeManualSessions(fresh, null)).toBe(fresh)
+describe('missed days and matches', () => {
+  it('groups absent, late and excused sessions by date, newest first, with slot time', () => {
+    const list: CourseAttendance[] = [
+      {
+        courseId: 'phy',
+        courseName: 'Physics',
+        officialPercent: null,
+        officialAttended: null,
+        officialTotal: null,
+        sourceUrl: null,
+        available: true,
+        sessions: [
+          { id: 'a', date: new Date(2026, 11, 1, 9, 0).toISOString(), time: '09:00', description: 'Lecture', status: 'absent' },
+          { id: 'b', date: new Date(2026, 11, 3, 11, 0).toISOString(), time: '11:00', description: 'Lab', status: 'late' },
+          { id: 'c', date: new Date(2026, 11, 2, 10, 0).toISOString(), time: '10:00', description: 'Lecture', status: 'excused' },
+          { id: 'd', date: new Date(2026, 11, 4, 9, 0).toISOString(), time: '09:00', description: 'Lecture', status: 'present' },
+        ],
+      },
+    ]
+    const days = missedDays(list)
+    expect(days.map((day) => day.key)).toEqual(['2026-12-03', '2026-12-02', '2026-12-01'])
+    expect(days[0].entries[0]).toMatchObject({ courseName: 'Physics', time: '11:00', status: 'late' })
+    expect(days[1].entries[0].status).toBe('excused')
+    expect(days[2].entries[0].status).toBe('absent')
+  })
+
+  it('prefers a Moodle lab course for a lab subject and reports unmatched subjects', () => {
+    const theory = course('phy', 'Physics', 8, 2)
+    const lab: CourseAttendance = { ...course('phl', 'Physics Laboratory', 15, 5), available: true }
+    expect(matchCourse('Physics Lab', [theory, lab])?.course.courseId).toBe('phl')
+    expect(matchCourse('Physics', [theory, lab])?.course.courseId).toBe('phy')
+    expect(matchCourse('Unknown Subject', [theory, lab])).toBeNull()
+    const classes = [
+      cls({ id: 'p', day: 0, subject: 'Physics', start: '09:00' }),
+      cls({ id: 'pl', day: 1, subject: 'Physics Lab', start: '09:00' }),
+      cls({ id: 'u', day: 2, subject: 'Unknown Subject', start: '09:00' }),
+    ]
+    const matches = subjectMatches(classes, 'A1', [theory, lab])
+    expect(matches.find((entry) => entry.subject === 'Physics')?.match?.reason).toContain('name')
+    expect(matches.find((entry) => entry.subject === 'Physics Lab')?.match?.course.courseId).toBe('phl')
+    expect(matches.find((entry) => entry.subject === 'Unknown Subject')?.match).toBeNull()
+  })
+})
+
+describe('old manual marks are ignored and removed', () => {
+  it('drops mark: sessions from a cached snapshot and from stats', () => {
+    const base = snapshot([
+      {
+        ...course('a', 'Course A', 8, 2),
+        sessions: [
+          ...course('a', 'Course A', 8, 2).sessions,
+          { id: 'mark:a:2026-12-17', date: '2026-12-17T09:00:00', description: 'Old tap', status: 'absent' },
+        ],
+      },
+    ])
+    expect(isLocalMark(base.attendance[0].sessions[10])).toBe(true)
+    expect(statsFor(base.attendance[0], 0.8).total).toBe(10)
+    const clean = stripManualMarks(base)
+    expect(clean.attendance[0].sessions).toHaveLength(10)
+    expect(clean).not.toBe(base)
+    expect(stripManualMarks(clean)).toBe(clean)
   })
 })

@@ -9,8 +9,14 @@ export interface AttendanceSession {
   id: string
   /** ISO date-time (or date only) as reported by Moodle. */
   date: string
+  /** Start time as HH:MM (24 hour), when Moodle prints one. */
+  time?: string | null
   description: string
   status: SessionStatus
+  /** Moodle points for this session (for example 2 / 2, 1 / 2). */
+  points?: number | null
+  maxPoints?: number | null
+  remarks?: string | null
 }
 
 export interface CourseAttendance {
@@ -19,11 +25,15 @@ export interface CourseAttendance {
   sessions: AttendanceSession[]
   /** The percentage the attendance plugin prints, if it prints one. */
   officialPercent: number | null
-  /** Plugin summary counts, when shown. */
+  /** Plugin summary points/counts, when shown. */
   officialAttended: number | null
   officialTotal: number | null
   /** Link to the attendance page, for deep links. */
   sourceUrl: string | null
+  /** False when Moodle has no readable attendance activity for this course. */
+  available?: boolean
+  /** Name of the Moodle attendance activity, when printed. */
+  moodleName?: string | null
 }
 
 export type SubmissionStatus =

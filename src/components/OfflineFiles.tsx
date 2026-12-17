@@ -7,6 +7,7 @@ import { cx } from '../lib/cx'
 import {
   OFFLINE_FILE_LABELS,
   OFFLINE_FILE_ORDER,
+  attendanceDataSignature,
   canShareFiles,
   fileSignature,
   formatMadeAt,
@@ -35,6 +36,7 @@ export function OfflineFiles(props: OfflineFilesProps) {
   inputRef.current = props
   const busyRef = useRef(false)
   const autoTimetableRef = useRef<string | null>(null)
+  const autoAttendanceRef = useRef<string | null>(null)
 
   const signatures = useMemo(() => {
     const input: OfflineFileInput = {
@@ -49,6 +51,7 @@ export function OfflineFiles(props: OfflineFilesProps) {
       timetable: fileSignature('timetable', input),
       week: fileSignature('week', input),
       attendance: fileSignature('attendance', input),
+      attendanceData: attendanceDataSignature(props.attendance),
     }
   }, [props.classes, props.batch, props.sheetName, props.attendance, props.target, props.studentName])
 
@@ -102,6 +105,18 @@ export function OfflineFiles(props: OfflineFilesProps) {
       if (metas.week) await generate('week')
     })()
   }, [signatures.timetable, metas.timetable, metas.week, loading, generate])
+
+  // A sync that brings new Moodle attendance refreshes the saved sheet at once.
+  // A target change alone leaves the sheet stale and shows "Newer version available".
+  useEffect(() => {
+    if (loading || busyRef.current) return
+    const saved = metas.attendance
+    if (!saved || !saved.dataSignature) return
+    if (saved.dataSignature === signatures.attendanceData) return
+    if (autoAttendanceRef.current === signatures.attendanceData) return
+    autoAttendanceRef.current = signatures.attendanceData
+    void generate('attendance')
+  }, [signatures.attendanceData, metas.attendance, loading, generate])
 
   const [shareLabel] = useState(() => (canShareFiles() ? 'Share' : 'Download'))
 

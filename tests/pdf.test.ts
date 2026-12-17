@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { generateAttendancePdf, generateTimetablePdf, generateWeekPdf } from '../src/lib/pdf'
-import { buildOfflineFile, fileNameFor, fileSignature, type OfflineFileInput } from '../src/lib/offlineFiles'
+import { attendanceDataSignature, buildOfflineFile, fileNameFor, fileSignature, type OfflineFileInput } from '../src/lib/offlineFiles'
 import type { CourseAttendance } from '../src/shared/types'
 import type { TimetableClass } from '../src/lib/timetable'
 
@@ -68,6 +68,7 @@ const input: OfflineFileInput = {
   attendance,
   target: 0.8,
   studentName: 'Aditya Singh',
+  syncedAt: '2026-12-17T06:30:00.000Z',
 }
 
 async function bytesOf(blob: Blob): Promise<Uint8Array> {
@@ -93,10 +94,19 @@ describe('offline PDF generation', () => {
     expect(week.size).toBeGreaterThan(1500)
     expect(headerText(await bytesOf(week))).toContain('%PDF-')
 
-    const sheet = await generateAttendancePdf({ attendance, target: 0.8, studentName: 'Aditya Singh', generatedAt })
+    const sheet = await generateAttendancePdf({ attendance, target: 0.8, studentName: 'Aditya Singh', syncedAt: input.syncedAt, generatedAt })
     expect(sheet.type).toBe('application/pdf')
-    expect(sheet.size).toBeGreaterThan(1500)
+    expect(sheet.size).toBeGreaterThan(1800)
     expect(headerText(await bytesOf(sheet))).toContain('%PDF-')
+
+    // A sheet with missed days and a course not on Moodle still makes a valid PDF.
+    const withMissed = await generateAttendancePdf({
+      attendance: [...attendance, { ...attendance[0], courseId: 'missing', courseName: 'Maths', sessions: [], officialPercent: null, officialAttended: null, officialTotal: null, available: false }],
+      target: 0.8,
+      syncedAt: input.syncedAt,
+      generatedAt,
+    })
+    expect(headerText(await bytesOf(withMissed))).toContain('%PDF-')
 
     // Empty states still make a small valid PDF instead of throwing.
     const empty = await generateAttendancePdf({ attendance: [], target: 0.8, generatedAt })
@@ -112,6 +122,9 @@ describe('offline PDF generation', () => {
     expect(record.blob.type).toBe('application/pdf')
     expect(record.size).toBeGreaterThan(1500)
     expect(record.signature).toBe(fileSignature('attendance', input))
+    expect(record.dataSignature).toBe(attendanceDataSignature(input.attendance))
+    expect(attendanceDataSignature(input.attendance)).toBe(attendanceDataSignature([...input.attendance]))
+    expect(attendanceDataSignature(input.attendance)).not.toBe(attendanceDataSignature([]))
 
     expect(fileNameFor('timetable', input)).toBe('SIT-Zine-Timetable-A1.pdf')
     expect(fileSignature('timetable', input)).not.toBe(fileSignature('timetable', { ...input, batch: 'B' }))
@@ -134,6 +147,8 @@ describe('offline PDF generation', () => {
     for (const file of [
       'src/lib/bunk.ts',
       'src/lib/marks.ts',
+      'src/worker/attendanceStore.ts',
+      'tests/attendance-moodle.test.ts',
       'src/lib/pdf.ts',
       'src/lib/offlineFiles.ts',
       'src/components/BunkPlanner.tsx',
