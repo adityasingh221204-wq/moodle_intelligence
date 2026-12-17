@@ -1,3 +1,4 @@
+# retry after relay refresh
 name: Apply v2.3 SIT Zine relay
 on:
   push:
