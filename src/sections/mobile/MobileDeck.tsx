@@ -19,7 +19,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 
-import type { Assignment, CourseAttendance, MoodleSnapshot, SessionState } from '../../shared/types'
+import type { Assignment, CourseAttendance, MoodleSnapshot, SessionState, SessionStatus } from '../../shared/types'
 import { aggregate, formatPercent, statsFor, thresholdLabel } from '../../shared/attendance'
 import type { AttendanceStats } from '../../shared/attendance'
 import type { CalendarEventDto, CalendarFeedResponse } from '../../lib/api'
@@ -38,6 +38,7 @@ import { LiveClock } from '../../components/LiveClock'
 import { You } from './YouSettings'
 import type { ClockFormat } from '../../lib/clock'
 import { MobileDock, NextClassChip, type AccessKey } from '../../components/AccessBar'
+import { BunkPlanner } from '../../components/BunkPlanner'
 
 /*
   The phone app screen. Deliberately not the website: paper surfaces, chunky
@@ -45,11 +46,11 @@ import { MobileDock, NextClassChip, type AccessKey } from '../../components/Acce
   deck. Same live data, same Worker API, different shape for a thumb.
 */
 
-type Tab = 'home' | 'timetable' | 'work' | 'calendar' | 'updates' | 'you'
+type Tab = 'home' | 'planner' | 'timetable' | 'work' | 'calendar' | 'updates' | 'you'
 
 function initialMobileTab(): Tab {
   const raw = new URLSearchParams(window.location.search).get('tab')
-  if (raw === 'timetable' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'you') return raw
+  if (raw === 'planner' || raw === 'timetable' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'you') return raw
   return 'home'
 }
 
@@ -69,6 +70,7 @@ export interface MobileDeckProps {
   onPrivacy: () => void
   onBell: () => void
   onCourse: (course: CourseAttendance) => void
+  onMark: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
   onTarget: (value: number) => void
   onClearCache: () => void
   onAndroid: () => void
@@ -144,7 +146,9 @@ export function MobileDeck(props: MobileDeckProps) {
   const dockActive: AccessKey | null =
     tab === 'home'
       ? 'today'
-      : tab === 'timetable'
+      : tab === 'planner'
+        ? null
+        : tab === 'timetable'
         ? 'timetable'
         : tab === 'work'
           ? 'work'
@@ -233,6 +237,7 @@ export function MobileDeck(props: MobileDeckProps) {
                 error={props.error}
                 onSignIn={props.onSignIn}
                 onCourse={props.onCourse}
+                onMark={props.onMark}
                 onSync={props.onSync}
                 onRetry={props.onRetry}
                 onFocus={props.onFocus}
@@ -241,6 +246,33 @@ export function MobileDeck(props: MobileDeckProps) {
                 goCalendar={() => setTab('calendar')}
                 timetablePanel={props.timetablePanel}
                 goYou={() => setTab('you')}
+                goPlanner={() => {
+                  setTab('planner')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
+            ) : null}
+
+            {tab === 'planner' ? (
+              <BunkPlanner
+                mobile
+                attendance={attendance}
+                target={target}
+                onTargetChange={props.onTarget}
+                classes={props.timetablePanel.store.classes}
+                batch={props.timetablePanel.store.batch}
+                onMark={props.onMark}
+                onOpenTimetable={() => {
+                  setTab('timetable')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                onSync={props.onSync}
+                onBack={() => {
+                  setTab('home')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                loading={status === 'loading'}
+                studentName={displayNameOf(props.profile, session)}
               />
             ) : null}
 
@@ -291,6 +323,7 @@ export function MobileDeck(props: MobileDeckProps) {
             {tab === 'you' ? (
               <You
                 session={session}
+                attendance={attendance}
                 target={target}
                 onTarget={props.onTarget}
                 privacy={privacy}
@@ -354,6 +387,7 @@ function Home({
   error,
   onSignIn,
   onCourse,
+  onMark,
   onSync,
   onRetry,
   onFocus,
@@ -362,6 +396,7 @@ function Home({
   goCalendar,
   timetablePanel,
   goYou,
+  goPlanner,
 }: {
   signedIn: boolean
   loading: boolean
@@ -374,6 +409,7 @@ function Home({
   error: string | null
   onSignIn: () => void
   onCourse: (course: CourseAttendance) => void
+  onMark?: (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => void
   onSync: () => void
   onRetry: () => void
   onFocus: (assignment: Assignment) => void
@@ -382,6 +418,7 @@ function Home({
   goCalendar: () => void
   timetablePanel: TimetablePanelProps
   goYou: () => void
+  goPlanner: () => void
 }) {
   if (loading) {
     return (
@@ -499,7 +536,27 @@ function Home({
         onFile={timetablePanel.onFile}
         goCalendar={goCalendar}
         goTimetable={goYou}
+        attendance={data.attendance}
+        onMark={onMark}
       />
+
+      <button
+        type="button"
+        onClick={goPlanner}
+        className="flex w-full items-center gap-3 rounded-[22px] border-2 border-[#0a0a0a] bg-[#0a0a0a] p-4 text-left text-[#f2efe8] shadow-[4px_4px_0_#e03131] active:scale-[0.995]"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e03131] text-[#0a0a0a]">
+          <CalendarDays className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#e03131]">Bunk Planner</span>
+          <span className="mt-1 block text-[14px] font-semibold leading-snug">
+            You can bunk <span className="private text-[#e03131]">{totals.safeBunks}</span> more · see the cheapest day to skip
+          </span>
+          <span className="mt-0.5 block text-[11px] text-white/60">Recovery steps, week view and today&apos;s marks</span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-[#e03131]" />
+      </button>
 
       <section className="relative overflow-hidden rounded-[30px] bg-[#0a0a0a] p-5 text-white">
         <div className="flex items-start justify-between">

@@ -58,7 +58,7 @@ function splash(width, height) {
         font-family="${FONT}" font-size="${text * 1.55}" letter-spacing="${text * 0.04}"
         fill="${PAPER}">SIT ZINE</text>
   <text x="${cx}" y="${cy + tile * 0.48 + text * 1.5}" text-anchor="middle"
-        font-family="${BODY}" font-size="${text * 0.58}" letter-spacing="${text * 0.08}" fill="${SPLASH_RED}">INK EDITION / V2.3</text>
+        font-family="${BODY}" font-size="${text * 0.58}" letter-spacing="${text * 0.08}" fill="${SPLASH_RED}">INK EDITION / V2.4</text>
 </svg>`
 }
 

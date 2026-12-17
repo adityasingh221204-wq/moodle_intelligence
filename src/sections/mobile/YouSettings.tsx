@@ -32,7 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import type { SessionState } from '../../shared/types'
+import type { CourseAttendance, SessionState } from '../../shared/types'
 import type { CalendarFeedResponse } from '../../lib/api'
 import type { Prefs } from '../../lib/diff'
 import type { Profile } from '../../lib/profile'
@@ -51,6 +51,7 @@ import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { CalendarSync } from '../../components/CalendarSync'
 import { MoodleHub } from '../../components/MoodleHub'
 import { AboutCard } from '../../components/AboutCard'
+import { OfflineFiles } from '../../components/OfflineFiles'
 
 const card = 'rounded-[26px] border border-[#0a0a0a] bg-white'
 const ink = 'text-[#0a0a0a]'
@@ -58,6 +59,7 @@ const soft = 'text-[#56524a]'
 
 export interface YouProps {
   session: (SessionState & { vault: 'secret' | 'fallback' }) | null
+  attendance: CourseAttendance[]
   target: number
   onTarget: (value: number) => void
   privacy: boolean
@@ -263,6 +265,7 @@ export function Switch({
 export function You(props: YouProps) {
   const {
     session,
+    attendance,
     target,
     onTarget,
     privacy,
@@ -455,6 +458,17 @@ export function You(props: YouProps) {
             Open full timetable and edit classes <ArrowRight className="size-3.5" />
           </button>
         </div>
+        <div className="border-t border-[#e4dfd4] p-4">
+          <OfflineFiles
+            mobile
+            classes={store.classes}
+            batch={chosenBatch}
+            sheetName={store.sheetName}
+            attendance={attendance}
+            target={target}
+            studentName={name}
+          />
+        </div>
       </Section>
 
       {/* 02 alerts */}
@@ -589,7 +603,7 @@ export function You(props: YouProps) {
         <p className={cx('text-[13px] font-semibold', ink)}>Attendance target</p>
         <p className={cx('mt-0.5 text-[11.5px]', soft)}>Used for every safe-bunk and recovery number.</p>
         <div className="mt-3 grid grid-cols-4 gap-2">
-          {[0.7, 0.75, 0.8, 0.85].map((value) => (
+          {[0.65, 0.75, 0.8, 0.85].map((value) => (
             <button
               key={value}
               type="button"

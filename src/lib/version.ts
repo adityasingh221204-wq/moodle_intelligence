@@ -4,9 +4,9 @@
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "You" read from here.
 */
-export const APP_VERSION = '2.3.0'
-export const APP_VERSION_LABEL = 'v2.3'
-export const APP_VERSION_CODE = 7
+export const APP_VERSION = '2.4.0'
+export const APP_VERSION_LABEL = 'v2.4'
+export const APP_VERSION_CODE = 8
 
 export interface ReleaseNote {
   version: string
@@ -59,16 +59,22 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'SIT Zine',
     line: 'New name and hand-drawn calendar-clock icon, grouped You settings, 12/24 clock and credits.',
   },
+  {
+    version: '2.4.0',
+    label: 'v2.4',
+    title: 'Plan bunks, keep PDFs',
+    line: 'Bunk Planner screen with safe bunks, recovery steps and cheapest day; offline PDF files in YOU.',
+  },
 ]
 
 /* "What's new" for the current release, shown in YOU > App and version. */
 export const WHATS_NEW: string[] = [
-  'New name: SIT Intelligence is now SIT Zine. Old links, saved data and the Android package id still work.',
-  'New hand-drawn icon: bone calendar with one red cell and a big clock with a red hand near 1 oclock.',
-  'YOU settings grouped into Timetable, Alerts, Appearance, App and version, and About, with each value on the right.',
-  'Clock format choice: keep 24 hour (default) or switch to 12 hour with am/pm in the header, Today card and class times.',
-  'Cleaner About and footer credits: Made By Aditya Singh, with the project link and MIT licence.',
-  'Fresh README with live desktop and phone screenshots, feature list, tech stack, alerts guide and changelog.',
+  'Bunk Planner: its own screen from the Today card and the command palette, with safe bunks, recovery steps and a saved 65 / 75 / 80 / 85% target.',
+  'Week view marks the cheapest day to skip for your batch, with the % after skipping each whole day and batch labs beating a common class.',
+  'Mark each class attended, bunked or cancelled on Today and in the planner. Numbers update at once and marks survive a sync.',
+  'Offline PDFs in YOU: timetable week grid, next 7 days calendar, and attendance/bunk sheet. View, share or download with no internet.',
+  'Offline PDFs update when the timetable or batch changes and show a newer version hint when marks or target change.',
+  'Version 2.4.0, versionCode 8. SIT Zine keeps its name, icon, alerts, YOU settings, 12 hour clock, Made By Aditya Singh credit and Cloudflare/Vercel deploys.',
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */
@@ -87,6 +93,8 @@ export const V2_INGREDIENTS: Ingredient[] = [
   { index: '06', title: 'Calendar sync', line: 'Subscribe in any calendar app with the .ics feed or Google Calendar.' },
   { index: '07', title: 'Offline copy', line: 'The last synced snapshot is cached, so the app opens without signal.' },
   { index: '08', title: 'Privacy blur', line: 'One tap hides numbers in screenshots and on shared screens.' },
+  { index: '09', title: 'Bunk Planner', line: 'Safe bunks, recovery steps and the cheapest day to skip, from your real marks.' },
+  { index: '10', title: 'Offline PDFs', line: 'Timetable, week calendar and attendance sheet saved on your phone as real PDFs.' },
 ]
 
 export interface VersionPayload {

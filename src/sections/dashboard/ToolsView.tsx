@@ -37,6 +37,7 @@ import type { ClockFormat } from '../../lib/clock'
 import { APP_APK_PATH, APP_CREDIT, APP_REPO_URL } from '../../lib/brand'
 import { APP_VERSION, WHATS_NEW } from '../../lib/version'
 import { buildDateLabel, buildIdOf, useVersionPayload } from '../../lib/useVersionPayload'
+import { OfflineFiles } from '../../components/OfflineFiles'
 
 export function ToolsView({
   snapshot,
@@ -191,6 +192,16 @@ export function ToolsView({
           <LiveClock format={clockFormat} />
         </div>
         <TimetableUpload {...timetablePanel} clockFormat={clockFormat} />
+        <div className="mt-5 border-t border-white/8 pt-5">
+          <OfflineFiles
+            classes={timetablePanel.store.classes}
+            batch={timetablePanel.store.batch}
+            sheetName={timetablePanel.store.sheetName}
+            attendance={snapshot?.attendance ?? []}
+            target={target}
+            studentName={name}
+          />
+        </div>
       </div>
 
       <GlassCard className="p-6" hover={false}>

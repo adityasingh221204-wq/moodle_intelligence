@@ -1,18 +1,23 @@
 /* Made By Aditya Singh */
-/* IndexedDB snapshot cache: the offline vault for dead zones. */
+/* IndexedDB snapshot cache: the offline vault for dead zones. The same small
+   database also keeps offline PDF files (store "files"). */
 
 import type { MoodleSnapshot } from '../shared/types'
 
-const DB_NAME = 'sip-intel'
-const STORE = 'snaps'
+export const DB_NAME = 'sip-intel'
+export const STORE = 'snaps'
+export const FILES_STORE = 'files'
 const KEY = 'latest'
+const DB_VERSION = 2
 
-function open(): Promise<IDBDatabase | null> {
+export function openAppDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') return resolve(null)
-    const request = indexedDB.open(DB_NAME, 1)
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE)
+      const db = request.result
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
+      if (!db.objectStoreNames.contains(FILES_STORE)) db.createObjectStore(FILES_STORE, { keyPath: 'id' })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => resolve(null)
@@ -25,7 +30,7 @@ export interface CachedSnapshot {
 }
 
 export async function readCache(): Promise<CachedSnapshot | null> {
-  const db = await open()
+  const db = await openAppDb()
   if (!db) return null
   return new Promise((resolve) => {
     const tx = db.transaction(STORE, 'readonly')
@@ -36,7 +41,7 @@ export async function readCache(): Promise<CachedSnapshot | null> {
 }
 
 export async function writeCache(snapshot: MoodleSnapshot): Promise<void> {
-  const db = await open()
+  const db = await openAppDb()
   if (!db) return
   return new Promise((resolve) => {
     const tx = db.transaction(STORE, 'readwrite')
@@ -47,11 +52,12 @@ export async function writeCache(snapshot: MoodleSnapshot): Promise<void> {
 }
 
 export async function clearCache(): Promise<void> {
-  const db = await open()
+  const db = await openAppDb()
   if (!db) return
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE, 'readwrite')
+    const tx = db.transaction([STORE, FILES_STORE], 'readwrite')
     tx.objectStore(STORE).delete(KEY)
+    // Keep offline PDFs: they are generated from the timetable, not private Moodle data.
     tx.oncomplete = () => resolve()
     tx.onerror = () => resolve()
   })

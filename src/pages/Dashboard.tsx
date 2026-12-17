@@ -15,7 +15,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 
-import type { CourseAttendance, MoodleSnapshot, SessionState, Assignment } from '../shared/types'
+import type { CourseAttendance, MoodleSnapshot, SessionState, Assignment, SessionStatus } from '../shared/types'
 import { formatPercent, statsFor } from '../shared/attendance'
 import { api, ApiError } from '../lib/api'
 import { readCache, writeCache, clearCache } from '../lib/cache'
@@ -74,13 +74,15 @@ import { AccessBar, type AccessKey } from '../components/AccessBar'
 import { Ticker } from '../components/zine'
 import { loadClockFormat, saveClockFormat, type ClockFormat } from '../lib/clock'
 import { APP_CREDIT } from '../lib/brand'
+import { BunkPlanner } from '../components/BunkPlanner'
+import { applyMark, mergeManualSessions } from '../lib/marks'
 
-type Tab = 'overview' | 'work' | 'calendar' | 'updates' | 'tools'
+type Tab = 'overview' | 'planner' | 'work' | 'calendar' | 'updates' | 'tools'
 
 
 function initialTab(): Tab {
   const raw = new URLSearchParams(window.location.search).get('tab')
-  if (raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'tools') return raw
+  if (raw === 'planner' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'tools') return raw
   return 'overview'
 }
 
@@ -102,7 +104,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [privacy, setPrivacy] = useState(false)
-  const [target, setTarget] = useState(0.75)
+  const [target, setTarget] = useState(0.8)
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [bellOpen, setBellOpen] = useState(false)
@@ -227,8 +229,10 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       if (!options.silent) setStatus('syncing')
       setError(null)
       try {
-        const next = await api.sync()
+        const incoming = await api.sync()
         const previous = cacheRef.current?.snapshot ?? snapshotRef.current
+        // Keep the student's own attended / bunked / cancelled marks across syncs.
+        const next = mergeManualSessions(incoming, previous)
         const changes = diffSnapshots(previous, next)
         snapshotRef.current = next
         setSnapshot(next)
@@ -315,6 +319,21 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       window.removeEventListener('online', onVisible)
     }
   }, [session?.authenticated, runSync, prefs.live])
+
+  const markSession = useCallback(
+    (courseId: string, status: SessionStatus, mark: { id: string; date: string; description: string }) => {
+      const current = snapshotRef.current ?? cacheRef.current?.snapshot ?? null
+      if (!current) return
+      const next = applyMark(current, { courseId, status, id: mark.id, date: mark.date, description: mark.description })
+      snapshotRef.current = next
+      setSnapshot(next)
+      const record = { snapshot: next, savedAt: new Date().toISOString() }
+      cacheRef.current = record
+      setCache(record)
+      void writeCache(next)
+    },
+    [],
+  )
 
   function changeTarget(value: number) {
     setTarget(value)
@@ -670,6 +689,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           onPrivacy={() => setPrivacy((value) => !value)}
           onBell={() => setBellOpen(true)}
           onCourse={setCourseModal}
+          onMark={markSession}
           onTarget={changeTarget}
           onClearCache={() => {
             void clearCache()
@@ -710,7 +730,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
       <AccessBar
         clockFormat={clockFormat}
-        active={tab === 'overview' ? 'today' : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'you' : null}
+        active={tab === 'overview' ? 'today' : tab === 'planner' ? null : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'you' : null}
         onSelect={openAccess}
         classes={timetable.classes}
         batch={timetable.batch}
@@ -719,6 +739,15 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }}
         extraCommands={[
+          { label: 'Bunk planner', hint: 'Plan safe bunks', run: () => setTab('planner') },
+          {
+            label: 'Offline PDFs',
+            hint: 'Open files in YOU',
+            run: () => {
+              setTab('tools')
+              window.setTimeout(() => document.getElementById('timetable')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90)
+            },
+          },
           { label: 'Updates / notices & files', hint: 'Go to updates', run: () => setTab('updates') },
           { label: 'Attendance', hint: 'Go to today', run: () => setTab('overview') },
           { label: 'Upload timetable', hint: 'Open timetable', run: () => openAccess('timetable') },
@@ -936,10 +965,32 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   uploading={timetableUploading}
                   result={timetableResult}
                   clockFormat={clockFormat}
+                  attendance={attendance}
+                  onMark={markSession}
                   onFile={applyTimetableFile}
                   goCalendar={() => setTab('calendar')}
                   goTimetable={() => setTab('tools')}
                 />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('planner')
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  className="glass mb-5 flex w-full items-center gap-4 rounded-[22px] border border-white/8 p-5 text-left transition-colors hover:border-[#e03131]/60"
+                >
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06] text-[#f2efe8]">
+                    <CalendarDays className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">Bunk Planner</span>
+                    <span className="mt-1 block text-[14px] font-medium text-ink">
+                      You can bunk <span className="private text-[#f2efe8]">{aggregateAttendanceSafe(attendance, target)}</span> more classes at {Math.round(target * 100)}%
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-muted">Recovery steps, cheapest day to skip, and per-class marks.</span>
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">open →</span>
+                </button>
                 <NextUp
                   assignments={data.assignments}
                   calendarEvents={calendarFeed?.events ?? []}
@@ -954,6 +1005,27 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   onOpenCourse={setCourseModal}
                 />
               </>
+            ) : null}
+
+            {tab === 'planner' ? (
+              <BunkPlanner
+                attendance={attendance}
+                target={target}
+                onTargetChange={changeTarget}
+                classes={timetable.classes}
+                batch={timetable.batch}
+                onMark={markSession}
+                onOpenTimetable={() => {
+                  setTab('tools')
+                  window.setTimeout(() => document.getElementById('timetable')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90)
+                }}
+                onSync={() => void runSync()}
+                onBack={() => {
+                  setTab('overview')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                studentName={displayNameOf(profile, session)}
+              />
             ) : null}
 
             {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
@@ -1042,6 +1114,18 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       {overlays}
     </div>
   )
+}
+
+function aggregateAttendanceSafe(attendance: CourseAttendance[], target: number): number {
+  let attended = 0
+  let total = 0
+  for (const course of attendance) {
+    const stats = statsFor(course, target)
+    attended += stats.attended
+    total += stats.total
+  }
+  if (total <= 0) return 0
+  return Math.max(0, Math.floor(((attended - target * total) / target) + 1e-9))
 }
 
 function NextUp({
