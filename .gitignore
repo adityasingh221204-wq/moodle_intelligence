@@ -24,8 +24,13 @@ android/capacitor-cordova-android-plugins/
 shots/
 *.apk
 *.aab
-public/downloads/
 android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
 android/.idea/
+
+# The two published APK files stay in git so Vercel and GitHub checkouts can
+# serve /downloads/sit-zine.apk and the old /downloads/sit-intelligence.apk.
+public/downloads/*
+!public/downloads/sit-zine.apk
+!public/downloads/sit-intelligence.apk

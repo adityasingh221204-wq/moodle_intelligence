@@ -28,7 +28,7 @@ import { BAD_LINK, cachedFeed, cleanCalendarUrl, fetchCalendar, forgetFeed, mask
 import type { CalendarFeed } from './calendar'
 
 type Env = {
-  ASSETS: Fetcher
+  ASSETS?: Fetcher
   MOODLE_BASE_URL?: string
   VAULT_KEY?: string
   VAPID_PUBLIC_KEY?: string
@@ -53,6 +53,27 @@ interface VaultPayload {
 }
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>()
+
+/* Vercel (and other Node hosts) call app.fetch(req) with no bindings, so the
+   values live in process.env instead of c.env. Copy the API variables across
+   when the Worker bindings are missing. On Cloudflare, c.env already has
+   them and nothing changes. */
+function withNodeEnv(c: { env?: Env }): Env {
+  const current = (c.env ?? {}) as Env
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+  if (!proc?.env) return current
+  const merged: Record<string, unknown> = { ...current }
+  for (const key of ['MOODLE_BASE_URL', 'VAULT_KEY', 'VAPID_PUBLIC_KEY', 'DATABASE_URL', 'ENVIRONMENT'] as const) {
+    if (!merged[key] && proc.env[key]) merged[key] = proc.env[key]
+  }
+  ;(c as { env?: Env }).env = merged as Env
+  return merged as Env
+}
+
+app.use('*', async (c, next) => {
+  withNodeEnv(c)
+  await next()
+})
 
 // Every API failure answers with JSON, never a bare gateway page. The client
 // turns this into a calm line and keeps the saved snapshot on screen.
@@ -365,6 +386,11 @@ app.post('/api/alerts/read', async (c) => {
 })
 
 app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404))
-app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw))
+app.all('*', (c) => {
+  const assets = withNodeEnv(c).ASSETS
+  // On Vercel static files are served by the platform and only /api/* reaches
+  // this app, so there is no ASSETS binding. On Cloudflare it is always there.
+  return assets ? assets.fetch(c.req.raw) : c.json({ error: 'Not found.' }, 404)
+})
 
 export default app

@@ -15,6 +15,11 @@ import type { CapacitorConfig } from '@capacitor/cli'
   gateway. Add android/app/google-services.json (Firebase) before you enable
   @capacitor/push-notifications; without it FCM cannot register the device.
 */
+// The Android shell loads the live web app from this origin. Set SIT_APP_URL
+// (for example your Vercel URL) before `npx cap sync` to point a new APK at
+// another domain. The web app itself always calls relative /api paths.
+const appUrl = (process.env.SIT_APP_URL ?? 'https://moodle-tracker-y6bl0m-preview.freebuff.site').replace(/\/$/, '')
+
 const config: CapacitorConfig = {
   appId: 'in.edu.sit.intelligence',
   appName: 'SIT Zine',
@@ -23,7 +28,7 @@ const config: CapacitorConfig = {
     // Load the deployed web app inside the native shell, so the Worker API
     // stays same-origin and the session cookie keeps working. A bundled copy
     // would break /api calls, because the WebView origin is not the Worker.
-    url: 'https://moodle-tracker-y6bl0m-preview.freebuff.site/m',
+    url: `${appUrl}/m`,
     androidScheme: 'https',
     // Only the app itself may load inside the WebView. Every other host opens
     // in the phone browser, so a Moodle page can never trap the app with no

@@ -161,6 +161,16 @@ page carries the same build id in its bundle. `src/lib/updates.ts` compares it
 with `/version.json` and reloads an open tab when a new deploy lands, so the
 phone app picks up web changes without a new APK.
 
+### Deploy on Vercel (free Hobby plan)
+
+The same site and API can run on one Vercel project with a free Neon Postgres:
+`api/index.ts` wraps the shared Hono app with `hono/vercel` `handle()`,
+`vercel.json` sends `/api/*` to that function and serves the static site from
+`dist/client`, and `npm run build:vercel` builds with
+`vite.vercel.config.ts` (no Cloudflare plugin). The Cloudflare build and deploy
+stay as they are. Step-by-step clicks, env vars and free-tier limits are in
+[VERCEL.md](VERCEL.md).
+
 ### Android APK
 
 ```bash
@@ -179,8 +189,11 @@ cp app/build/outputs/apk/debug/app-debug.apk ../public/downloads/sit-intelligenc
 - Launcher icon: `node scripts/make-android-assets.mjs` writes the new mark at
   all densities, plus the transparent adaptive foreground (mark in the middle
   60%), splash screens, favicons and web icons.
-- Shell URL: `https://moodle-tracker-y6bl0m-preview.freebuff.site/m` in
-  `capacitor.config.ts`. Change it if you deploy elsewhere.
+- Shell URL: `server.url` in `capacitor.config.ts` loads
+  `https://moodle-tracker-y6bl0m-preview.freebuff.site/m` by default. Set
+  `SIT_APP_URL=https://your-domain` before `npx cap sync android` to point a new
+  APK at Vercel or a custom domain; existing APKs keep their old URL. The web
+  app always calls relative `/api/...` paths, so no API domain is hardcoded.
 - Same debug key as earlier builds, so it installs over v2.2 and keeps data.
 
 ---

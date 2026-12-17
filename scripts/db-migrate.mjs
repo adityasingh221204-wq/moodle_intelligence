@@ -22,7 +22,9 @@ if (files.length === 0) {
   process.exit(1)
 }
 
-const pool = new Pool({ connectionString: url, max: 1 })
+// Neon and sslmode=require URLs need TLS. Local Postgres does not.
+const needsSsl = /(\?|&)sslmode=(require|verify-ca|verify-full|prefer)/i.test(url) || /\.neon\.tech(?=[:/]|$)/i.test(url)
+const pool = new Pool({ connectionString: url, max: 1, ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}) })
 try {
   for (const file of files) {
     const sql = readFileSync(new URL(file, dir), 'utf8')

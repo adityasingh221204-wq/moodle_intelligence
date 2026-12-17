@@ -30,6 +30,16 @@ function fromProcess(): string | undefined {
   }
 }
 
+/** Neon and any URL with sslmode=require needs TLS. Local Postgres does not. */
+export function needsSsl(url: string): boolean {
+  return /(\?|&)sslmode=(require|verify-ca|verify-full|prefer)/i.test(url) || /\.neon\.tech(?=[:/]|$)/i.test(url)
+}
+
+/** Connection options for pg: keep the URL, add TLS when the host needs it. */
+export function clientOptions(url: string): { ssl?: { rejectUnauthorized: boolean } } {
+  return needsSsl(url) ? { ssl: { rejectUnauthorized: false } } : {}
+}
+
 /** process.env first (Node, Vite dev), then the Worker binding. */
 export function connectionString(binding?: string): string {
   const url = (fromProcess() ?? binding ?? '').trim()
@@ -45,8 +55,10 @@ export async function withAlertsClient<T>(
   binding: string | undefined,
   run: (client: Client) => Promise<T>,
 ): Promise<T> {
+  const url = connectionString(binding)
   const client = new Client({
-    connectionString: connectionString(binding),
+    connectionString: url,
+    ...clientOptions(url),
     connectionTimeoutMillis: 15_000,
     query_timeout: 15_000,
   })
