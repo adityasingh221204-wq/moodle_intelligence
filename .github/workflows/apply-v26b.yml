@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   apply:
-    if: github.event.head_commit.message != 'Ship v2.6 SIT Zine: Work hub with real Moodle files, MORE redesign, sync fix' && github.event.head_commit.message != 'Remove temporary v2.6 relay workflow'
+    if: ${{ !startsWith(github.event.head_commit.message, 'Ship v2.6') && !startsWith(github.event.head_commit.message, 'Remove temporary') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
