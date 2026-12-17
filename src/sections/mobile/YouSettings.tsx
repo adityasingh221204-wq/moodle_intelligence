@@ -1,13 +1,13 @@
 /* Made By Aditya Singh */
 /*
-  Phone YOU tab: grouped settings in ink-zine cards.
-  01 Timetable · 02 Alerts · 03 Appearance · 04 App and version · 05 About,
-  then the rest of the tools (target, portal, calendar, data).
-  Every row shows its current value on the right.
-  Made By Aditya Singh
+  Phone MORE tab (v2.6): three calm cards only —
+  Edit profile, Settings and About. Settings opens as its own paper panel with
+  Moodle hub, timetable, appearance, alert settings, notices and files, blur,
+  sync and data controls. Made By Aditya Singh.
 */
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BellOff,
@@ -43,15 +43,12 @@ import { permissionMessage } from '../../lib/notificationPlan'
 import { cx } from '../../lib/cx'
 import type { ClockFormat } from '../../lib/clock'
 import { APP_APK_PATH, APP_CREDIT, APP_NAME, APP_REPO_URL } from '../../lib/brand'
-import { APP_VERSION, APP_VERSION_CODE, APP_VERSION_LABEL, WHATS_NEW } from '../../lib/version'
-import { SETTINGS_SECTIONS, type SettingsSection } from '../../lib/settings'
-import { buildDateLabel, buildIdOf, useVersionPayload } from '../../lib/useVersionPayload'
+import { APP_VERSION, APP_VERSION_LABEL } from '../../lib/version'
 import { batchOptions, defaultBatch } from '../../lib/timetable'
 import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { CalendarSync } from '../../components/CalendarSync'
 import { MoodleHub } from '../../components/MoodleHub'
 import { AboutCard } from '../../components/AboutCard'
-import { OfflineFiles } from '../../components/OfflineFiles'
 
 const card = 'rounded-[26px] border border-[#0a0a0a] bg-white'
 const ink = 'text-[#0a0a0a]'
@@ -92,138 +89,10 @@ export interface YouProps {
   onRefreshCalendar: () => void
   timetablePanel: TimetablePanelProps
   onUpdates: () => void
+  onOpenFiles?: () => void
   clockFormat: ClockFormat
   onClockFormat: (format: ClockFormat) => void
   onOpenTimetable: () => void
-}
-
-function sectionMeta(id: SettingsSection['id']): SettingsSection {
-  return SETTINGS_SECTIONS.find((section) => section.id === id) ?? SETTINGS_SECTIONS[0]
-}
-
-function SectionHead({ id }: { id: SettingsSection['id'] }) {
-  const section = sectionMeta(id)
-  return (
-    <div className="flex items-baseline gap-2 px-1">
-      <span className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#e03131]">{section.index}</span>
-      <h2 className="font-display text-[24px] leading-none text-[#0a0a0a]">{section.title.toUpperCase()}</h2>
-    </div>
-  )
-}
-
-function Section({ id, children, className = '' }: { id: SettingsSection['id']; children: ReactNode; className?: string }) {
-  return (
-    <div className="space-y-2">
-      <SectionHead id={id} />
-      <section className={cx(card, 'overflow-hidden', className)}>{children}</section>
-    </div>
-  )
-}
-
-function ValueRow({
-  icon: Icon,
-  label,
-  hint,
-  value,
-  onClick,
-  href,
-  download,
-  external,
-}: {
-  icon: typeof Eye
-  label: string
-  hint?: string
-  value?: ReactNode
-  onClick?: () => void
-  href?: string
-  download?: boolean
-  external?: boolean
-}) {
-  const inner = (
-    <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cx('block text-[13.5px] font-semibold', ink)}>{label}</span>
-        {hint ? <span className={cx('block truncate text-[11.5px]', soft)}>{hint}</span> : null}
-      </span>
-      {value !== undefined && value !== null ? (
-        <span className={cx('max-w-[44%] shrink-0 truncate text-right text-[12px] font-semibold', soft)}>{value}</span>
-      ) : null}
-      {href ? (
-        external ? (
-          <ArrowUpRight className="size-4 shrink-0 text-[#6f6a60]" />
-        ) : (
-          <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
-        )
-      ) : onClick ? (
-        <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
-      ) : null}
-    </>
-  )
-  const cls = 'flex w-full items-center gap-3 px-4 py-3.5 text-left'
-  if (href) {
-    return (
-      <a
-        href={href}
-        {...(download ? { download: '' } : {})}
-        {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-        className={cls}
-      >
-        {inner}
-      </a>
-    )
-  }
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} className={cls}>
-        {inner}
-      </button>
-    )
-  }
-  return <div className={cls}>{inner}</div>
-}
-
-function ActionButton({
-  children,
-  onClick,
-  tone = 'dark',
-}: {
-  children: ReactNode
-  onClick?: () => void
-  tone?: 'dark' | 'light'
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cx(
-        'mx-4 mb-3.5 flex h-10 w-[calc(100%-2rem)] items-center justify-center gap-2 rounded-[14px] text-[12.5px] font-semibold',
-        tone === 'dark' ? 'bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a] bg-white text-[#0a0a0a]',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function SmallToggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (value: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-      <span className={cx('flex-1 pr-3 text-[12.5px]', ink)}>{label}</span>
-      <span className={cx('text-[11.5px] font-semibold', soft)}>{checked ? 'On' : 'Off'}</span>
-      <Switch checked={checked} onChange={onChange} label={label} small />
-    </div>
-  )
 }
 
 export function Switch({
@@ -262,10 +131,104 @@ export function Switch({
   )
 }
 
-export function You(props: YouProps) {
+function ValueRow({
+  icon: Icon,
+  label,
+  hint,
+  value,
+  onClick,
+  href,
+  download,
+  external,
+}: {
+  icon: typeof Eye
+  label: string
+  hint?: string
+  value?: ReactNode
+  onClick?: () => void
+  href?: string
+  download?: boolean
+  external?: boolean
+}) {
+  const inner = (
+    <>
+      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cx('block text-[13.5px] font-semibold', ink)}>{label}</span>
+        {hint ? <span className={cx('block truncate text-[11.5px]', soft)}>{hint}</span> : null}
+      </span>
+      {value !== undefined && value !== null ? (
+        <span className={cx('max-w-[44%] shrink-0 truncate text-right text-[12px] font-semibold', soft)}>{value}</span>
+      ) : null}
+      {href ? (
+        external ? <ArrowUpRight className="size-4 shrink-0 text-[#6f6a60]" /> : <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
+      ) : onClick ? (
+        <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
+      ) : null}
+    </>
+  )
+  const cls = 'flex w-full items-center gap-3 px-4 py-3.5 text-left'
+  if (href) {
+    return (
+      <a href={href} {...(download ? { download: '' } : {})} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})} className={cls}>
+        {inner}
+      </a>
+    )
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={cls}>
+        {inner}
+      </button>
+    )
+  }
+  return <div className={cls}>{inner}</div>
+}
+
+function ActionButton({ children, onClick, tone = 'dark' }: { children: ReactNode; onClick?: () => void; tone?: 'dark' | 'light' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        'mx-4 mb-3.5 flex h-10 w-[calc(100%-2rem)] items-center justify-center gap-2 rounded-[14px] text-[12.5px] font-semibold',
+        tone === 'dark' ? 'bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a] bg-white text-[#0a0a0a]',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function PanelHead({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-[#0a0a0a] bg-[#f2efe8]/95 px-5 py-3 backdrop-blur">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0a0a0a] bg-white px-3 text-[12px] font-semibold text-[#0a0a0a]"
+      >
+        <ArrowLeft className="size-3.5" /> More
+      </button>
+      <h1 className="font-display text-[22px] leading-none text-[#0a0a0a]">{title}</h1>
+      <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.14em] text-[#56524a]">{APP_CREDIT}</span>
+    </div>
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="px-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">{title}</h2>
+      <div className={cx(card, 'divide-y divide-[#e4dfd4] overflow-hidden')}>{children}</div>
+    </section>
+  )
+}
+
+function SettingsPanel(props: YouProps & { onBack: () => void }) {
   const {
-    session,
-    attendance,
     target,
     onTarget,
     privacy,
@@ -279,8 +242,6 @@ export function You(props: YouProps) {
     lastSync,
     warnings,
     vault,
-    profile,
-    onEditProfile,
     prefs,
     onPrefs,
     permission,
@@ -298,18 +259,17 @@ export function You(props: YouProps) {
     onRefreshCalendar,
     timetablePanel,
     onUpdates,
+    onOpenFiles,
     clockFormat,
     onClockFormat,
     onOpenTimetable,
+    onBack,
   } = props
-
-  const name = displayNameOf(profile, session)
   const fileRef = useRef<HTMLInputElement>(null)
   const store = timetablePanel.store
   const chosenBatch = store.batch || defaultBatch(store.classes, '', '')
   const batches = batchOptions(store.classes, store.batch)
   const sheets = timetablePanel.result?.sheets ?? []
-  const sheetValue = sheets.length > 1 ? 'Pick sheet' : store.sheetName ? String(store.sheetName).split('·').pop()?.trim() || 'Saved' : 'None'
   const native = isNativeApp()
   const permissionValue = native
     ? permission === 'granted'
@@ -324,9 +284,7 @@ export function You(props: YouProps) {
       : permission === 'denied'
         ? 'Blocked'
         : 'Not asked'
-  const reminderValue = reminderStatus && reminderStatus.count > 0
-    ? `${reminderStatus.count} set${reminderStatus.batch ? ` · ${reminderStatus.batch}` : ''}`
-    : 'None booked'
+  const reminderValue = reminderStatus && reminderStatus.count > 0 ? `${reminderStatus.count} set${reminderStatus.batch ? ` · ${reminderStatus.batch}` : ''}` : 'None booked'
   const exactValue = native && permission === 'granted'
     ? exactAlarm === 'denied'
       ? 'Not allowed'
@@ -336,54 +294,52 @@ export function You(props: YouProps) {
     : native
       ? 'After notifications'
       : 'Not needed on web'
-  const payload = useVersionPayload()
-  const buildDate = buildDateLabel(payload)
-  const buildId = buildIdOf(payload)
 
   return (
-    <div className="space-y-5">
-      <h1 className={cx('text-[28px] font-semibold leading-tight tracking-[-0.02em]', ink)}>You</h1>
+    <div className="space-y-5 pb-16">
+      <PanelHead title="Settings" onBack={onBack} />
 
-      {/* profile */}
-      <div className={cx(card, 'p-4')}>
-        <div className="flex items-center gap-3.5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#e03131]">
-            {initialsOf(name) || '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={cx('truncate text-[15px] font-semibold', ink)}>{name || 'Not signed in'}</p>
-            <p className={cx('truncate text-[12px]', soft)}>
-              {[profile.programme, profile.batch].filter(Boolean).join(' · ') ||
-                (session?.username ? `${session.username}` : 'Connect your Moodle account')}
-            </p>
+      <div className="space-y-5 px-5">
+        <Group title="Moodle hub">
+          <div className="flex items-center gap-3 px-4 pt-3.5">
+            <div className="min-w-0 flex-1">
+              <p className={cx('text-[13.5px] font-semibold', ink)}>Every portal page</p>
+              <p className={cx('mt-0.5 text-[11px]', soft)}>Dashboard, My courses, Calendar, Grades, Messages and more.</p>
+            </div>
+            <a href={baseUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#0a0a0a]">
+              Main site <ArrowUpRight className="size-3" />
+            </a>
           </div>
-        </div>
-        {session?.authenticated ? (
-          <button
-            type="button"
-            onClick={onEditProfile}
-            className="mt-3.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] border border-[#0a0a0a] bg-[#f2efe8] text-[13px] font-semibold text-[#0a0a0a]"
-          >
-            <Pencil className="size-3.5" /> Edit profile
-          </button>
-        ) : null}
-      </div>
+          <div className="px-4 pb-3.5 pt-3">
+            <MoodleHub baseUrl={baseUrl} mobile />
+          </div>
+          <div className="border-t border-[#e4dfd4]">
+            <CalendarSync
+              feed={calendarFeed}
+              loading={calendarLoading}
+              saving={calendarSaving}
+              error={calendarError}
+              mobile
+              onSave={onSaveCalendar}
+              onRemove={onRemoveCalendar}
+              onRefresh={onRefreshCalendar}
+            />
+          </div>
+        </Group>
 
-      {/* 01 timetable */}
-      <Section id="timetable">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".csv,.tsv,.xlsx,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="sr-only"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void timetablePanel.onFile(file)
-            if (fileRef.current) fileRef.current.value = ''
-          }}
-          aria-label="Upload new timetable Excel"
-        />
-        <div className="divide-y divide-[#e4dfd4]">
+        <Group title="Timetable">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,.tsv,.xlsx,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void timetablePanel.onFile(file)
+              if (fileRef.current) fileRef.current.value = ''
+            }}
+            aria-label="Upload new timetable Excel"
+          />
           <ValueRow
             icon={Upload}
             label="Upload new Excel"
@@ -392,12 +348,7 @@ export function You(props: YouProps) {
             onClick={() => fileRef.current?.click()}
           />
           <div>
-            <ValueRow
-              icon={Users}
-              label="Batch"
-              hint={batches.length === 0 ? 'No batch split in this sheet' : 'Only this batch shows on Today and Timetable'}
-              value={chosenBatch || 'All'}
-            />
+            <ValueRow icon={Users} label="Batch" hint={batches.length === 0 ? 'No batch split in this sheet' : 'Only this batch shows on Today and Timetable'} value={chosenBatch || 'All'} />
             {batches.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 px-4 pb-3.5">
                 {batches.map((batch) => {
@@ -406,11 +357,10 @@ export function You(props: YouProps) {
                     <button
                       key={batch}
                       type="button"
-                      onClick={() => timetablePanel.onBatch(batch)}
-                      aria-pressed={active}
+                      onClick={() => timetablePanel.onBatch?.(batch)}
                       className={cx(
-                        'h-8 min-w-9 rounded-full border px-3 text-[12px] font-semibold transition-colors',
-                        active ? 'border-[#e03131] bg-[#e03131] text-[#f2efe8]' : 'border-[#0a0a0a] bg-[#f2efe8] text-[#0a0a0a]',
+                        'h-8 rounded-full border px-3 text-[11px] font-semibold',
+                        active ? 'border-transparent bg-[#0a0a0a] text-white' : 'border-[#0a0a0a]/25 bg-[#f2efe8] text-[#0a0a0a]',
                       )}
                     >
                       {batch}
@@ -422,10 +372,10 @@ export function You(props: YouProps) {
           </div>
           <div>
             <ValueRow
-              icon={CalendarDays}
+              icon={Clock}
               label="Semester sheet"
-              hint={store.sheetName || 'No sheet uploaded yet'}
-              value={sheetValue}
+              hint={timetablePanel.result?.sheetName || store.sheetName || 'Upload a workbook to pick a sheet'}
+              value={sheets.length > 1 ? 'Pick below' : store.sheetName ? 'Saved' : 'None'}
             />
             {sheets.length > 1 ? (
               <div className="px-4 pb-3.5">
@@ -442,39 +392,65 @@ export function You(props: YouProps) {
                   ))}
                 </select>
               </div>
-            ) : (
-              <p className={cx('px-4 pb-3.5 text-[10.5px] leading-snug', soft)}>
-                Upload a workbook with many sheets to pick your semester here.
-              </p>
-            )}
+            ) : null}
           </div>
-        </div>
-        <div className="border-t border-[#e4dfd4] px-4 py-3">
           <button
             type="button"
             onClick={onOpenTimetable}
-            className={cx('inline-flex items-center gap-1 text-[11.5px] font-semibold', ink)}
+            className="flex w-full items-center gap-1 px-4 py-3 text-[11.5px] font-semibold text-[#0a0a0a]"
           >
             Open full timetable and edit classes <ArrowRight className="size-3.5" />
           </button>
-        </div>
-        <div className="border-t border-[#e4dfd4] p-4">
-          <OfflineFiles
-            mobile
-            classes={store.classes}
-            batch={chosenBatch}
-            sheetName={store.sheetName}
-            attendance={attendance}
-            target={target}
-            studentName={name}
-            syncedAt={lastSync}
-          />
-        </div>
-      </Section>
+        </Group>
 
-      {/* 02 alerts */}
-      <Section id="alerts">
-        <div className="divide-y divide-[#e4dfd4]">
+        <Group title="Appearance">
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
+              <Clock className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cx('block text-[13.5px] font-semibold', ink)}>Clock format</span>
+              <span className={cx('block text-[11.5px]', soft)}>Used on Today and the header clock</span>
+            </span>
+            <div className="flex gap-1.5">
+              {(['12', '24'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onClockFormat(value)}
+                  className={cx(
+                    'h-8 rounded-full border px-3 font-mono text-[11px] font-bold',
+                    clockFormat === value ? 'border-transparent bg-[#0a0a0a] text-white' : 'border-[#0a0a0a]/25 bg-[#f2efe8] text-[#0a0a0a]',
+                  )}
+                >
+                  {value}h
+                </button>
+              ))}
+            </div>
+          </div>
+          <ValueRow icon={privacy ? EyeOff : Eye} label="Privacy blur" hint="Hide numbers in screenshots and shared screens" onClick={onPrivacy} value={privacy ? 'On' : 'Off'} />
+          <div className="px-4 py-3.5">
+            <p className={cx('text-[13.5px] font-semibold', ink)}>Attendance target</p>
+            <p className={cx('mt-0.5 text-[11.5px]', soft)}>Used for every safe-bunk and recovery number.</p>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {[0.65, 0.75, 0.8, 0.85].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onTarget(value)}
+                  className={cx(
+                    'h-9 rounded-full border font-mono text-[12px] font-bold',
+                    Math.abs(target - value) < 0.001 ? 'border-transparent bg-[#0a0a0a] text-white' : 'border-[#0a0a0a]/25 bg-[#f2efe8] text-[#0a0a0a]',
+                  )}
+                >
+                  {Math.round(value * 100)}%
+                </button>
+              ))}
+            </div>
+          </div>
+        </Group>
+
+        <Group title="Alert settings">
           <div className="flex items-center gap-3 px-4 py-3.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
               <Radio className="size-4" />
@@ -486,12 +462,7 @@ export function You(props: YouProps) {
             <span className={cx('text-[12px] font-semibold', soft)}>{permissionValue}</span>
             <Switch checked={prefs.live} onChange={(value) => onPrefs({ ...prefs, live: value })} label="Realtime alerts" />
           </div>
-          <ValueRow
-            icon={permission === 'denied' ? BellOff : BellRing}
-            label="Allow notifications"
-            hint="Phone alert dialog and notification state"
-            value={permissionValue}
-          />
+          <ValueRow icon={permission === 'denied' ? BellOff : BellRing} label="Allow notifications" hint="Phone alert dialog and notification state" value={permissionValue} />
           {permission === 'default' || permission === 'unsupported' ? (
             <ActionButton onClick={onAskPermission} tone="dark">
               <BellRing className="size-3.5" /> Allow notifications
@@ -501,183 +472,195 @@ export function You(props: YouProps) {
               <Settings2 className="size-3.5" /> Open notification settings
             </ActionButton>
           ) : null}
-          <ValueRow
-            icon={Settings2}
-            label="Allow exact reminders"
-            hint="Needed so 08:45 lands on time for a 09:00 class"
-            value={exactValue}
-          />
+          <ValueRow icon={Settings2} label="Allow exact reminders" hint="Needed so 08:45 lands on time for a 09:00 class" value={exactValue} />
           {native && permission === 'granted' && exactAlarm === 'denied' ? (
             <ActionButton onClick={onExactAlarm} tone="light">
-              <Settings2 className="size-3.5" /> Allow exact reminders
+              <Settings2 className="size-3.5" /> Open exact alarm settings
             </ActionButton>
           ) : null}
+          <ValueRow icon={CalendarDays} label="Class reminders" hint="15 minutes before each class for the selected batch" value={reminderValue} />
           <ValueRow
-            icon={Clock}
-            label="Class reminders"
-            hint="15 min before each class of your batch, every week"
-            value={reminderValue}
+            icon={Megaphone}
+            label="Deadline and notice alerts"
+            hint="Assignment, quiz and announcement alerts raised on sync"
+            value="On"
           />
-        </div>
-        <div className="border-t border-[#e4dfd4]">
-          <SmallToggle label="Deadlines & grades" checked={prefs.assignments} onChange={(value) => onPrefs({ ...prefs, assignments: value })} />
-          <SmallToggle label="Notices" checked={prefs.announcements} onChange={(value) => onPrefs({ ...prefs, announcements: value })} />
-          <SmallToggle label="New files" checked={prefs.resources} onChange={(value) => onPrefs({ ...prefs, resources: value })} />
-          <SmallToggle label="Attendance marks" checked={prefs.attendance} onChange={(value) => onPrefs({ ...prefs, attendance: value })} />
-        </div>
-      </Section>
+        </Group>
 
-      {/* 03 appearance */}
-      <Section id="appearance">
-        <ValueRow
-          icon={Clock}
-          label="Clock format"
-          hint="Applies to the header clock, Today card and class times"
-          value={clockFormat === '12' ? '12 hour · am/pm' : '24 hour'}
-        />
-        <div className="flex gap-2 px-4 pb-4" role="group" aria-label="Clock format">
-          {(['24', '12'] as ClockFormat[]).map((choice) => {
-            const active = clockFormat === choice
-            return (
-              <button
-                key={choice}
-                type="button"
-                onClick={() => onClockFormat(choice)}
-                aria-pressed={active}
-                className={cx(
-                  'h-11 flex-1 rounded-[14px] text-[13px] font-semibold transition-colors',
-                  active ? 'bg-[#0a0a0a] text-white' : 'bg-[#d0cabd] text-[#0a0a0a]',
-                )}
-              >
-                {choice === '24' ? '24 hour' : '12 hour'}
-              </button>
-            )
-          })}
-        </div>
-        <p className={cx('border-t border-[#e4dfd4] px-4 py-3 text-[10.5px] leading-relaxed', soft)}>
-          Default keeps the 24 hour look. 12 hour shows am/pm. Saved on this device. Reminders still fire at the same time.
-        </p>
-      </Section>
+        <Group title="Notices and files">
+          <ValueRow icon={Megaphone} label="Notices & announcements" hint="Moodle forum updates from your courses" onClick={onUpdates} />
+          <ValueRow icon={Download} label="Course files" hint="Open Work > Files to read, save and share real Moodle files offline" onClick={onOpenFiles} />
+        </Group>
 
-      {/* 04 app and version */}
-      <Section id="version">
-        <div className="divide-y divide-[#e4dfd4]">
-          <ValueRow icon={Info} label="Version" hint="SIT Zine · formerly SIT Intelligence" value={`${APP_VERSION} · code ${APP_VERSION_CODE}`} />
-          <ValueRow icon={Clock} label="Build date" hint={`build ${buildId}`} value={buildDate} />
-          <div className="px-4 py-3.5">
-            <p className={cx('text-[13.5px] font-semibold', ink)}>What&apos;s new in {APP_VERSION_LABEL}</p>
-            <ul className="mt-2 space-y-2">
-              {WHATS_NEW.map((line, index) => (
-                <li key={index} className={cx('flex gap-2 text-[11.5px] leading-relaxed', soft)}>
-                  <span className="font-mono font-bold text-[#e03131]">{String(index + 1).padStart(2, '0')}</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <Group title="App and data">
+          <ValueRow icon={RefreshCw} label="Sync now" hint={lastSync ? `Last ${new Date(lastSync).toLocaleString()}` : 'Not synced yet'} onClick={onSync} />
+          <ValueRow icon={Smartphone} label="Android app" hint="Install or share the APK" onClick={onAndroid} />
+          <ValueRow icon={ShieldCheck} label="Vault key" hint={vault === 'secret' ? 'Server key in use' : 'Fallback key, set VAULT_KEY'} value={vault} />
+          <ValueRow icon={SlidersHorizontal} label="Warnings" hint={warnings > 0 ? `${warnings} pages need a look` : 'All pages read'} value={String(warnings)} />
+          <ValueRow icon={RefreshCw} label="Clear offline copy" hint="Removes the cached snapshot on this phone" onClick={onClearCache} />
           <ValueRow icon={Download} label="Download APK" hint="Android 7.0 or newer, installs over the old app" value={APP_VERSION_LABEL} href={APP_APK_PATH} download />
-        </div>
-      </Section>
+        </Group>
 
-      {/* 05 about */}
-      <Section id="about">
-        <div className="divide-y divide-[#e4dfd4]">
+        {signedIn ? (
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] border border-[#0a0a0a] bg-white text-[14.5px] font-semibold text-[#e03131]"
+          >
+            <LogOut className="size-4" /> Sign out
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-[#0a0a0a] text-[14.5px] font-semibold text-white"
+          >
+            <LogIn className="size-4" /> Connect Moodle
+          </button>
+        )}
+
+        <p className={cx('pb-2 text-center text-[11px] leading-relaxed', soft)}>
+          {APP_NAME} {APP_VERSION_LABEL} · version {APP_VERSION} · your session stays on the server, sealed with AES-256-GCM.
+        </p>
+        <p className={cx('pb-2 text-center font-mono text-[9.5px] uppercase tracking-[0.16em] opacity-50', soft)}>{APP_CREDIT}</p>
+      </div>
+    </div>
+  )
+}
+
+function AboutPanel({ onBack, onAndroid }: { onBack: () => void; onAndroid: () => void }) {
+  return (
+    <div className="space-y-5 pb-16">
+      <PanelHead title="About" onBack={onBack} />
+      <div className="space-y-4 px-5">
+        <AboutCard onPaper />
+        <div className={cx(card, 'divide-y divide-[#e4dfd4] overflow-hidden')}>
           <ValueRow icon={ShieldCheck} label={APP_CREDIT} hint="Creator and maintainer" value="MIT" />
           <ValueRow icon={ArrowUpRight} label="Project link" hint="Source, issues and releases on GitHub" value="GitHub" href={APP_REPO_URL} external />
+          <ValueRow icon={Download} label="Download APK" hint="Android 7.0 or newer, installs over the old app" value={APP_VERSION_LABEL} href={APP_APK_PATH} download />
+          <ValueRow icon={Smartphone} label="Install help" hint="How to install the Android app" onClick={onAndroid} />
         </div>
-        <p className={cx('border-t border-[#e4dfd4] px-4 py-3 text-[10.5px] uppercase tracking-[0.12em] opacity-55', soft)}>
-          {APP_NAME} · independent student project · not affiliated with SIT Pune
+        <p className={cx('text-center font-mono text-[9.5px] uppercase tracking-[0.16em] opacity-60', soft)}>
+          {APP_NAME} · {APP_VERSION} · {APP_CREDIT} · not affiliated with SIT Pune
         </p>
-      </Section>
+      </div>
+    </div>
+  )
+}
 
-      <AboutCard onPaper />
+/** Phone MORE tab. Kept the export name You for older imports; render as More. */
+export function You(props: YouProps) {
+  const [panel, setPanel] = useState<'root' | 'settings' | 'about'>('root')
+  const { session, profile, onEditProfile, signedIn, sessionName } = { ...props, sessionName: displayNameOf(props.profile, props.session) }
 
-      {/* more tools */}
-      <div className="space-y-2 pt-2">
-        <div className="flex items-baseline gap-2 px-1">
-          <span className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#e03131]">06</span>
-          <h2 className="font-display text-[24px] leading-none text-[#0a0a0a]">MORE SETTINGS</h2>
+  useEffect(() => {
+    if (panel === 'root') return
+    window.scrollTo({ top: 0 })
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPanel('root')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [panel])
+
+  if (panel === 'settings') {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#f2efe8] font-sans text-[#0a0a0a]">
+        <SettingsPanel {...props} onBack={() => setPanel('root')} />
+      </div>
+    )
+  }
+  if (panel === 'about') {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#f2efe8] font-sans text-[#0a0a0a]">
+        <AboutPanel onBack={() => setPanel('root')} onAndroid={props.onAndroid} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-5 pb-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className={cx('text-[28px] font-semibold leading-tight tracking-[-0.02em]', ink)}>More</h1>
+          <p className={cx('mt-1 text-[12px]', soft)}>Profile, settings and about — no long scroll.</p>
         </div>
+        <span className="rounded-full border border-[#0a0a0a] bg-white px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#0a0a0a]">
+          {APP_VERSION_LABEL}
+        </span>
       </div>
 
-      <section className={cx(card, 'p-4')}>
-        <p className={cx('text-[13px] font-semibold', ink)}>Attendance target</p>
-        <p className={cx('mt-0.5 text-[11.5px]', soft)}>Used for every safe-bunk and recovery number.</p>
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          {[0.65, 0.75, 0.8, 0.85].map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onTarget(value)}
-              className={cx(
-                'h-11 rounded-[14px] text-[13.5px] font-semibold transition-colors',
-                Math.abs(target - value) < 0.001 ? 'bg-[#0a0a0a] text-white' : 'bg-[#d0cabd] text-[#0a0a0a]',
-              )}
-            >
-              {Math.round(value * 100)}%
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Card 1: Edit profile */}
+      <button
+        type="button"
+        onClick={onEditProfile}
+        className={cx(card, 'flex w-full items-center gap-4 p-4 text-left active:scale-[0.995]')}
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#e03131]">
+          {initialsOf(sessionName) || '?'}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cx('block truncate text-[15px] font-semibold', ink)}>{sessionName || 'Edit profile'}</span>
+          <span className={cx('block truncate text-[12px]', soft)}>
+            {[profile.programme, profile.batch].filter(Boolean).join(' · ') || (session?.username ? `${session.username}` : 'Connect your Moodle account')}
+          </span>
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3 py-1 text-[11px] font-semibold text-white">
+            <Pencil className="size-3" /> Edit profile
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
+      </button>
 
-      <section className={cx(card, 'p-4')}>
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <p className={cx('text-[13.5px] font-semibold', ink)}>Moodle hub</p>
-            <p className={cx('mt-0.5 text-[11px]', soft)}>Every portal page, one tap away.</p>
-          </div>
-          <a href={baseUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#0a0a0a]">
-            Main site <ArrowUpRight className="size-3" />
-          </a>
-        </div>
-        <div className="mt-3">
-          <MoodleHub baseUrl={baseUrl} mobile />
-        </div>
-      </section>
+      {/* Card 2: Settings */}
+      <button
+        type="button"
+        onClick={() => setPanel('settings')}
+        className={cx(card, 'flex w-full items-center gap-4 p-4 text-left active:scale-[0.995]')}
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-[#d0cabd] text-[#0a0a0a]">
+          <Settings2 className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cx('block text-[15px] font-semibold', ink)}>Settings</span>
+          <span className={cx('mt-0.5 block text-[12px] leading-snug', soft)}>
+            Moodle hub, timetable, appearance, alert settings, notices and files, blur, sync and data.
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
+      </button>
 
-      <CalendarSync
-        feed={calendarFeed}
-        loading={calendarLoading}
-        saving={calendarSaving}
-        error={calendarError}
-        mobile
-        onSave={onSaveCalendar}
-        onRemove={onRemoveCalendar}
-        onRefresh={onRefreshCalendar}
-      />
+      {/* Card 3: About */}
+      <button
+        type="button"
+        onClick={() => setPanel('about')}
+        className={cx(card, 'flex w-full items-center gap-4 p-4 text-left active:scale-[0.995]')}
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-[#0a0a0a] text-[#f2efe8]">
+          <Info className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cx('block text-[15px] font-semibold', ink)}>About</span>
+          <span className={cx('mt-0.5 block text-[12px] leading-snug', soft)}>
+            {APP_NAME} {APP_VERSION_LABEL} · version {APP_VERSION} · what's new, changelog, APK and credits.
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" />
+      </button>
 
-      <section className={cx(card, 'divide-y divide-[#d0cabd]')}>
-        <ValueRow icon={Megaphone} label="Notices & files" hint="Updates from your courses" onClick={onUpdates} />
-        <ValueRow icon={privacy ? EyeOff : Eye} label="Privacy blur" hint="Hide numbers in screenshots" onClick={onPrivacy} value={privacy ? 'On' : 'Off'} />
-        <ValueRow icon={RefreshCw} label="Sync now" hint={lastSync ? `Last ${new Date(lastSync).toLocaleString()}` : 'Not synced yet'} onClick={onSync} />
-        <ValueRow icon={Smartphone} label="Android app" hint="Install or share the APK" onClick={onAndroid} />
-        <ValueRow icon={ShieldCheck} label="Vault key" hint={vault === 'secret' ? 'Server key in use' : 'Fallback key, set VAULT_KEY'} value={vault} />
-        <ValueRow icon={SlidersHorizontal} label="Warnings" hint={warnings > 0 ? `${warnings} pages need a look` : 'All pages read'} value={String(warnings)} />
-        <ValueRow icon={RefreshCw} label="Clear offline copy" hint="Removes the cached snapshot on this phone" onClick={onClearCache} />
-      </section>
-
-      {signedIn ? (
+      {!signedIn ? (
         <button
           type="button"
-          onClick={onSignOut}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] border border-[#0a0a0a] bg-white text-[14.5px] font-semibold text-[#e03131]"
-        >
-          <LogOut className="size-4" /> Sign out
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onSignIn}
+          onClick={props.onSignIn}
           className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-[#0a0a0a] text-[14.5px] font-semibold text-white"
         >
           <LogIn className="size-4" /> Connect Moodle
         </button>
-      )}
+      ) : null}
 
-      <p className={cx('pb-2 text-center text-[11px] leading-relaxed', soft)}>
-        {APP_NAME} {APP_VERSION_LABEL} · version {APP_VERSION} · your session stays on the server, sealed with AES-256-GCM.
+      <p className={cx('pb-2 text-center font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0a0a0a]')}>{APP_CREDIT}</p>
+      <p className={cx('pb-2 text-center font-mono text-[9px] uppercase tracking-[0.14em] opacity-55', soft)}>
+        {APP_NAME} · independent student project · not affiliated with SIT Pune
       </p>
-      <p className={cx('pb-2 text-center font-mono text-[9.5px] uppercase tracking-[0.16em] opacity-50', soft)}>{APP_CREDIT}</p>
     </div>
   )
 }

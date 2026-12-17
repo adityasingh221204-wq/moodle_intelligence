@@ -15,14 +15,14 @@ import { classCountdown } from '../lib/clock'
 import { classTimeLabel, todaySchedule, type TimetableClass } from '../lib/timetable'
 import type { ClockFormat } from '../lib/clock'
 
-export type AccessKey = 'today' | 'timetable' | 'calendar' | 'work' | 'you'
+export type AccessKey = 'today' | 'timetable' | 'calendar' | 'work' | 'more'
 
 export const ACCESS_ITEMS: Array<{ key: AccessKey; index: string; label: string; icon: typeof Inbox }> = [
   { key: 'today', index: '01', label: 'Today', icon: Inbox },
   { key: 'timetable', index: '02', label: 'Timetable', icon: CalendarRange },
   { key: 'calendar', index: '03', label: 'Calendar', icon: CalendarDays },
   { key: 'work', index: '04', label: 'Work', icon: LayoutGrid },
-  { key: 'you', index: '05', label: 'You', icon: User },
+  { key: 'more', index: '05', label: 'More', icon: User },
 ]
 
 /* Small "next class" chip. Reads the saved timetable only, never invents a class. */

@@ -34,9 +34,9 @@ try {
   const { rows } = await pool.query(
     `select count(*)::int as tables
        from information_schema.tables
-      where table_schema = 'public' and table_name in ('alerts', 'attendance_cache')`,
+      where table_schema = 'public' and table_name in ('alerts', 'attendance_cache', 'file_cache')`,
   )
-  console.log(`alerts + attendance tables: ${rows[0].tables}`)
+  console.log(`alerts + attendance + files tables: ${rows[0].tables}`)
 } finally {
   await pool.end()
 }

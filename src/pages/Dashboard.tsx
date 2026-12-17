@@ -65,8 +65,11 @@ import type { TimetableClass, TimetableStore } from '../lib/timetable'
 import { Button, EmptyState, Modal, Pill, Skeleton, Spinner } from '../components/ui'
 import { cx } from '../lib/cx'
 import { AttendanceView } from '../sections/dashboard/AttendanceView'
-import { FocusRoom, WorkView } from '../sections/dashboard/WorkView'
+import { FocusRoom } from '../sections/dashboard/WorkView'
+import { WorkHub } from '../components/WorkHub'
 import { UpdatesView } from '../sections/dashboard/UpdatesView'
+import { detectNewCourses, loadCourseWatch, saveCourseWatch } from '../lib/courseWatch'
+import { removeAllSavedFiles } from '../lib/moodleFiles'
 import { ToolsView } from '../sections/dashboard/ToolsView'
 import { NotificationDrawer } from '../sections/dashboard/NotificationDrawer'
 import { MobileDeck } from '../sections/mobile/MobileDeck'
@@ -113,6 +116,9 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [androidOpen, setAndroidOpen] = useState(false)
   const [focusTask, setFocusTask] = useState<Assignment | null>(null)
   const [courseModal, setCourseModal] = useState<CourseAttendance | null>(null)
+  const [workTab, setWorkTab] = useState<'deadlines' | 'files' | 'syllabus'>('deadlines')
+  const [filesCourse, setFilesCourse] = useState<string | null>(null)
+  const [courseWatch, setCourseWatch] = useState<string[]>(loadCourseWatch)
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(initialPermission)
   const [exactAlarm, setExactAlarm] = useState<ExactAlarmState>('unknown')
   const [reminderStatus, setReminderStatus] = useState<ClassReminderStatus | null>(() => loadClassReminderStatus())
@@ -135,6 +141,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const notificationsRef = useRef<NotificationItem[]>([])
   const prefsRef = useRef<Prefs>(prefs)
   const syncingRef = useRef(false)
+  const syncQueuedRef = useRef(false)
+  const runSyncRef = useRef<((options?: { silent?: boolean }) => Promise<void>) | null>(null)
 
   useEffect(() => {
     timetableRef.current = timetable
@@ -245,12 +253,21 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
   const runSync = useCallback(
     async (options: { silent?: boolean } = {}) => {
-      if (syncingRef.current) return
+      // A manual tap during an automatic poll is queued, never silently lost.
+      if (syncingRef.current) {
+        if (!options.silent) syncQueuedRef.current = true
+        return
+      }
       if (!authRef.current) {
-        setStatus('idle')
+        // Tapping Sync while signed out opens the sign-in dialog instead of doing nothing.
+        if (!options.silent) {
+          setStatus('idle')
+          setAuthOpen(true)
+        }
         return
       }
       syncingRef.current = true
+      syncQueuedRef.current = false
       if (!options.silent) setStatus('syncing')
       setError(null)
       try {
@@ -258,6 +275,14 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         const previous = cacheRef.current?.snapshot ?? snapshotRef.current
         // Attendance is read-only from Moodle. Old manual marks are dropped.
         const next = stripManualMarks(incoming)
+        // Course list comes from Moodle enrolment on every sync. Flag the
+        // timetable when a new semester/course appears (for example Sem 6).
+        const freshCourses = detectNewCourses(previous?.courses ?? [], next.courses)
+        if (freshCourses.length > 0) {
+          const mergedFlag = [...new Set([...loadCourseWatch(), ...freshCourses])]
+          saveCourseWatch(mergedFlag)
+          setCourseWatch(mergedFlag)
+        }
         const changes = diffSnapshots(previous, next)
         snapshotRef.current = next
         setSnapshot(next)
@@ -315,10 +340,18 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         }
       } finally {
         syncingRef.current = false
+        if (syncQueuedRef.current) {
+          syncQueuedRef.current = false
+          window.setTimeout(() => void runSyncRef.current?.(), 30)
+        }
       }
     },
     [pushNotifications],
   )
+
+  useEffect(() => {
+    runSyncRef.current = runSync
+  }, [runSync])
 
   useEffect(() => {
     authRef.current = Boolean(session?.authenticated)
@@ -469,6 +502,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           uploadedAt: new Date().toISOString(),
           format: result.format,
         })
+        saveCourseWatch([])
+        setCourseWatch([])
         setTimetableResult({
           fileName: result.fileName,
           ok: true,
@@ -557,6 +592,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   async function signOut() {
     await api.logout().catch(() => null)
     await clearCache().catch(() => null)
+    await removeAllSavedFiles().catch(() => null)
     snapshotRef.current = null
     cacheRef.current = null
     setSnapshot(null)
@@ -593,6 +629,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       setTab('overview')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (key === 'work') {
+      setWorkTab('deadlines')
+      setFilesCourse(null)
       setTab('work')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (key === 'calendar') {
@@ -682,7 +720,24 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         subtitle={courseModal ? `${courseModal.sessions.length} sessions listed by the attendance plugin` : undefined}
         width="max-w-2xl"
       >
-        {courseModal ? <SessionTable course={courseModal} target={target} /> : null}
+        {courseModal ? (
+          <>
+            <SessionTable course={courseModal} target={target} />
+            <button
+              type="button"
+              onClick={() => {
+                setFilesCourse(courseModal.courseId)
+                setWorkTab('files')
+                setCourseModal(null)
+                setTab('work')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              className="mt-4 inline-flex h-9 items-center gap-2 rounded-full border border-white/15 px-4 text-[12px] text-ink hover:border-white/30"
+            >
+              Open course files & tasks in Work
+            </button>
+          </>
+        ) : null}
       </Modal>
     </>
   )
@@ -735,6 +790,11 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           onRemoveCalendar={removeCalendar}
           onRefreshCalendar={() => void loadCalendar()}
           timetablePanel={timetablePanel}
+          courseWatch={courseWatch}
+          onDismissCourseWatch={() => {
+            saveCourseWatch([])
+            setCourseWatch([])
+          }}
         />
         {overlays}
       </>
@@ -747,7 +807,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
 
       <AccessBar
         clockFormat={clockFormat}
-        active={tab === 'overview' ? 'today' : tab === 'planner' ? null : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'you' : null}
+        active={tab === 'overview' ? 'today' : tab === 'planner' ? null : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'more' : null}
         onSelect={openAccess}
         classes={timetable.classes}
         batch={timetable.batch}
@@ -757,18 +817,12 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
         }}
         extraCommands={[
           { label: 'Bunk planner', hint: 'Plan safe bunks', run: () => setTab('planner') },
-          {
-            label: 'Offline PDFs',
-            hint: 'Open files in YOU',
-            run: () => {
-              setTab('tools')
-              window.setTimeout(() => document.getElementById('timetable')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90)
-            },
-          },
-          { label: 'Updates / notices & files', hint: 'Go to updates', run: () => setTab('updates') },
+          { label: 'Course files (Work)', hint: 'Real Moodle files, offline', run: () => { setFilesCourse(null); setWorkTab('files'); setTab('work') } },
+          { label: 'Syllabus (Work)', hint: 'Moodle enrolled courses', run: () => { setFilesCourse(null); setWorkTab('syllabus'); setTab('work') } },
+          { label: 'Notices', hint: 'Go to updates', run: () => setTab('updates') },
           { label: 'Attendance', hint: 'Go to today', run: () => setTab('overview') },
           { label: 'Upload timetable', hint: 'Open timetable', run: () => openAccess('timetable') },
-          { label: 'About & changelog', hint: 'Version info', run: () => openAccess('you') },
+          { label: 'About & changelog', hint: 'Version info', run: () => openAccess('more') },
         ]}
         right={
               <div className="flex items-center gap-1.5">
@@ -1044,7 +1098,19 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
               />
             ) : null}
 
-            {tab === 'work' ? <WorkView assignments={data.assignments} onFocus={setFocusTask} /> : null}
+            {tab === 'work' ? (
+              <WorkHub
+                data={data}
+                lastSync={lastSync}
+                syncNote={syncNote}
+                syncing={status === 'syncing'}
+                onSync={() => void runSync()}
+                onFocus={setFocusTask}
+                timetableSubjects={[...new Set(timetable.classes.map((item) => item.subject))]}
+                initialTab={workTab}
+                initialCourseFilter={filesCourse}
+              />
+            ) : null}
 
             {tab === 'calendar' ? (
               <div id="calendar" className="scroll-mt-24">
@@ -1073,6 +1139,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                 onSaveCalendar={saveCalendar}
                 onRemoveCalendar={removeCalendar}
                 onRefreshCalendar={() => void loadCalendar()}
+                onOpenFiles={() => { setFilesCourse(null); setWorkTab('files'); setTab('work'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
                 snapshot={data}
                 target={target}
                 onTargetChange={changeTarget}

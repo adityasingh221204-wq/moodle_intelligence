@@ -55,7 +55,7 @@ function desktopTarget(key: AccessKey) {
       return '/app?tab=calendar'
     case 'work':
       return '/app?tab=work'
-    case 'you':
+    case 'more':
       return '/app?tab=tools#about'
   }
 }
@@ -70,8 +70,8 @@ function phoneTarget(key: AccessKey) {
       return '/m?tab=calendar'
     case 'work':
       return '/m?tab=work'
-    case 'you':
-      return '/m?tab=you'
+    case 'more':
+      return '/m?tab=more'
   }
 }
 

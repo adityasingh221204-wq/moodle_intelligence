@@ -41,17 +41,22 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 45_000): Promise<T> {
   let response: Response
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     response = await fetch(path, {
       ...init,
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+      signal: init?.signal ?? controller.signal,
     })
   } catch {
+    clearTimeout(timer)
     throw new ApiError(0, friendlyApiMessage(0), 'network')
   }
+  clearTimeout(timer)
   // A gateway error (for example a bare 502 page) has no JSON body. Read the
   // text and parse it safely, so the student never sees "Request failed (502)".
   const raw = await response.text().catch(() => '')

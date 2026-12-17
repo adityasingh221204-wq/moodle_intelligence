@@ -1,10 +1,10 @@
 /* Made By Aditya Singh */
 /*
-  Shape of the YOU settings on the phone app and the desktop You tab.
-  Grouped into five clear sections; each row shows its current value on the right.
+  Shape of the MORE > Settings panel on the phone app and the desktop More tab.
+  MORE itself shows only three cards: Edit profile, Settings, About.
   Made By Aditya Singh
 */
-export type SettingsSectionId = 'timetable' | 'alerts' | 'appearance' | 'version' | 'about'
+export type SettingsSectionId = 'hub' | 'timetable' | 'appearance' | 'alerts' | 'notices' | 'data'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -15,33 +15,39 @@ export interface SettingsSection {
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
-    id: 'timetable',
+    id: 'hub',
     index: '01',
-    title: 'Timetable',
-    rows: ['Upload new Excel', 'Batch', 'Semester sheet'],
+    title: 'Moodle hub',
+    rows: ['Dashboard', 'My courses', 'Calendar', 'Grades', 'Messages', 'Announcements', 'Private files', 'Moodle profile'],
   },
   {
-    id: 'alerts',
+    id: 'timetable',
     index: '02',
-    title: 'Alerts',
-    rows: ['Notifications', 'Allow notifications', 'Allow exact reminders', 'Class reminders'],
+    title: 'Timetable',
+    rows: ['Upload new Excel', 'Batch', 'Semester sheet'],
   },
   {
     id: 'appearance',
     index: '03',
     title: 'Appearance',
-    rows: ['Clock format'],
+    rows: ['Clock format', 'Privacy blur', 'Attendance target'],
   },
   {
-    id: 'version',
+    id: 'alerts',
     index: '04',
-    title: 'App and version',
-    rows: ['Version', "What's new", 'Download APK'],
+    title: 'Alert settings',
+    rows: ['Notifications', 'Allow notifications', 'Allow exact reminders', 'Class reminders'],
   },
   {
-    id: 'about',
+    id: 'notices',
     index: '05',
-    title: 'About',
-    rows: ['Credit', 'Project link'],
+    title: 'Notices and files',
+    rows: ['Notices & announcements', 'Course files'],
+  },
+  {
+    id: 'data',
+    index: '06',
+    title: 'App and data',
+    rows: ['Sync now', 'Android app', 'Vault key', 'Warnings', 'Clear offline copy', 'Download APK'],
   },
 ]

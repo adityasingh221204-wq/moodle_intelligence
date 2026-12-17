@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
-  CalendarClock,
   CalendarDays,
   CheckCircle2,
   Eye,
@@ -35,7 +34,8 @@ import { CalendarPanel } from '../../components/CalendarPanel'
 import type { ClassReminderStatus, ExactAlarmState } from '../../lib/notify'
 import { cx } from '../../lib/cx'
 import { LiveClock } from '../../components/LiveClock'
-import { You } from './YouSettings'
+import { You as More } from './YouSettings'
+import { WorkHub } from '../../components/WorkHub'
 import type { ClockFormat } from '../../lib/clock'
 import { MobileDock, NextClassChip, type AccessKey } from '../../components/AccessBar'
 import { BunkPlanner } from '../../components/BunkPlanner'
@@ -46,12 +46,16 @@ import { BunkPlanner } from '../../components/BunkPlanner'
   deck. Same live data, same Worker API, different shape for a thumb.
 */
 
-type Tab = 'home' | 'planner' | 'timetable' | 'work' | 'calendar' | 'updates' | 'you'
+type Tab = 'home' | 'planner' | 'timetable' | 'work' | 'calendar' | 'updates' | 'more'
+
+function normalizeMobileTab(raw: string | null): Tab | null {
+  if (raw === 'you') return 'more'
+  if (raw === 'planner' || raw === 'timetable' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'more') return raw
+  return null
+}
 
 function initialMobileTab(): Tab {
-  const raw = new URLSearchParams(window.location.search).get('tab')
-  if (raw === 'planner' || raw === 'timetable' || raw === 'work' || raw === 'calendar' || raw === 'updates' || raw === 'you') return raw
-  return 'home'
+  return normalizeMobileTab(new URLSearchParams(window.location.search).get('tab')) ?? 'home'
 }
 
 export interface MobileDeckProps {
@@ -95,6 +99,8 @@ export interface MobileDeckProps {
   timetablePanel: TimetablePanelProps
   clockFormat: ClockFormat
   onClockFormat: (format: ClockFormat) => void
+  courseWatch?: string[]
+  onDismissCourseWatch?: () => void
 }
 
 const paper = 'bg-[#f2efe8]'
@@ -112,6 +118,14 @@ function toneFor(percent: number | null, target: number) {
 
 export function MobileDeck(props: MobileDeckProps) {
   const [tab, setTab] = useState<Tab>(initialMobileTab)
+  const [workTab, setWorkTab] = useState<'deadlines' | 'files' | 'syllabus'>('deadlines')
+  const [workCourse, setWorkCourse] = useState<string | null>(null)
+  const openWork = (next: 'deadlines' | 'files' | 'syllabus', courseId: string | null = null) => {
+    setWorkTab(next)
+    setWorkCourse(courseId)
+    setTab('work')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const { session, data, status, privacy, target } = props
   const signedIn = Boolean(session?.authenticated)
 
@@ -132,13 +146,12 @@ export function MobileDeck(props: MobileDeckProps) {
       setTab('timetable')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (key === 'work') {
-      setTab('work')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      openWork('deadlines')
     } else if (key === 'calendar') {
       setTab('calendar')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else {
-      setTab('you')
+      setTab('more')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   }
@@ -154,8 +167,8 @@ export function MobileDeck(props: MobileDeckProps) {
           ? 'work'
           : tab === 'calendar'
             ? 'calendar'
-            : tab === 'you'
-              ? 'you'
+            : tab === 'more'
+              ? 'more'
               : null
 
   // The phone app is bone paper; the site header is near-black. Keep the system bar in step.
@@ -245,7 +258,10 @@ export function MobileDeck(props: MobileDeckProps) {
                 calendarEvents={props.calendarFeed?.events ?? []}
                 goCalendar={() => setTab('calendar')}
                 timetablePanel={props.timetablePanel}
-                goYou={() => setTab('you')}
+                goYou={() => setTab('more')}
+                goFiles={(courseId) => openWork('files', courseId ?? null)}
+                courseWatch={props.courseWatch ?? []}
+                onDismissCourseWatch={props.onDismissCourseWatch}
                 goPlanner={() => {
                   setTab('planner')
                   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -303,7 +319,20 @@ export function MobileDeck(props: MobileDeckProps) {
               </div>
             ) : null}
 
-            {tab === 'work' ? <Work assignments={data?.assignments ?? []} onFocus={props.onFocus} /> : null}
+            {tab === 'work' ? (
+              <WorkHub
+                mobile
+                data={data}
+                lastSync={props.lastSync}
+                syncNote={props.syncNote}
+                syncing={status === 'syncing'}
+                onSync={props.onSync}
+                onFocus={props.onFocus}
+                timetableSubjects={[...new Set(props.timetablePanel.store.classes.map((item) => item.subject))]}
+                initialTab={workTab}
+                initialCourseFilter={workCourse}
+              />
+            ) : null}
 
             {tab === 'calendar' ? (
               <div id="mobile-calendar" className="scroll-mt-24">
@@ -317,12 +346,10 @@ export function MobileDeck(props: MobileDeckProps) {
               </div>
             ) : null}
 
-            {tab === 'updates' ? (
-              <Updates announcements={data?.announcements ?? []} resources={data?.resources ?? []} />
-            ) : null}
+            {tab === 'updates' ? <Updates announcements={data?.announcements ?? []} resources={data?.resources ?? []} /> : null}
 
-            {tab === 'you' ? (
-              <You
+            {tab === 'more' ? (
+              <More
                 session={session}
                 attendance={attendance}
                 target={target}
@@ -357,6 +384,7 @@ export function MobileDeck(props: MobileDeckProps) {
                 onRefreshCalendar={props.onRefreshCalendar}
                 timetablePanel={props.timetablePanel}
                 onUpdates={() => setTab('updates')}
+                onOpenFiles={() => openWork('files')}
                 clockFormat={props.clockFormat}
                 onClockFormat={props.onClockFormat}
                 onOpenTimetable={() => {
@@ -398,6 +426,9 @@ function Home({
   timetablePanel,
   goYou,
   goPlanner,
+  goFiles,
+  courseWatch = [],
+  onDismissCourseWatch,
 }: {
   signedIn: boolean
   loading: boolean
@@ -420,6 +451,9 @@ function Home({
   timetablePanel: TimetablePanelProps
   goYou: () => void
   goPlanner: () => void
+  goFiles: (courseId?: string) => void
+  courseWatch?: string[]
+  onDismissCourseWatch?: () => void
 }) {
   if (loading) {
     return (
@@ -515,6 +549,20 @@ function Home({
           <TriangleAlert className="size-4 shrink-0" />
           Offline copy. Tap to sign in and refresh from Moodle.
         </button>
+      ) : null}
+
+      {courseWatch.length > 0 ? (
+        <div className="rounded-[18px] border border-[#0a0a0a] bg-white px-4 py-3 text-[12px] leading-snug text-[#0a0a0a]">
+          <p className="font-semibold">New Moodle courses found</p>
+          <p className="mt-0.5 text-[#56524a]">
+            {courseWatch.join(', ')}. Upload your new semester timetable in More &gt; Settings &gt; Timetable, or open Timetable to edit classes.
+          </p>
+          {onDismissCourseWatch ? (
+            <button type="button" onClick={onDismissCourseWatch} className="mt-1.5 text-[11px] font-semibold underline">
+              Dismiss
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {syncNote ? (
@@ -633,12 +681,8 @@ function Home({
             const hasData = hasAttendanceData(course)
             const t = toneFor(hasData ? stats.percent : null, target)
             return (
-              <button
-                key={course.courseId}
-                type="button"
-                onClick={() => onCourse(course)}
-                className={cx(card, 'w-full p-4 text-left active:scale-[0.995]')}
-              >
+              <div key={course.courseId} className={cx(card, 'w-full p-4 text-left')}>
+                <button type="button" onClick={() => onCourse(course)} className="block w-full text-left active:scale-[0.995]">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className={cx('truncate text-[14.5px] font-semibold leading-snug', ink)}>{course.courseName}</p>
@@ -673,7 +717,15 @@ function Home({
                   </span>
                   <ArrowUpRight className="size-3.5" />
                 </div>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goFiles(course.courseId)}
+                  className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0a0a0a] bg-white px-3 text-[11px] font-semibold text-[#0a0a0a]"
+                >
+                  <FileText className="size-3.5" /> Course files &amp; tasks
+                </button>
+              </div>
             )
           })}
         </div>
@@ -776,60 +828,6 @@ function DeadlineCard({
 }
 
 /* ------------------------------- work ------------------------------- */
-
-function Work({ assignments, onFocus }: { assignments: Assignment[]; onFocus: (assignment: Assignment) => void }) {
-  const groups = useMemo(() => {
-    const now = Date.now()
-    const sorted = [...assignments].sort((a, b) => (a.dueAt ? new Date(a.dueAt).getTime() : Infinity) - (b.dueAt ? new Date(b.dueAt).getTime() : Infinity))
-    return [
-      {
-        key: 'overdue',
-        title: 'Overdue',
-        rows: sorted.filter((a) => a.dueAt && new Date(a.dueAt).getTime() < now && a.status !== 'submitted' && a.status !== 'graded'),
-      },
-      {
-        key: 'soon',
-        title: 'Next 7 days',
-        rows: sorted.filter((a) => a.dueAt && new Date(a.dueAt).getTime() >= now && new Date(a.dueAt).getTime() < now + 7 * 864e5),
-      },
-      {
-        key: 'later',
-        title: 'Later',
-        rows: sorted.filter((a) => !a.dueAt || new Date(a.dueAt).getTime() >= now + 7 * 864e5),
-      },
-    ].filter((group) => group.rows.length > 0)
-  }, [assignments])
-
-  if (assignments.length === 0) {
-    return <EmptyBlock icon={CalendarClock} title="No tasks yet" body="Assignments and quizzes from Moodle show up here after the first scan." />
-  }
-
-  return (
-    <div className="space-y-5">
-      <h1 className={cx('text-[28px] font-semibold leading-tight tracking-[-0.02em]', ink)}>Work</h1>
-      {groups.map((group) => (
-        <section key={group.key} className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <h2 className={cx('text-[13px] font-semibold uppercase tracking-[0.12em]', soft)}>{group.title}</h2>
-            <span className="rounded-full bg-[#0a0a0a] px-1.5 py-0.5 text-[10px] font-semibold text-white">{group.rows.length}</span>
-          </div>
-          {group.rows.map((assignment) => (
-            <DeadlineCard
-              key={assignment.id}
-              assignment={assignment}
-              hoursLeft={
-                assignment.dueAt
-                  ? Math.round((new Date(assignment.dueAt).getTime() - Date.now()) / 3_600_000)
-                  : null
-              }
-              onFocus={() => onFocus(assignment)}
-            />
-          ))}
-        </section>
-      ))}
-    </div>
-  )
-}
 
 /* ------------------------------ updates ----------------------------- */
 

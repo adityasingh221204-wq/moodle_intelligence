@@ -7,6 +7,7 @@ import courseHtml from './fixtures/course.html?raw'
 import coursePlainHtml from './fixtures/course-plain.html?raw'
 import dashboardHtml from './fixtures/dashboard.html?raw'
 import forumHtml from './fixtures/forum.html?raw'
+import folderHtml from './fixtures/folder.html?raw'
 import loginHtml from './fixtures/login.html?raw'
 import moodleCalendarHtml from './fixtures/moodle-calendar.html?raw'
 import quizHtml from './fixtures/quiz.html?raw'
@@ -193,11 +194,10 @@ describe('parseForum', () => {
 })
 
 describe('parseResources', () => {
-  it('reads files, folders and links once each, with a usable kind', () => {
+  it('reads downloadable resource files once and skips folders, pages and external links', () => {
     const list = parseResources(courseHtml, '12', 'Data Structures', BASE)
-    expect(list.map((item) => item.name)).toEqual(['Unit 3 notes', 'Lab manuals', 'Reference site'])
-    expect(list.map((item) => item.kind)).toEqual(['RESOURCE', 'FOLDER', 'URL'])
-    expect(list[0].url).toBe(`${BASE}/mod/resource/view.php?id=401`)
+    expect(list.map((item) => item.name)).toEqual(['Unit 3 notes'])
+    expect(list[0]).toMatchObject({ kind: 'FILE', needsResolve: true, url: `${BASE}/mod/resource/view.php?id=401` })
   })
 })
 
@@ -211,6 +211,7 @@ describe('scrape with fixture pages', () => {
       [`${BASE}/mod/assign/index.php?id=12`]: assignHtml,
       [`${BASE}/mod/quiz/index.php?id=12`]: quizHtml,
       [`${BASE}/mod/forum/view.php?id=130`]: forumHtml,
+      [`${BASE}/mod/folder/view.php?id=402`]: folderHtml,
       [`${BASE}/calendar/view.php?view=upcoming`]: moodleCalendarHtml,
     }
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -265,14 +266,14 @@ describe('scrape with fixture pages', () => {
 
     expect(snapshot.resources.map((item) => item.name)).toEqual([
       'Unit 3 notes',
-      'Lab manuals',
-      'Reference site',
+      'Lab manual 1.pdf',
+      'Lab manual 2.pdf',
       'ER diagrams',
     ])
 
     // One dashboard call, two course pages, the attendance index fallback for the second course,
-    // one call per module page, and the calendar page.
-    expect(fetchMock).toHaveBeenCalledTimes(9)
+    // one call per module page, one folder page, and the calendar page.
+    expect(fetchMock).toHaveBeenCalledTimes(10)
     expect(snapshot.calendarEvents.map((event) => event.title)).toContain('DBMS Unit Test')
   })
 

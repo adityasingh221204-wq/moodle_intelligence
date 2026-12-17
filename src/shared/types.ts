@@ -73,9 +73,16 @@ export interface Resource {
   courseId: string
   courseName: string
   name: string
-  /** PDF, PPT, folder, page, URL… as printed in the module name. */
+  /** Short type badge: PDF, DOCX, PPTX, XLSX, ZIP, PNG, FILE… */
   kind: string
+  /** Direct pluginfile URL, or a mod/resource view.php URL resolved on download. */
   url: string
+  /** Section heading printed on the course page, when Moodle shows one. */
+  section?: string | null
+  /** File size in bytes, when Moodle prints one. */
+  size?: number | null
+  /** True when url is a mod/resource view page that must be resolved first. */
+  needsResolve?: boolean
 }
 
 export interface MoodleCalendarEvent {

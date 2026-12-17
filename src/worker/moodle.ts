@@ -36,7 +36,7 @@ export interface Credentials {
 }
 
 export class MoodleError extends Error {
-  code: 'credentials' | 'captcha' | 'blocked' | 'network' | 'session' | 'budget'
+  code: 'credentials' | 'captcha' | 'blocked' | 'network' | 'session' | 'budget' | 'file' | 'too-large'
   constructor(code: MoodleError['code'], message: string) {
     super(message)
     this.code = code
@@ -562,24 +562,182 @@ export function parseForum(html: string, courseId: string, courseName: string, b
   return list
 }
 
-export function parseResources(html: string, courseId: string, courseName: string, base: string): Resource[] {
-  const $ = cheerio.load(html)
+const FILE_NAME_EXT = /\.([a-z0-9]{2,5})(?:$|[?#])/i
+const GENERIC_LINK = /^(download|open|view|view file|file|resource|click here|link|attachment)$/i
+
+function decodeBasename(url: string): string {
+  try {
+    const base = new URL(url).pathname.split('/').filter(Boolean).pop() ?? ''
+    return decodeURIComponent(base).replace(/\+/g, ' ')
+  } catch {
+    return ''
+  }
+}
+
+function kindFromNameAndUrl(name: string, url: string): string {
+  const fromName = FILE_NAME_EXT.exec(name.trim())?.[1]
+  const fromUrl = FILE_NAME_EXT.exec(decodeBasename(url))?.[1]
+  const ext = (fromName ?? fromUrl ?? '').toLowerCase()
+  if (!ext) return 'FILE'
+  if (ext === 'jpeg') return 'JPG'
+  if (ext === 'htm' || ext === 'html') return 'HTML'
+  return ext.toUpperCase().slice(0, 5)
+}
+
+function sizeInText(value: string): number | null {
+  const hit = /(\d+(?:\.\d+)?)\s*(KB|KIB|MB|MIB|GB|bytes?)\b/i.exec(value)
+  if (!hit) return null
+  const amount = Number(hit[1])
+  const unit = hit[2].toLowerCase()
+  if (!Number.isFinite(amount)) return null
+  if (unit.startsWith('k')) return Math.round(amount * 1024)
+  if (unit.startsWith('m')) return Math.round(amount * 1024 * 1024)
+  if (unit.startsWith('g')) return Math.round(amount * 1024 * 1024 * 1024)
+  return Math.round(amount)
+}
+
+function sectionForLink($: cheerio.CheerioAPI, node: any): string | null {
+  const anchor = $(node)
+  const container = anchor.closest('li.section, .course-section, .section, [data-sectionid], [data-sectionname]')
+  if (container.length) {
+    const attr = text(container.attr('data-sectionname'))
+    if (attr) return attr
+    const heading = text(container.find('.sectionname, .section-title, .sectionheading, .content h3, h3').first().text())
+    if (heading) return heading.replace(/^section\s*\d+\s*[:.]?\s*/i, '').trim() || heading
+  }
+  const previous = anchor.prevAll('.sectionname, .section-title, h3').first()
+  const prevText = previous.length ? text(previous.text()) : ''
+  return prevText ? prevText.replace(/^section\s*\d+\s*[:.]?\s*/i, '').trim() || prevText : null
+}
+
+function isPluginfileUrl(url: URL): boolean {
+  return /\/pluginfile\.php\//.test(url.pathname) || /\/webservice\/pluginfile\.php\//.test(url.pathname)
+}
+
+function isHtmlPageUrl(url: URL): boolean {
+  return /\/mod\/(?:page|url)\/view\.php/.test(url.pathname)
+}
+
+function isResourceViewUrl(url: URL): boolean {
+  return /\/mod\/resource\/(?:view\.php|[^/]*$)/.test(url.pathname) && !/\/index\.php$/.test(url.pathname)
+}
+
+/** Real downloadable course files: pluginfile links, mod/resource files and
+    attachments in labels/intros. External links and HTML page activities are skipped. */
+function parseFileAnchors(
+  $: cheerio.CheerioAPI,
+  html: string,
+  courseId: string,
+  courseName: string,
+  base: string,
+  defaultSection?: string | null,
+): Resource[] {
   const list: Resource[] = []
   const seen = new Set<string>()
-  $('a[href*="/mod/resource/"], a[href*="/mod/folder/"], a[href*="/mod/page/"], a[href*="/mod/url/"]').each(
-    (_, node) => {
-      const href = absolute(base, $(node).attr('href'))
-      const name = text($(node).text())
-      if (!href || !name || name.length < 3 || seen.has(href)) return
-      seen.add(href)
-      const kind =
-        /\/mod\/(\w+)\//.exec(href)?.[1] ??
-        /\.(\w{2,4})$/.exec(name.toLowerCase())?.[1] ??
-        'resource'
-      list.push({ id: href, courseId, courseName, name, kind: kind.toUpperCase(), url: href })
-    },
-  )
+  let baseOrigin = ''
+  try {
+    baseOrigin = new URL(base).origin
+  } catch {
+    baseOrigin = ''
+  }
+  const push = (href: string, rawName: string, node: any) => {
+    let parsed: URL
+    try {
+      parsed = new URL(href)
+    } catch {
+      return
+    }
+    // Files only: never run off the Moodle host, never treat mail/JS links as files.
+    if (baseOrigin && parsed.origin !== baseOrigin) return
+    if (!/^https?:$/.test(parsed.protocol)) return
+    if (isHtmlPageUrl(parsed)) return
+    const plugin = isPluginfileUrl(parsed)
+    const resourceView = isResourceViewUrl(parsed)
+    if (!plugin && !resourceView) return
+    if (plugin && /\/mod_page\//.test(parsed.pathname) && /\.html?$/i.test(parsed.pathname)) return
+    const url = parsed.toString()
+    if (seen.has(url)) return
+    const basename = decodeBasename(url)
+    let name = text(rawName)
+    if (!name || name.length < 2 || GENERIC_LINK.test(name)) name = resourceView ? 'Moodle file' : basename || name || 'Moodle file'
+    if (name.length < 2) return
+    seen.add(url)
+    const anchor = node ? $(node) : null
+    const rowText = anchor ? text(anchor.closest('li, tr, .activity, .activityinstance, .resourceworkaround, .fileuploadsubmission, .fp-filename-icon, p, div').first().text()) : ''
+    const sizeAttr = anchor ? Number(anchor.closest('[data-size]').attr('data-size')) : NaN
+    const section = defaultSection || (node ? sectionForLink($, node) : null)
+    list.push({
+      id: url,
+      courseId,
+      courseName,
+      name: name.slice(0, 180),
+      kind: kindFromNameAndUrl(name, resourceView ? '' : url),
+      url,
+      section: section || null,
+      size: Number.isFinite(sizeAttr) && sizeAttr > 0 ? sizeAttr : sizeInText(rowText),
+      needsResolve: resourceView,
+    })
+  }
+
+  $('a[href]').each((_, node) => {
+    const href = absolute(base, $(node).attr('href'))
+    if (href) push(href, $(node).text(), node)
+  })
+  // Some themes embed the file instead of printing a link (PDF viewer, object, iframe).
+  $('object[data], embed[src], iframe[src], source[src]').each((_, node) => {
+    const raw = $(node).attr('data') ?? $(node).attr('src')
+    const href = absolute(base, raw)
+    if (!href) return
+    const title = $(node).attr('title') ?? $(node).closest('.resourcecontent, .activity').find('.activityinstance, .fp-filename, h3').first().text()
+    push(href, title, null)
+  })
+  // Moodle sometimes puts the pluginfile URL in an inline script or media player config.
+  const scriptHits = html.match(/https?:\\?\/\\?\/[^"'<>\s]+\/pluginfile\.php\/[^"'<>\s]+/g) ?? []
+  for (const hit of scriptHits) {
+    const href = hit.replace(/\\\//g, '/')
+    push(href, decodeBasename(href), null)
+  }
   return list
+}
+
+export function parseResources(
+  html: string,
+  courseId: string,
+  courseName: string,
+  base: string,
+  defaultSection?: string | null,
+): Resource[] {
+  const $ = cheerio.load(html)
+  return parseFileAnchors($, html, courseId, courseName, base, defaultSection)
+}
+
+/** Folder activity links on a course page: their pages hold the real pluginfile links. */
+export function findFolderLinks(html: string, base: string): { url: string; name: string }[] {
+  const $ = cheerio.load(html)
+  const out: { url: string; name: string }[] = []
+  const seen = new Set<string>()
+  $('a[href*="/mod/folder/"]').each((_, node) => {
+    const url = absolute(base, $(node).attr('href'))
+    if (!url || !/\/mod\/folder\/(?:view\.php|[^/]*$)/.test(new URL(url).pathname)) return
+    if (seen.has(url)) return
+    seen.add(url)
+    out.push({ url, name: text($(node).text()) || 'Folder' })
+  })
+  return out
+}
+
+/** First pluginfile link inside a resource/folder page. */
+export function findPluginfileInHtml(html: string, base: string): string | null {
+  const $ = cheerio.load(html)
+  const selectors = ['a[href*="pluginfile.php"]', 'object[data*="pluginfile.php"]', 'embed[src*="pluginfile.php"]', 'iframe[src*="pluginfile.php"]', 'source[src*="pluginfile.php"]']
+  for (const selector of selectors) {
+    const node = $(selector).first()
+    const raw = node.attr('href') ?? node.attr('data') ?? node.attr('src')
+    const href = absolute(base, raw)
+    if (href && /\/pluginfile\.php\//.test(href)) return href
+  }
+  const hit = html.match(/https?:\\?\/\\?\/[^"'<>\s]+\/pluginfile\.php\/[^"'<>\s]+/)?.[0]
+  return hit ? hit.replace(/\\\//g, '/') : null
 }
 
 export function parseCourses(html: string, base: string): { id: string; name: string }[] {
@@ -770,7 +928,8 @@ export function parseCalendarEvents(html: string, base: string, now = new Date()
 export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> {
   const base = credentials.baseUrl.replace(/\/$/, '')
   const jar: Jar = { ...credentials.cookies }
-  const fetcher = new Fetcher(jar, Date.now() + SYNC_TIME_BUDGET_MS)
+  const syncDeadline = Date.now() + SYNC_TIME_BUDGET_MS
+  const fetcher = new Fetcher(jar, syncDeadline)
   const warnings: string[] = []
 
   const dashboard = await fetcher.get(`${base}/my/`)
@@ -794,6 +953,7 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
   const announcements: Announcement[] = []
   const resources: Resource[] = []
   let budgetHit = false
+  let folderFetches = 0
 
   for (const course of courses) {
     if (budgetHit) break
@@ -886,6 +1046,25 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
           warnings.push(`Announcements unavailable for ${course.name}.`)
         }
       }
+
+      // Folder activities keep their real files on a separate page. Fetch a few
+      // when the request and time budget allow; never let a folder stop a sync.
+      const folderLinks = findFolderLinks(page, base).slice(0, 2)
+      for (const folder of folderLinks) {
+        if (folderFetches >= 6 || fetcher.used >= REQUEST_BUDGET - 5 || Date.now() > syncDeadline - 1500) break
+        folderFetches += 1
+        try {
+          const folderHtml = await fetcher.get(folder.url)
+          resources.push(...parseResources(folderHtml, course.id, course.name, base, folder.name))
+        } catch (error) {
+          if (error instanceof MoodleError && error.code === 'budget') {
+            warnings.push(`Folder contents skipped for ${course.name} to stay inside the sync time limit.`)
+            break
+          }
+          if (error instanceof MoodleError && error.code === 'session') throw error
+          warnings.push(`Folder page unavailable: ${folder.name} in ${course.name}.`)
+        }
+      }
     } catch (error) {
       if (error instanceof MoodleError && error.code === 'budget') {
         budgetHit = true
@@ -933,5 +1112,121 @@ export async function scrape(credentials: Credentials): Promise<MoodleSnapshot> 
     resources: resources.filter((item, index, all) => all.findIndex((x) => x.url === item.url) === index),
     calendarEvents,
     warnings,
+  }
+}
+
+/* --------------------------- course file bytes --------------------------- */
+
+export const MAX_FILE_BYTES = 30 * 1024 * 1024
+
+export interface DownloadedMoodleFile {
+  bytes: Uint8Array
+  contentType: string
+  filename: string
+  finalUrl: string
+}
+
+function filenameFromDisposition(header: string | null): string {
+  if (!header) return ''
+  const star = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header)?.[1]
+  if (star) {
+    try {
+      return decodeURIComponent(star.trim().replace(/^"|"$/g, ''))
+    } catch {
+      return star.trim().replace(/^"|"$/g, '')
+    }
+  }
+  const plain = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(header)
+  return (plain?.[1] ?? plain?.[2] ?? '').trim()
+}
+
+async function readLimitedBytes(response: Response, limit: number): Promise<Uint8Array> {
+  const length = Number(response.headers.get('content-length') ?? '')
+  if (Number.isFinite(length) && length > limit) {
+    throw new MoodleError('too-large', 'This file is too large to save offline (limit 30 MB).')
+  }
+  let buffer: ArrayBuffer
+  try {
+    buffer = await response.arrayBuffer()
+  } catch {
+    throw new MoodleError('file', 'Moodle stopped sending the file. Try again in a moment.')
+  }
+  if (buffer.byteLength > limit) {
+    throw new MoodleError('too-large', 'This file is too large to save offline (limit 30 MB).')
+  }
+  return new Uint8Array(buffer)
+}
+
+/**
+ * Download one real Moodle file with the student's saved session.
+ * A mod/resource or mod/page view page is resolved to its pluginfile link first.
+ * The caller validates the URL origin/path before calling this function.
+ */
+export async function fetchMoodleFile(
+  credentials: Credentials,
+  url: string,
+  limit = MAX_FILE_BYTES,
+  depth = 0,
+): Promise<DownloadedMoodleFile> {
+  const jar: Jar = { ...credentials.cookies }
+  let response: Response
+  try {
+    response = await fetchWithTimeout(url, {
+      headers: {
+        cookie: cookieHeader(jar),
+        'user-agent': UA,
+        accept: '*/*',
+        'accept-language': 'en-IN,en;q=0.9',
+      },
+      redirect: 'follow',
+    })
+  } catch {
+    throw new MoodleError('network', 'Moodle did not send the file in time. Try again in a moment.')
+  }
+  storeCookies(jar, response)
+  if (response.status === 401 || response.status === 403) {
+    throw new MoodleError('session', 'Moodle refused the file. Sign in again and retry.')
+  }
+  if (response.status === 404) {
+    throw new MoodleError('file', 'This file is no longer on Moodle.')
+  }
+  if (!response.ok) {
+    throw new MoodleError('file', `Moodle returned ${response.status} for this file.`)
+  }
+
+  const contentType = (response.headers.get('content-type') ?? 'application/octet-stream').split(';')[0].trim().toLowerCase()
+  const isHtml = contentType === 'text/html' || contentType === 'application/xhtml+xml'
+  const path = (() => {
+    try {
+      return new URL(response.url || url).pathname
+    } catch {
+      return ''
+    }
+  })()
+  const viewPage = /\/mod\/(?:resource|page|folder)\//.test(path) && !/\/pluginfile\.php\//.test(path)
+
+  if ((isHtml || viewPage) && depth < 2) {
+    const html = await response.text().catch(() => '')
+    if (loginPage(html)) throw new MoodleError('session', 'The Moodle session expired. Sign in again.')
+    const next = findPluginfileInHtml(html, response.url || url)
+    if (next) return fetchMoodleFile({ ...credentials, cookies: jar }, next, limit, depth + 1)
+    if (/\/mod\/folder\//.test(path)) {
+      throw new MoodleError('file', 'Open this folder on the course page to get its files.')
+    }
+    throw new MoodleError('file', 'Moodle did not return a downloadable file for this item.')
+  }
+  if (isHtml) {
+    const html = await response.text().catch(() => '')
+    if (loginPage(html)) throw new MoodleError('session', 'The Moodle session expired. Sign in again.')
+    throw new MoodleError('file', 'Moodle returned a web page, not a file. This item may be an external link or a page.')
+  }
+
+  const bytes = await readLimitedBytes(response, limit)
+  const filename = filenameFromDisposition(response.headers.get('content-disposition')) || decodeBasename(response.url || url) || 'moodle-file'
+  return {
+    bytes,
+    contentType: contentType || 'application/octet-stream',
+    filename,
+    finalUrl: response.url || url,
   }
 }

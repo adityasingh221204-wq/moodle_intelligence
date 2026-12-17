@@ -46,8 +46,8 @@ describe('SIT Zine rename', () => {
   it('keeps the Android package id and the old APK route in config', () => {
     const gradle = readFileSync(join(root, 'android/app/build.gradle'), 'utf8')
     expect(gradle).toContain('applicationId "in.edu.sit.intelligence"')
-    expect(gradle).toContain('versionCode 9')
-    expect(gradle).toContain('versionName "2.5.0"')
+    expect(gradle).toContain('versionCode 10')
+    expect(gradle).toContain('versionName "2.6.0"')
     const strings = readFileSync(join(root, 'android/app/src/main/res/values/strings.xml'), 'utf8')
     expect(strings).toContain('<string name="app_name">SIT Zine</string>')
     expect(strings).toContain('<string name="package_name">in.edu.sit.intelligence</string>')
@@ -155,31 +155,40 @@ describe('clock format toggle', () => {
   })
 })
 
-describe('YOU settings sections', () => {
-  it('groups the five sections in order with their rows', () => {
+describe('MORE settings sections', () => {
+  it('lists the six Settings panel groups in order with their rows', () => {
     expect(SETTINGS_SECTIONS.map((section) => section.title)).toEqual([
+      'Moodle hub',
       'Timetable',
-      'Alerts',
       'Appearance',
-      'App and version',
-      'About',
+      'Alert settings',
+      'Notices and files',
+      'App and data',
     ])
-    expect(SETTINGS_SECTIONS.map((section) => section.index)).toEqual(['01', '02', '03', '04', '05'])
+    expect(SETTINGS_SECTIONS.map((section) => section.index)).toEqual(['01', '02', '03', '04', '05', '06'])
     const rows = SETTINGS_SECTIONS.flatMap((section) => section.rows)
-    for (const expected of ['Upload new Excel', 'Batch', 'Semester sheet', 'Allow notifications', 'Allow exact reminders', 'Clock format', "What's new", 'Download APK', 'Project link']) {
+    for (const expected of ['Upload new Excel', 'Batch', 'Semester sheet', 'Allow notifications', 'Allow exact reminders', 'Clock format', 'Privacy blur', 'Download APK', 'Course files']) {
       expect(rows).toContain(expected)
     }
   })
 
-  it('renders the sections and the credit in the phone You tab', () => {
-    const you = readFileSync(join(root, 'src/sections/mobile/YouSettings.tsx'), 'utf8')
-    expect(you).toContain('SETTINGS_SECTIONS')
-    expect(you).toContain('Allow exact reminders')
-    expect(you).toContain('Clock format')
-    expect(you).toContain('Download APK')
-    expect(you).toContain('APP_CREDIT')
-    expect(you).toContain('Project link')
-    expect(you).toContain('onClockFormat')
+  it('renders three More cards, the Settings panel and the credit', () => {
+    const more = readFileSync(join(root, 'src/sections/mobile/YouSettings.tsx'), 'utf8')
+    expect(more).toContain('Edit profile')
+    expect(more).toContain('Settings')
+    expect(more).toContain('About')
+    expect(more).toContain('Settings2')
+    expect(more).toContain('Allow exact reminders')
+    expect(more).toContain('Clock format')
+    expect(more).toContain('Download APK')
+    expect(more).toContain('APP_CREDIT')
+    expect(more).toContain('onClockFormat')
+    expect(more).toContain('Moodle hub')
+    expect(more).toContain('Notices and files')
+    expect(more).not.toContain('OfflineFiles')
+    const access = readFileSync(join(root, 'src/components/AccessBar.tsx'), 'utf8')
+    expect(access).toContain("label: 'More'")
+    expect(access).not.toContain("label: 'You'")
   })
 })
 

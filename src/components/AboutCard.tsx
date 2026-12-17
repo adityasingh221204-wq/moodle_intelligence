@@ -1,7 +1,7 @@
 /* Made By Aditya Singh */
 /*
   About card: brand, version, build, the path (changelog) and credits.
-  Used in the landing page, desktop You and phone You.
+  Used in the landing page and in More.
   Made By Aditya Singh
 */
 import { APP_APK_PATH, APP_AUTHOR, APP_CREDIT, APP_NAME, APP_NAME_UPPER, APP_REPO_URL } from '../lib/brand'

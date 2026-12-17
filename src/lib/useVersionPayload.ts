@@ -1,7 +1,7 @@
 /* Made By Aditya Singh */
 /*
-  Small client hook for /version.json. Shared by About, YOU > App and version
-  and the desktop You tab so the build date always comes from the live deploy.
+  Small client hook for /version.json. Shared by About, More > About
+  and the desktop More tab so the build date always comes from the live deploy.
   Made By Aditya Singh
 */
 import { useEffect, useState } from 'react'

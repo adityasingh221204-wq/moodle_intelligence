@@ -8,6 +8,7 @@
     POST /api/logout
     GET  /api/sync        — scrape the live portal, return a snapshot
     GET  /api/attendance  — last good Moodle attendance saved for this user
+    GET  /api/files/fetch — download one real Moodle course file (cached)
     GET  /api/push/key    — VAPID public key, when configured
     GET  /api/alerts      — the notification centre, newest first (Postgres)
     POST /api/alerts      — store the alerts a sync just raised
@@ -21,7 +22,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
 import type { SessionState } from '../shared/types'
 import { decryptJson, encryptJson, vaultKey } from './crypto'
-import { login, MoodleError, scrape } from './moodle'
+import { fetchMoodleFile, login, MoodleError, scrape } from './moodle'
+import { allowedFileUrl, contentDisposition, fileCacheKey, loadFileCache, safeDownloadName, saveFileCache } from './fileStore'
 import { ALERT_LIMIT, createAlerts, loadAlerts, markAlertsRead, parseAlerts } from './alerts'
 import { DatabaseUnavailable } from './db'
 import { isDatabaseUnavailable, loadSavedAttendance, mergeAttendance, saveAttendance } from './attendanceStore'
@@ -212,6 +214,22 @@ app.post('/api/logout', (c) => {
 })
 
 /** Merge a fresh scrape with the saved attendance, then save the result. */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms)
+      }),
+    ])
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function mergeAndSaveAttendance(
   snapshot: Awaited<ReturnType<typeof scrape>>,
   username: string,
@@ -221,10 +239,11 @@ async function mergeAndSaveAttendance(
     attendance: [],
     fetchedAt: null,
   }
-  try {
-    saved = await loadSavedAttendance(username, binding)
-  } catch {
-    // No database yet: the fresh numbers still return with this sync.
+  // A slow or missing database must never make sync look dead. Wait at most
+  // 2.5 seconds for the saved copy, and at most 3 seconds to save the new one.
+  if (binding || (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.DATABASE_URL) {
+    const loaded = await withTimeout(loadSavedAttendance(username, binding), 2500)
+    if (loaded) saved = loaded
   }
   const merged = mergeAttendance(saved.attendance, snapshot.attendance)
   const warnings = snapshot.warnings.slice()
@@ -235,7 +254,7 @@ async function mergeAndSaveAttendance(
   }
   const next = { ...snapshot, attendance: merged.attendance, warnings }
   if (next.attendance.length > 0) {
-    await saveAttendance(username, next.attendance, next.fetchedAt, binding).catch(() => undefined)
+    await withTimeout(saveAttendance(username, next.attendance, next.fetchedAt, binding).then(() => true), 3000)
   }
   return next
 }
@@ -290,6 +309,50 @@ app.get('/api/sync', async (c) => {
     }
     return c.json({ error: 'The sync failed for an unknown reason.' }, 502)
   }
+})
+
+/* ------------------------------ course files ----------------------------- */
+
+app.get('/api/files/fetch', async (c) => {
+  const { credentials } = await readVault(c)
+  if (!credentials) return c.json({ error: 'Sign in to Moodle first.', code: 'unauthenticated' }, 401)
+  const target = allowedFileUrl(credentials.baseUrl, c.req.query('url'))
+  if (!target) {
+    return c.json({ error: 'This link is not a downloadable Moodle course file.', code: 'bad_url' }, 400, {
+      'cache-control': 'no-store',
+    })
+  }
+  const key = await fileCacheKey(target)
+  let file = await loadFileCache(credentials.username, key, c.env.DATABASE_URL)
+  if (!file) {
+    try {
+      const fetched = await fetchMoodleFile(credentials, target)
+      file = {
+        bytes: fetched.bytes,
+        contentType: fetched.contentType,
+        filename: fetched.filename,
+        size: fetched.bytes.length,
+        fetchedAt: new Date().toISOString(),
+      }
+      await saveFileCache(credentials.username, key, file, c.env.DATABASE_URL)
+    } catch (error) {
+      if (error instanceof MoodleError) {
+        const status = error.code === 'session' ? 401 : error.code === 'too-large' ? 413 : error.code === 'file' ? 404 : 502
+        return c.json({ error: error.message, code: error.code }, status, { 'cache-control': 'no-store' })
+      }
+      return c.json({ error: 'Moodle did not send this file. Try again in a moment.' }, 502, { 'cache-control': 'no-store' })
+    }
+  }
+  const filename = safeDownloadName(c.req.query('name'), file.filename)
+  const headers = new Headers({
+    'content-type': file.contentType || 'application/octet-stream',
+    'content-length': String(file.bytes.length),
+    'content-disposition': contentDisposition(filename),
+    'cache-control': 'private, no-store',
+    'x-file-cache': 'server',
+  })
+  const body = file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.byteLength) as ArrayBuffer
+  return new Response(body, { status: 200, headers })
 })
 
 /* ----------------------------- calendar feed ---------------------------- */

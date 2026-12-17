@@ -1,8 +1,11 @@
 /* Made By Aditya Singh */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   BellRing,
+  Info,
   CalendarDays,
   Database,
   Download,
@@ -37,7 +40,6 @@ import type { ClockFormat } from '../../lib/clock'
 import { APP_APK_PATH, APP_CREDIT, APP_REPO_URL } from '../../lib/brand'
 import { APP_VERSION, WHATS_NEW } from '../../lib/version'
 import { buildDateLabel, buildIdOf, useVersionPayload } from '../../lib/useVersionPayload'
-import { OfflineFiles } from '../../components/OfflineFiles'
 
 export function ToolsView({
   snapshot,
@@ -66,6 +68,7 @@ export function ToolsView({
   onSaveCalendar,
   onRemoveCalendar,
   onRefreshCalendar,
+  onOpenFiles,
   timetablePanel,
   clockFormat = '24',
   onChangeClockFormat,
@@ -96,6 +99,7 @@ export function ToolsView({
   onSaveCalendar: (url: string) => Promise<boolean>
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
+  onOpenFiles?: () => void
   timetablePanel: TimetablePanelProps
   clockFormat?: ClockFormat
   onChangeClockFormat: (format: ClockFormat) => void
@@ -103,6 +107,7 @@ export function ToolsView({
   const name = displayNameOf(profile, session)
   const classCount = filterClasses(timetablePanel.store.classes, timetablePanel.store.batch).length
   const baseUrl = snapshot?.baseUrl ?? 'https://lms.sitpune.edu.in'
+  const [panel, setPanel] = useState<'root' | 'settings' | 'about'>('root')
   const versionPayload = useVersionPayload()
   const buildDate = buildDateLabel(versionPayload)
   const buildId = buildIdOf(versionPayload)
@@ -117,7 +122,98 @@ export function ToolsView({
     return [...map.entries()]
   }, [graded])
 
+  if (panel === 'root') {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4" id="more">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <Eyebrow>05 / More</Eyebrow>
+            <h1 className="mt-1 text-[26px] font-medium tracking-tight text-ink">More</h1>
+            <p className="mt-1 text-[12px] text-muted">Profile, settings and about — no long scroll.</p>
+          </div>
+          <span className="red-block sticker !rotate-[1deg] !px-2.5 !py-1 !text-[10px] !font-bold">{APP_CREDIT}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className="glass flex w-full items-center gap-4 rounded-[22px] border border-white/8 p-5 text-left transition-colors hover:border-white/25"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06] font-mono text-[13px] text-ink">
+            {initialsOf(name) || '·'}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-medium text-ink">{name || 'Edit profile'}</span>
+            <span className="mt-0.5 block truncate text-[11.5px] text-muted">
+              {[profile.programme, profile.batch, session?.username].filter(Boolean).join(' · ') || 'Add your programme and batch'}
+            </span>
+            <span className="mt-2 inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#f2efe8]">
+              <Pencil className="size-3" /> Edit profile
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel('settings')}
+          className="glass flex w-full items-center gap-4 rounded-[22px] border border-white/8 p-5 text-left transition-colors hover:border-white/25"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06] text-[#f2efe8]">
+            <Settings className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium text-ink">Settings</span>
+            <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
+              Moodle hub, timetable, appearance, alert settings, notices and files, blur, sync and data.
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel('about')}
+          className="glass flex w-full items-center gap-4 rounded-[22px] border border-white/8 p-5 text-left transition-colors hover:border-white/25"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06] text-[#f2efe8]">
+            <Info className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium text-ink">About</span>
+            <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
+              Version {APP_VERSION}, build facts, what's new, changelog, Android APK and credits.
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted" />
+        </button>
+        <p className="pt-1 text-center font-mono text-[9.5px] uppercase tracking-[0.16em] text-faint">{APP_CREDIT}</p>
+      </div>
+    )
+  }
+
+  if (panel === 'about') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <button
+          type="button"
+          onClick={() => setPanel('root')}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-[12px] text-body hover:text-ink"
+        >
+          <ArrowLeft className="size-3.5" /> More
+        </button>
+        <AboutCard />
+        <p className="text-center font-mono text-[9.5px] uppercase tracking-[0.16em] text-faint">{APP_CREDIT}</p>
+      </div>
+    )
+  }
+
   return (
+    <>
+      <button
+        type="button"
+        onClick={() => setPanel('root')}
+        className="mb-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-[12px] text-body hover:text-ink"
+      >
+        <ArrowLeft className="size-3.5" /> More
+      </button>
     <div className="grid gap-4 xl:grid-cols-2">
       <GlassCard className="p-6 xl:col-span-2" hover={false}>
         <div className="flex flex-wrap items-center gap-4">
@@ -193,15 +289,19 @@ export function ToolsView({
         </div>
         <TimetableUpload {...timetablePanel} clockFormat={clockFormat} />
         <div className="mt-5 border-t border-white/8 pt-5">
-          <OfflineFiles
-            classes={timetablePanel.store.classes}
-            batch={timetablePanel.store.batch}
-            sheetName={timetablePanel.store.sheetName}
-            attendance={snapshot?.attendance ?? []}
-            target={target}
-            studentName={name}
-            syncedAt={lastSync}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Eyebrow>Course files</Eyebrow>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                Real Moodle notes, slides and question papers are in Work &gt; Files. Save them for offline use there.
+              </p>
+            </div>
+            {onOpenFiles ? (
+              <Button size="sm" variant="outline" onClick={onOpenFiles}>
+                Open Work &gt; Files
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -535,5 +635,6 @@ export function ToolsView({
         <AboutCard />
       </div>
     </div>
+    </>
   )
 }

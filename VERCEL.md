@@ -3,7 +3,7 @@
 This guide puts the **same SIT Zine website and the same API** on one Vercel
 project, with a free Neon Postgres database for alerts. No feature is removed:
 `/api/health`, `/api/session`, `/api/login`, `/api/logout`, `/api/sync`,
-`/api/attendance`, `/api/push/key`, `/api/alerts`, `/api/alerts/read` and `/api/calendar/*` all run
+`/api/attendance`, `/api/files/fetch`, `/api/push/key`, `/api/alerts`, `/api/alerts/read` and `/api/calendar/*` all run
 from `api/index.ts` through the exact same Hono app the Cloudflare Worker uses
 (`src/worker/index.ts`). There is no second copy of any route.
 
@@ -87,9 +87,10 @@ If the copy misses `?sslmode=require`, add it at the end. `src/worker/db.ts` and
 ## Part 2 — Create the alerts table (`db:migrate`)
 
 Run this once from your computer, in the project folder, before or after the
-first deploy. It creates `alerts` from `db/migrations/001_alerts.sql` and
-`attendance_cache` (the last good Moodle attendance per user) from
-`db/migrations/002_attendance.sql`.
+first deploy. It creates `alerts` from `db/migrations/001_alerts.sql`, `attendance_cache`
+(the last good Moodle attendance per user) from `db/migrations/002_attendance.sql`,
+and `file_cache` (server cache for real Moodle course file downloads) from
+`db/migrations/003_files.sql`.
 
 1. Install packages if you have not already: `npm ci`
 2. Create a file named `.env` in the project folder (it is git-ignored). Put
@@ -110,7 +111,7 @@ first deploy. It creates `alerts` from `db/migrations/001_alerts.sql` and
    `alerts` and `alerts_read`. Running it again is safe.
 
 **Alternative (no local setup):** in the Neon dashboard open **SQL Editor**,
-paste the whole contents of `db/migrations/001_alerts.sql`, and click **Run**.
+paste the whole contents of `db/migrations/001_alerts.sql`, then `002_attendance.sql`, then `003_files.sql`, and click **Run** for each.
 
 ---
 
@@ -170,7 +171,7 @@ curl -s https://sit-zine.vercel.app/api/sync
 curl -s -o /dev/null -w "%{http_code}\n" https://sit-zine.vercel.app/version.json
 # 200
 curl -s https://sit-zine.vercel.app/version.json
-# {"version":"2.5.0","build":"...","date":"...","environment":"production"}
+# {"version":"2.6.0","build":"...","date":"...","environment":"production"}
 
 curl -sIL https://sit-zine.vercel.app/downloads/sit-zine.apk | grep -iE '^HTTP|content-length'
 curl -sIL https://sit-zine.vercel.app/downloads/sit-intelligence.apk | grep -iE '^HTTP|content-length'
@@ -315,6 +316,7 @@ Check current numbers any time at
 | --- | --- |
 | Vercel build says `vite.vercel.config.ts` or `npm run build:vercel` not found | Make sure you imported `adityasingh221204-wq/moodle_intelligence` on `main` and the Build Command is `npm run build:vercel`, Output Directory `dist/client`, Framework Preset **Other**. |
 | `/api/health` works, `/api/alerts` returns 503 | `DATABASE_URL` is wrong or missing on Vercel, or Part 2 was not run. Check the Neon pooled string includes the password and `sslmode=require`. |
+| `/api/files/fetch` returns 502 | The file may be too large (30 MB limit) or Moodle did not send it. If it works once and not after a restart, the `file_cache` table is missing: run `npm run db:migrate` or paste `db/migrations/003_files.sql` in the Neon SQL Editor. |
 | `/api/alerts` returns 502 | The table is missing. Run `npm run db:migrate` against the same Neon database, or run `db/migrations/001_alerts.sql` in the Neon SQL Editor. |
 | `/api/session` shows `"vault":"fallback"` | `VAULT_KEY` is missing or shorter than 16 characters. Add it in Vercel env vars and **Redeploy** (env changes need a new deployment). |
 | Everyone gets logged out after changing env vars | `VAULT_KEY` changed. Old cookies cannot be decrypted. Set one stable key and keep it. |

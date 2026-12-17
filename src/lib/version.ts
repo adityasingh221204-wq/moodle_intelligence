@@ -2,11 +2,11 @@
 /*
   One place for the app's version facts. The Vite build writes the same
   values to /version.json (see vite.config.ts), the Landing path section,
-  and the About card in "You" read from here.
+  and the About card in "More" read from here.
 */
-export const APP_VERSION = '2.5.0'
-export const APP_VERSION_LABEL = 'v2.5'
-export const APP_VERSION_CODE = 9
+export const APP_VERSION = '2.6.0'
+export const APP_VERSION_LABEL = 'v2.6'
+export const APP_VERSION_CODE = 10
 
 export interface ReleaseNote {
   version: string
@@ -57,13 +57,13 @@ export const CHANGELOG: ReleaseNote[] = [
     version: '2.3.0',
     label: 'v2.3',
     title: 'SIT Zine',
-    line: 'New name and hand-drawn calendar-clock icon, grouped You settings, 12/24 clock and credits.',
+    line: 'New name and hand-drawn calendar-clock icon, settings sections, 12/24 clock and credits.',
   },
   {
     version: '2.4.0',
     label: 'v2.4',
     title: 'Plan bunks, keep PDFs',
-    line: 'Bunk Planner screen with safe bunks, recovery steps and cheapest day; offline PDF files in YOU.',
+    line: 'Bunk Planner screen with safe bunks, recovery steps and cheapest day; offline PDF files in the settings tab.',
   },
   {
     version: '2.5.0',
@@ -71,18 +71,24 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Real Moodle attendance',
     line: 'Read-only attendance scraped from Moodle, saved on the server, with missed days, 75/80 recovery and refreshed PDFs.',
   },
+  {
+    version: '2.6.0',
+    label: 'v2.6',
+    title: 'Real course files, Work and More',
+    line: 'Real Moodle files saved offline in Work with syllabus and deadlines, three-card More tab and fixed Sync.',
+  },
 ]
 
-/* "What's new" for the current release, shown in YOU > App and version. */
+/* "What's new" for the current release, shown in More > About. */
 export const WHATS_NEW: string[] = [
-  'Bunk Planner now reads real Moodle attendance: present, absent, late and excused sessions from each course Attendance activity, with Moodle totals.',
-  'Manual attended / bunked / cancelled buttons are gone from Today and the planner. Old v2.4 marks are ignored, so Moodle is the only source.',
-  'Per subject, per lab and overall: attended / held, current %, safe bunks, classes to attend in a row to reach 75% and 80%, and what can still be bunked at each threshold.',
-  'Days you missed: absent, late and excused sessions grouped by date, newest first, with course and slot time.',
-  'Timetable subjects show the Moodle course they matched (code, name, initials and labs); unmatched subjects say “not on Moodle yet” and stay out of the overall number.',
-  'Attendance is saved on the server per user and returned by /api/sync and /api/attendance. If Moodle is down, the last good numbers stay with a calm last synced note.',
-  'Offline Attendance & bunk sheet PDF now uses Moodle numbers and missed days, refreshes when a sync brings new attendance, and shows “Newer version available” when the target changes.',
-  'Version 2.5.0, versionCode 9. SIT Zine keeps its name, icon, alerts, YOU settings, 12 hour clock, offline PDFs, Made By Aditya Singh credit and Cloudflare/Vercel deploys.',
+  'Real Moodle course files: notes, slides, syllabus, evaluation plans, question papers and any uploaded format are listed from every enrolled course.',
+  'Save a single file or a whole course on the phone. Saved files show Offline and open with no internet; a server file cache means a second open does not hit Moodle again.',
+  'New Work section holds every course thing in one place: deadlines, Files (grouped by course and section, with open, share, storage used and remove) and Syllabus.',
+  'Course list refreshes from Moodle enrolment every sync. When a new semester appears (for example Sem 6), the app flags the timetable for re-upload.',
+  'The three generated timetable PDFs are gone, along with jsPDF. Only real files uploaded by teachers are saved now.',
+  'The settings tab is now MORE: only three cards — Edit profile, Settings and About. Settings opens a panel with Moodle hub, timetable, appearance, alert settings, notices and files, blur, sync and data.',
+  'Fixed the Sync Moodle button: a manual tap during a background sync is queued, a signed-out tap opens sign-in, timeouts are bounded and a slow database can no longer make sync look dead.',
+  'Version 2.6.0, versionCode 10. SIT Zine keeps its name, real Moodle attendance, alerts, 12 hour clock, Made By Aditya Singh credit and both deploys.',
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */
@@ -102,8 +108,8 @@ export const V2_INGREDIENTS: Ingredient[] = [
   { index: '07', title: 'Offline copy', line: 'The last synced snapshot is cached, so the app opens without signal.' },
   { index: '08', title: 'Privacy blur', line: 'One tap hides numbers in screenshots and on shared screens.' },
   { index: '09', title: 'Bunk Planner', line: 'Safe bunks, 75/80 recovery steps and the cheapest day to skip, from real Moodle attendance.' },
-  { index: '10', title: 'Offline PDFs', line: 'Timetable, week calendar and attendance sheet saved on your phone as real PDFs.' },
-  { index: '11', title: 'Moodle attendance', line: 'Read-only sessions, missed days and overall attendance scraped from Moodle and saved on the server.' },
+  { index: '10', title: 'Offline course files', line: 'Real Moodle notes, slides and papers saved on the phone, grouped by course and section, open with no internet.' },
+  { index: '11', title: 'Work & More', line: 'Deadlines, files and syllabus live in Work; More has three cards with Settings and About inside.' },
 ]
 
 export interface VersionPayload {
