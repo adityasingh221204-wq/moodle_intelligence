@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Weekly timetable model, sheet parser and "today" logic.
 
    The timetable comes from two places:
@@ -360,10 +361,23 @@ export function todaySchedule(classes: TimetableClass[], chosen: string, now = n
   return { today, next, nextIsNow, rest, nextDayFirst, nextDayOffset, nextDayLabel, nextDayClasses }
 }
 
+/* Display-only clock format. Stored times stay 24-hour, so alerts never change. */
+export type DisplayClock = '24' | '12'
+
+function displayTime(hhmm: string, format: DisplayClock): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim())
+  if (!match || format !== '12') return hhmm
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return hhmm
+  const hour12 = hours % 12 || 12
+  return `${String(hour12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'am' : 'pm'}`
+}
+
 /** Short label for one class: the time range if known, else the period, else "". */
-export function classTimeLabel(item: TimetableClass): string {
-  if (item.start && item.end) return `${item.start} – ${item.end}`
-  if (item.start) return item.start
+export function classTimeLabel(item: TimetableClass, format: DisplayClock = '24'): string {
+  if (item.start && item.end) return `${displayTime(item.start, format)} – ${displayTime(item.end, format)}`
+  if (item.start) return displayTime(item.start, format)
   if (item.period) {
     return looksLikePeriod(item.period) && /^[a-z]/i.test(item.period) && !/^h(ou)?r/i.test(item.period)
       ? item.period.toUpperCase()
@@ -373,9 +387,9 @@ export function classTimeLabel(item: TimetableClass): string {
 }
 
 /** A readable description for the Today card: "9:00 – 10:00" or "Period P2" or "Time not set". */
-export function classWhenText(item: TimetableClass): string {
-  if (item.start && item.end) return `${item.start} – ${item.end}`
-  if (item.start) return item.start
+export function classWhenText(item: TimetableClass, format: DisplayClock = '24'): string {
+  if (item.start && item.end) return `${displayTime(item.start, format)} – ${displayTime(item.end, format)}`
+  if (item.start) return displayTime(item.start, format)
   if (item.period) return looksLikePeriod(item.period) ? `Period ${item.period.toUpperCase()}` : item.period
   return 'Time not set'
 }

@@ -1,8 +1,9 @@
+/* Made By Aditya Singh */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Clock, GraduationCap, MapPin, TriangleAlert, Upload } from 'lucide-react'
 
 import { cx } from '../lib/cx'
-import { classCountdown, formatClock, formatDateDMY } from '../lib/clock'
+import { classCountdown, formatClock, formatDateDMY, type ClockFormat } from '../lib/clock'
 import { dayKey } from '../lib/calendar'
 import {
   DAY_NAMES,
@@ -37,10 +38,12 @@ function themeFor(mobile: boolean) {
   }
 }
 
-function clockLabel(iso: string): string {
+function clockLabel(iso: string, format: ClockFormat = '24'): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return format === '12'
+    ? date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
+    : date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 export function TodayCard({
@@ -53,6 +56,7 @@ export function TodayCard({
   onFile,
   goCalendar,
   goTimetable,
+  clockFormat = '24',
 }: {
   classes: TimetableClass[]
   batch: string
@@ -63,6 +67,7 @@ export function TodayCard({
   onFile: (file: File) => Promise<void>
   goCalendar: () => void
   goTimetable: () => void
+  clockFormat?: ClockFormat
 }) {
   const theme = themeFor(mobile)
   const [now, setNow] = useState(() => new Date())
@@ -117,7 +122,7 @@ export function TodayCard({
           <h2 className={cx('mt-1 text-[17px] font-semibold leading-tight', theme.ink)}>{dateLine}</h2>
           <p className={cx('mt-1.5 inline-flex items-baseline gap-2 font-mono tabular-nums', theme.ink)}>
             <span className="text-[20px] font-bold tracking-[0.04em]" suppressHydrationWarning>
-              {formatClock(now)}
+              {formatClock(now, clockFormat)}
             </span>
             <span className={cx('text-[11px] font-medium tracking-[0.14em]', theme.soft)} suppressHydrationWarning>
               {formatDateDMY(now)}
@@ -200,7 +205,7 @@ export function TodayCard({
             </span>
             <span className={cx('inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold', theme.ink)}>
               <Clock className="size-3.5" style={{ color: ACCENT }} />
-              {classWhenText(schedule.next)}
+              {classWhenText(schedule.next, clockFormat)}
             </span>
           </div>
           <p className={cx('mt-2 text-[19px] font-semibold leading-tight', theme.ink)}>{schedule.next.subject}</p>
@@ -240,7 +245,7 @@ export function TodayCard({
                 className={cx('flex items-start gap-2.5 rounded-[14px] border px-3 py-2', theme.row)}
               >
                 <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: ACCENT }} aria-hidden />
-                <span className={cx('w-[92px] shrink-0 font-mono text-[10.5px]', theme.soft)}>{classWhenText(item)}</span>
+                <span className={cx('w-[92px] shrink-0 font-mono text-[10.5px]', theme.soft)}>{classWhenText(item, clockFormat)}</span>
                 <span className="min-w-0 flex-1">
                   <span className={cx('block truncate text-[12.5px] font-semibold', theme.ink)}>{item.subject}</span>
                   <span className={cx('mt-0.5 block truncate text-[10.5px]', theme.soft)}>
@@ -272,7 +277,7 @@ export function TodayCard({
                 <div className="min-w-0 flex-1">
                   <p className={cx('text-[14px] font-semibold leading-snug', theme.ink)}>{schedule.nextDayFirst.subject}</p>
                   <p className={cx('mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px]', theme.soft)}>
-                    <span>{classWhenText(schedule.nextDayFirst)}</span>
+                    <span>{classWhenText(schedule.nextDayFirst, clockFormat)}</span>
                     {schedule.nextDayFirst.room ? <span>· {schedule.nextDayFirst.room}</span> : null}
                     {schedule.nextDayFirst.teacher ? <span>· {schedule.nextDayFirst.teacher}</span> : null}
                     <span>· {DAY_NAMES[schedule.nextDayFirst.day]}</span>
@@ -295,7 +300,7 @@ export function TodayCard({
               <li key={`${event.id}@${event.start}`} className="flex items-start gap-2.5">
                 <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: '#e03131' }} aria-hidden />
                 <span className={cx('w-[76px] shrink-0 font-mono text-[11px]', theme.soft)}>
-                  {event.allDay ? 'All day' : clockLabel(event.start)}
+                  {event.allDay ? 'All day' : clockLabel(event.start, clockFormat)}
                 </span>
                 <span className="min-w-0 flex-1">
                   {event.url ? (

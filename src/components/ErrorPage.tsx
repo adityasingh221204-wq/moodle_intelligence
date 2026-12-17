@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { ArrowLeft, ArrowUpRight, LayoutGrid, RefreshCw, Smartphone, TriangleAlert } from 'lucide-react'
 
 import { cx } from '../lib/cx'
@@ -21,11 +22,9 @@ export function ErrorPage({
     return (
       <div className="min-h-[100svh] bg-[#f2efe8] px-5 pb-10 pt-[calc(18px+env(safe-area-inset-top))] text-[#0a0a0a]">
         <div className="mx-auto flex min-h-[calc(100svh-56px)] w-full max-w-[520px] flex-col">
-          <a href="/" className="inline-flex items-center gap-2.5" aria-label="SIT Intelligence home">
-            <span className="grid size-9 place-items-center rounded-[12px] bg-[#0a0a0a] text-[10px] font-bold tracking-wide text-[#e03131]">
-              SIT
-            </span>
-            <span className="text-[13px] font-semibold">Intelligence</span>
+          <a href="/" className="inline-flex items-center gap-2.5" aria-label="SIT Zine home">
+            <img src="/icon.svg" alt="" className="size-9 rounded-[10px]" />
+            <span className="text-[13px] font-semibold">SIT Zine</span>
           </a>
 
           <div className="flex flex-1 flex-col justify-center py-10">
@@ -65,7 +64,7 @@ export function ErrorPage({
           </div>
 
           <p className="text-center font-mono text-[10px] uppercase tracking-[0.14em] leading-relaxed text-[#56524a]">
-            SIT Intelligence · independent student tool · not affiliated with SIT Pune
+            SIT Zine · Made By Aditya Singh · independent student tool · not affiliated with SIT Pune
           </p>
         </div>
       </div>
@@ -83,12 +82,10 @@ export function ErrorPage({
       </div>
 
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <a href="/" className="flex items-center gap-2.5" aria-label="SIT Intelligence home">
-          <span className="grid size-8 place-items-center rounded-lg bg-[#e03131] text-[11px] font-bold text-black">
-            SIT
-          </span>
+        <a href="/" className="flex items-center gap-2.5" aria-label="SIT Zine home">
+          <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
           <span className="text-[13px] font-medium tracking-tight text-ink">
-            Intelligence<span className="text-muted"> / Error</span>
+            SIT Zine<span className="text-muted"> / Error</span>
           </span>
         </a>
         <span className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
@@ -141,7 +138,7 @@ export function ErrorPage({
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/8 pt-5 font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
-            <span>SIT Intelligence</span>
+            <span>SIT Zine</span>
             <span>·</span>
             <span>Independent student tool</span>
             <span>·</span>

@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Download, Smartphone } from 'lucide-react'
@@ -11,7 +12,7 @@ export function AndroidModal({ open, onClose }: { open: boolean; onClose: () => 
 
   useEffect(() => {
     if (!open || !origin) return
-    QRCode.toDataURL(apk ? `${origin}/downloads/sit-intelligence.apk` : `${origin}/app`, {
+    QRCode.toDataURL(apk ? `${origin}/downloads/sit-zine.apk` : `${origin}/app`, {
       margin: 1,
       width: 320,
       color: { dark: '#0a0a0a', light: '#f2efe8' },
@@ -23,7 +24,7 @@ export function AndroidModal({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (!open) return
     let active = true
-    fetch('/downloads/sit-intelligence.apk', { method: 'HEAD' })
+    fetch('/downloads/sit-zine.apk', { method: 'HEAD' })
       .then((response) => active && setApk(response.ok))
       .catch(() => active && setApk(false))
     return () => {
@@ -44,12 +45,12 @@ export function AndroidModal({ open, onClose }: { open: boolean; onClose: () => 
           {qr ? <img src={qr} alt="QR code for the app" className="size-[190px]" /> : <div className="size-[190px] animate-pulse bg-neutral-200" />}
         </div>
         <p className="max-w-xs text-center font-mono text-[11px] break-all text-muted">
-          {apk ? `${origin}/downloads/sit-intelligence.apk` : `${origin}/app`}
+          {apk ? `${origin}/downloads/sit-zine.apk` : `${origin}/app`}
         </p>
 
         {apk ? (
           <a
-            href="/downloads/sit-intelligence.apk"
+            href="/downloads/sit-zine.apk"
             download
             className="inline-flex h-11 items-center gap-2 rounded-full bg-[#e03131] px-5 text-[13.5px] font-medium text-[#f2efe8]"
           >

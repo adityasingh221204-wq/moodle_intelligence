@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Service worker registration and the alert bridge.
 
    Two places can show an alert:

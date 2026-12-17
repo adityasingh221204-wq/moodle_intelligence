@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import type { CapacitorConfig } from '@capacitor/cli'
 
 /*
@@ -16,7 +17,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 */
 const config: CapacitorConfig = {
   appId: 'in.edu.sit.intelligence',
-  appName: 'SIT Intelligence',
+  appName: 'SIT Zine',
   webDir: 'dist/client',
   server: {
     // Load the deployed web app inside the native shell, so the Worker API

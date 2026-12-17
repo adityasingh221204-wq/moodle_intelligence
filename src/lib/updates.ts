@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Keeps the open page in step with the deployed build.
 
    The phone app and the website load the same live site. A new deploy changes

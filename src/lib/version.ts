@@ -1,11 +1,12 @@
+/* Made By Aditya Singh */
 /*
   One place for the app's version facts. The Vite build writes the same
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "You" read from here.
 */
-export const APP_VERSION = '2.2.0'
-export const APP_VERSION_LABEL = 'v2.2'
-export const APP_VERSION_CODE = 6
+export const APP_VERSION = '2.3.0'
+export const APP_VERSION_LABEL = 'v2.3'
+export const APP_VERSION_CODE = 7
 
 export interface ReleaseNote {
   version: string
@@ -52,6 +53,22 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Alerts that land',
     line: 'Native alert bridge, calm sync errors and exact class reminders 15 min before.',
   },
+  {
+    version: '2.3.0',
+    label: 'v2.3',
+    title: 'SIT Zine',
+    line: 'New name and hand-drawn calendar-clock icon, grouped You settings, 12/24 clock and credits.',
+  },
+]
+
+/* "What's new" for the current release, shown in YOU > App and version. */
+export const WHATS_NEW: string[] = [
+  'New name: SIT Intelligence is now SIT Zine. Old links, saved data and the Android package id still work.',
+  'New hand-drawn icon: bone calendar with one red cell and a big clock with a red hand near 1 oclock.',
+  'YOU settings grouped into Timetable, Alerts, Appearance, App and version, and About, with each value on the right.',
+  'Clock format choice: keep 24 hour (default) or switch to 12 hour with am/pm in the header, Today card and class times.',
+  'Cleaner About and footer credits: Made By Aditya Singh, with the project link and MIT licence.',
+  'Fresh README with live desktop and phone screenshots, feature list, tech stack, alerts guide and changelog.',
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */

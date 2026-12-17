@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Bell, CalendarPlus, FileStack, Megaphone } from 'lucide-react'
 
@@ -17,7 +18,7 @@ function downloadEvent(title: string, date: Date, description: string): void {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//SIT Intelligence//Provisional//EN',
+    'PRODID:-//SIT Zine//Provisional//EN',
     'BEGIN:VEVENT',
     `UID:${crypto.randomUUID()}@sit-intelligence`,
     `DTSTAMP:${stamp(new Date())}`,

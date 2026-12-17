@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -211,7 +212,7 @@ describe('googleCalendarUrl', () => {
     expect(deadlineUrl.searchParams.get('action')).toBe('TEMPLATE')
     expect(deadlineUrl.searchParams.get('text')).toBe('Due: Lab report 1')
     expect(deadlineUrl.searchParams.get('location')).toBe('SIT Pune · Moodle')
-    expect(deadlineUrl.searchParams.get('spp')).toBe('SIT Intelligence')
+    expect(deadlineUrl.searchParams.get('spp')).toBe('SIT Zine')
 
     const quizUrl = new URL(googleCalendarUrl(quiz))
     expect(quizUrl.searchParams.get('text')).toBe('Due: Unit 3 quiz')

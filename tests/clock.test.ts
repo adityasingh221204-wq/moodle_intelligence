@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { describe, expect, it } from 'vitest'
 
 import { classCountdown, formatClock, formatDateDMY } from '../src/lib/clock'

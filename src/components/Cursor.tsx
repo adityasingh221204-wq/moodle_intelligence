@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useEffect, useRef } from 'react'
 
 /*
@@ -7,6 +8,7 @@ import { useEffect, useRef } from 'react'
   surfaces without knowing which theme is below it. Touch devices and
   reduced-motion users keep the normal system pointer.
 */
+/* Made By Aditya Singh */
 const HOT = 'a, button, [role="button"], input, textarea, select, summary, label, [data-cursor-hot], h1, h2, h3, .glass-hover, .tilt-card'
 
 export function Cursor() {

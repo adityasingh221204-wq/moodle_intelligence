@@ -1,12 +1,13 @@
+// Made By Aditya Singh
 // The service worker behind Web Push alerts and the offline shell.
-const CACHE = 'sip-shell-v2'
+const CACHE = 'sip-shell-v3'
 const SHELLS = ['/', '/app', '/m']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(['/manifest.webmanifest', '/favicon.svg', ...SHELLS]))
+      .then((cache) => cache.addAll(['/manifest.webmanifest', '/favicon.svg', '/icon-192.png', ...SHELLS]))
       .catch(() => undefined),
   )
   self.skipWaiting()
@@ -57,7 +58,7 @@ self.addEventListener('fetch', (event) => {
 
 // Web Push payloads: { title, body, url, tag }
 self.addEventListener('push', (event) => {
-  let payload = { title: 'SIT Intelligence', body: 'Moodle has an update.', url: '/app', tag: 'moodle' }
+  let payload = { title: 'SIT Zine', body: 'Moodle has an update.', url: '/app', tag: 'moodle' }
   try {
     payload = { ...payload, ...(event.data ? event.data.json() : {}) }
   } catch {

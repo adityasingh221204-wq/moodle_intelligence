@@ -1,26 +1,19 @@
+/* Made By Aditya Singh */
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowRight,
   ArrowUpRight,
   Bell,
-  BellOff,
-  BellRing,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
-  Download,
   Eye,
-  EyeOff,
   FileText,
   Inbox,
   LogIn,
-  LogOut,
   Megaphone,
-  Pencil,
-  Radio,
   RefreshCw,
-  Settings2,
   ShieldCheck,
   SlidersHorizontal,
   TriangleAlert,
@@ -33,22 +26,18 @@ import type { CalendarEventDto, CalendarFeedResponse } from '../../lib/api'
 import type { Prefs } from '../../lib/diff'
 import { urgencyQueue } from '../../lib/diff'
 import { eventTimeLabel, eventsFromFeed, nextCalendarEvent } from '../../lib/calendar'
-import { CalendarSync } from '../../components/CalendarSync'
 import { TimetableUpload } from '../../components/TimetableUpload'
 import type { TimetablePanelProps } from '../../components/TimetableUpload'
 import { TodayCard } from '../../components/TodayCard'
 import type { Profile } from '../../lib/profile'
-import { displayNameOf, initialsOf } from '../../lib/profile'
+import { displayNameOf } from '../../lib/profile'
 import { CalendarPanel } from '../../components/CalendarPanel'
-import { MoodleHub } from '../../components/MoodleHub'
-import { isNativeApp, openNotificationSettings } from '../../lib/notify'
 import type { ClassReminderStatus, ExactAlarmState } from '../../lib/notify'
-import { permissionMessage } from '../../lib/notificationPlan'
 import { cx } from '../../lib/cx'
 import { LiveClock } from '../../components/LiveClock'
+import { You } from './YouSettings'
+import type { ClockFormat } from '../../lib/clock'
 import { MobileDock, NextClassChip, type AccessKey } from '../../components/AccessBar'
-import { AboutCard } from '../../components/AboutCard'
-import { APP_VERSION, APP_VERSION_LABEL } from '../../lib/version'
 
 /*
   The phone app screen. Deliberately not the website: paper surfaces, chunky
@@ -102,6 +91,8 @@ export interface MobileDeckProps {
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
   timetablePanel: TimetablePanelProps
+  clockFormat: ClockFormat
+  onClockFormat: (format: ClockFormat) => void
 }
 
 const paper = 'bg-[#f2efe8]'
@@ -177,14 +168,12 @@ export function MobileDeck(props: MobileDeckProps) {
     <div className={cx('min-h-[100svh] font-sans', paper, privacy && 'privacy-on')}>
       <div className="mx-auto flex min-h-[100svh] w-full max-w-[520px] flex-col pb-[calc(96px+env(safe-area-inset-bottom))]">
         <header className="flex items-center gap-2.5 px-5 pt-[calc(14px+env(safe-area-inset-top))]">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#0a0a0a] text-[10px] font-bold tracking-wide text-[#e03131]">
-            SIT
-          </span>
+          <img src="/icon.svg" alt="" className="size-9 shrink-0 rounded-[10px] border border-[#0a0a0a]" />
           <div className="min-w-0 flex-1">
             <p className={cx('truncate text-[15px] font-semibold leading-tight', ink)}>
               {greeting || 'Your deck'}
             </p>
-            <LiveClock dark className="mt-0.5 !gap-1.5" />
+            <LiveClock dark format={props.clockFormat} className="mt-0.5 !gap-1.5" />
           </div>
           <button
             type="button"
@@ -214,6 +203,7 @@ export function MobileDeck(props: MobileDeckProps) {
           <NextClassChip
             classes={props.timetablePanel.store.classes}
             batch={props.timetablePanel.store.batch}
+            format={props.clockFormat}
             onClick={() => {
               setTab('timetable')
               window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -269,12 +259,13 @@ export function MobileDeck(props: MobileDeckProps) {
                   moodleEvents={data?.calendarEvents ?? []}
                   uploading={props.timetablePanel.uploading}
                   result={props.timetablePanel.result}
+                  clockFormat={props.clockFormat}
                   onFile={props.timetablePanel.onFile}
                   goCalendar={() => setTab('calendar')}
                   goTimetable={() => document.getElementById('timetable-upload')?.scrollIntoView({ behavior: 'smooth' })}
                 />
                 <div id="timetable-upload" className="scroll-mt-24">
-                  <TimetableUpload {...props.timetablePanel} mobile />
+                  <TimetableUpload {...props.timetablePanel} mobile clockFormat={props.clockFormat} />
                 </div>
               </div>
             ) : null}
@@ -332,6 +323,12 @@ export function MobileDeck(props: MobileDeckProps) {
                 onRefreshCalendar={props.onRefreshCalendar}
                 timetablePanel={props.timetablePanel}
                 onUpdates={() => setTab('updates')}
+                clockFormat={props.clockFormat}
+                onClockFormat={props.onClockFormat}
+                onOpenTimetable={() => {
+                  setTab('timetable')
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
               />
             ) : null}
           </motion.main>
@@ -849,391 +846,6 @@ function Updates({
         </div>
       )}
     </div>
-  )
-}
-
-/* -------------------------------- you ------------------------------- */
-
-function You({
-  session,
-  target,
-  onTarget,
-  privacy,
-  onPrivacy,
-  signedIn,
-  onSignIn,
-  onSignOut,
-  onSync,
-  onClearCache,
-  onAndroid,
-  lastSync,
-  warnings,
-  vault,
-  profile,
-  onEditProfile,
-  prefs,
-  onPrefs,
-  permission,
-  onAskPermission,
-  exactAlarm,
-  reminderStatus,
-  onExactAlarm,
-  baseUrl,
-  calendarFeed,
-  calendarLoading,
-  calendarSaving,
-  calendarError,
-  onSaveCalendar,
-  onRemoveCalendar,
-  onRefreshCalendar,
-  timetablePanel,
-  onUpdates,
-}: {
-  session: (SessionState & { vault: 'secret' | 'fallback' }) | null
-  target: number
-  onTarget: (value: number) => void
-  privacy: boolean
-  onPrivacy: () => void
-  signedIn: boolean
-  onSignIn: () => void
-  onSignOut: () => void
-  onSync: () => void
-  onClearCache: () => void
-  onAndroid: () => void
-  lastSync: string | null
-  warnings: number
-  vault: 'secret' | 'fallback'
-  profile: Profile
-  onEditProfile: () => void
-  prefs: Prefs
-  onPrefs: (prefs: Prefs) => void
-  permission: NotificationPermission | 'unsupported'
-  onAskPermission: () => void
-  exactAlarm: ExactAlarmState
-  reminderStatus: ClassReminderStatus | null
-  onExactAlarm: () => void
-  baseUrl: string
-  calendarFeed: CalendarFeedResponse | null
-  calendarLoading: boolean
-  calendarSaving: boolean
-  calendarError: string | null
-  onSaveCalendar: (url: string) => Promise<boolean>
-  onRemoveCalendar: () => Promise<void>
-  onRefreshCalendar: () => void
-  timetablePanel: TimetablePanelProps
-  onUpdates: () => void
-}) {
-  const name = displayNameOf(profile, session)
-  return (
-    <div className="space-y-4">
-      <h1 className={cx('text-[28px] font-semibold leading-tight tracking-[-0.02em]', ink)}>You</h1>
-
-      <div className={cx(card, 'p-4')}>
-        <div className="flex items-center gap-3.5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#e03131]">
-            {initialsOf(name) || '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={cx('truncate text-[15px] font-semibold', ink)}>{name || 'Not signed in'}</p>
-            <p className={cx('truncate text-[12px]', soft)}>
-              {[profile.programme, profile.batch].filter(Boolean).join(' · ') ||
-                (session?.username ? `${session.username}` : 'Connect your Moodle account')}
-            </p>
-          </div>
-        </div>
-        {session?.authenticated ? (
-          <button
-            type="button"
-            onClick={onEditProfile}
-            className="mt-3.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] border border-[#0a0a0a] bg-[#f2efe8] text-[13px] font-semibold text-[#0a0a0a]"
-          >
-            <Pencil className="size-3.5" /> Edit profile
-          </button>
-        ) : null}
-      </div>
-
-      <section className={cx(card, 'p-4')}>
-        <div className="flex items-center gap-3">
-          <span
-            className={cx(
-              'grid size-9 shrink-0 place-items-center rounded-[12px]',
-              prefs.live && permission === 'granted' ? 'bg-[#e9e5dc] text-[#0a0a0a]' : 'bg-[#d0cabd] text-[#56524a]',
-            )}
-          >
-            <Radio className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={cx('text-[13.5px] font-semibold', ink)}>Realtime alerts</p>
-            <p className={cx('mt-0.5 text-[11px] leading-snug', soft)}>
-              {permission === 'unsupported'
-                ? permissionMessage(permission, isNativeApp())
-                : permission === 'denied'
-                  ? isNativeApp()
-                    ? 'Phone notifications are off for this app.'
-                    : 'Blocked in browser settings. Allow notifications for this site.'
-                  : permission === 'granted'
-                    ? prefs.live
-                      ? 'On · class reminders 15 min before · portal checked every minute'
-                      : 'On · class reminders 15 min before · new alerts stay in the inbox'
-                    : 'Allow notifications to get class and deadline alerts on your phone.'}
-            </p>
-          </div>
-          <Switch checked={prefs.live} onChange={(value) => onPrefs({ ...prefs, live: value })} label="Realtime alerts" />
-        </div>
-        {permission === 'denied' ? (
-          <div className="mt-3 rounded-[14px] bg-[#f3d9d6] px-3.5 py-2.5">
-            <p className="flex items-start gap-2 text-[12px] font-semibold text-[#e03131]">
-              <BellOff className="mt-0.5 size-3.5 shrink-0" /> Phone notifications are off for this app
-            </p>
-            <p className="mt-1 text-[11px] leading-snug text-[#e03131]/85">
-              Alerts still show in the in-app list. To get them on your phone, turn on “Allow notifications” for SIT
-              Intelligence in phone settings.
-            </p>
-            <button
-              type="button"
-              onClick={() => void openNotificationSettings()}
-              className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0a0a0a] text-[12.5px] font-semibold text-white"
-            >
-              <Settings2 className="size-3.5" /> Open notification settings
-            </button>
-          </div>
-        ) : permission !== 'granted' && permission !== 'unsupported' ? (
-          <button
-            type="button"
-            onClick={onAskPermission}
-            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0a0a0a] text-[12.5px] font-semibold text-white"
-          >
-            <BellRing className="size-3.5" /> Allow notifications
-          </button>
-        ) : null}
-        {isNativeApp() && permission === 'granted' ? (
-          <div className="mt-3 rounded-[14px] bg-[#e9e5dc] px-3.5 py-2.5">
-            <p className="text-[11px] font-semibold leading-snug text-[#0a0a0a]">
-              {reminderStatus && reminderStatus.count > 0
-                ? `${reminderStatus.count} class reminder${reminderStatus.count === 1 ? '' : 's'} set${reminderStatus.batch ? ` for batch ${reminderStatus.batch}` : ''} · 15 min before each class`
-                : 'No class reminders booked yet. Upload your timetable or pick your batch.'}
-            </p>
-            {exactAlarm === 'denied' ? (
-              <>
-                <p className="mt-1 text-[10.5px] leading-snug text-[#56524a]">
-                  Allow exact alarms so a reminder lands on time (08:45 for a 09:00 class).
-                </p>
-                <button
-                  type="button"
-                  onClick={onExactAlarm}
-                  className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#0a0a0a] bg-white text-[11.5px] font-semibold text-[#0a0a0a]"
-                >
-                  <Settings2 className="size-3.5" /> Allow exact reminders
-                </button>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="mt-3 border-t border-[#d0cabd] pt-1">
-          <SmallToggle
-            label="Deadlines & grades"
-            checked={prefs.assignments}
-            onChange={(value) => onPrefs({ ...prefs, assignments: value })}
-          />
-          <SmallToggle
-            label="Notices"
-            checked={prefs.announcements}
-            onChange={(value) => onPrefs({ ...prefs, announcements: value })}
-          />
-          <SmallToggle
-            label="New files"
-            checked={prefs.resources}
-            onChange={(value) => onPrefs({ ...prefs, resources: value })}
-          />
-          <SmallToggle
-            label="Attendance marks"
-            checked={prefs.attendance}
-            onChange={(value) => onPrefs({ ...prefs, attendance: value })}
-          />
-        </div>
-      </section>
-
-      <section className={cx(card, 'p-4')}>
-        <p className={cx('text-[13px] font-semibold', ink)}>Attendance target</p>
-        <p className={cx('mt-0.5 text-[11.5px]', soft)}>Used for every safe-bunk and recovery number.</p>
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          {[0.7, 0.75, 0.8, 0.85].map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onTarget(value)}
-              className={cx(
-                'h-11 rounded-[14px] text-[13.5px] font-semibold transition-colors',
-                Math.abs(target - value) < 0.001 ? 'bg-[#0a0a0a] text-white' : 'bg-[#d0cabd] text-[#0a0a0a]',
-              )}
-            >
-              {Math.round(value * 100)}%
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className={cx(card, 'p-4')}>
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <p className={cx('text-[13.5px] font-semibold', ink)}>Moodle hub</p>
-            <p className={cx('mt-0.5 text-[11px]', soft)}>Every portal page, one tap away.</p>
-          </div>
-          <a
-            href={baseUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#0a0a0a]"
-          >
-            Main site <ArrowUpRight className="size-3" />
-          </a>
-        </div>
-        <div className="mt-3">
-          <MoodleHub baseUrl={baseUrl} mobile />
-        </div>
-      </section>
-
-      <CalendarSync
-        feed={calendarFeed}
-        loading={calendarLoading}
-        saving={calendarSaving}
-        error={calendarError}
-        mobile
-        onSave={onSaveCalendar}
-        onRemove={onRemoveCalendar}
-        onRefresh={onRefreshCalendar}
-      />
-
-      <div id="timetable" className="scroll-mt-24">
-        <TimetableUpload {...timetablePanel} mobile />
-      </div>
-
-      <section className={cx(card, 'divide-y divide-[#d0cabd]')}>
-        <Row icon={Megaphone} label="Notices & files" hint="Updates from your courses" onClick={onUpdates} />
-        <Row icon={privacy ? EyeOff : Eye} label="Privacy blur" hint="Hide numbers in screenshots" onClick={onPrivacy} value={privacy ? 'On' : 'Off'} />
-        <Row icon={RefreshCw} label="Sync now" hint={lastSync ? `Last ${new Date(lastSync).toLocaleString()}` : 'Not synced yet'} onClick={onSync} />
-        <Row icon={Download} label="Android app" hint="Install or share the APK" onClick={onAndroid} />
-        <Row icon={ShieldCheck} label="Vault key" hint={vault === 'secret' ? 'Server key in use' : 'Fallback key, set VAULT_KEY'} />
-        <Row icon={SlidersHorizontal} label="Warnings" hint={warnings > 0 ? `${warnings} pages need a look` : 'All pages read'} />
-        <Row
-          icon={LogOut}
-          label="Clear offline copy"
-          hint="Removes the cached snapshot on this phone"
-          onClick={onClearCache}
-        />
-      </section>
-
-      {signedIn ? (
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] border border-[#0a0a0a] bg-white text-[14.5px] font-semibold text-[#e03131]"
-        >
-          <LogOut className="size-4" /> Sign out
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-[#0a0a0a] text-[14.5px] font-semibold text-white"
-        >
-          <LogIn className="size-4" /> Connect Moodle
-        </button>
-      )}
-
-      <div id="about" className="scroll-mt-24">
-        <AboutCard onPaper />
-      </div>
-
-      <p className={cx('pb-2 text-center text-[11px] leading-relaxed', soft)}>
-        SIT Intelligence {APP_VERSION_LABEL} · version {APP_VERSION} · your session stays on the server, sealed with AES-256-GCM.
-      </p>
-    </div>
-  )
-}
-
-function Row({
-  icon: Icon,
-  label,
-  hint,
-  value,
-  onClick,
-}: {
-  icon: typeof Eye
-  label: string
-  hint?: string
-  value?: string
-  onClick?: () => void
-}) {
-  const Tag = onClick ? 'button' : 'div'
-  return (
-    <Tag
-      {...(onClick ? { type: 'button' as const, onClick } : {})}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-    >
-      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[#d0cabd] text-[#0a0a0a]">
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cx('block text-[13.5px] font-semibold', ink)}>{label}</span>
-        {hint ? <span className={cx('block truncate text-[11.5px]', soft)}>{hint}</span> : null}
-      </span>
-      {value ? <span className={cx('text-[12px] font-semibold', soft)}>{value}</span> : null}
-      {onClick ? <ArrowRight className="size-4 shrink-0 text-[#6f6a60]" /> : null}
-    </Tag>
-  )
-}
-
-function SmallToggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (value: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5">
-      <span className={cx('text-[12.5px]', ink)}>{label}</span>
-      <Switch checked={checked} onChange={onChange} label={label} small />
-    </div>
-  )
-}
-
-function Switch({
-  checked,
-  onChange,
-  label,
-  small = false,
-}: {
-  checked: boolean
-  onChange: (value: boolean) => void
-  label: string
-  small?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        'relative shrink-0 rounded-full border transition-colors duration-300',
-        small ? 'h-5 w-9' : 'h-6 w-11',
-        checked ? 'border-transparent bg-[#0a0a0a]' : 'border-[#d6d1c5] bg-[#e6e1d5]',
-      )}
-    >
-      <span
-        className={cx(
-          'absolute top-0.5 rounded-full transition-all duration-300',
-          small ? 'size-3.5' : 'size-4.5',
-          checked ? (small ? 'left-[18px]' : 'left-[24px]') : 'left-0.5',
-          checked ? 'bg-[#e03131]' : 'bg-white',
-        )}
-      />
-    </button>
   )
 }
 

@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Pure helpers for the phone notification permission and reminder plan.
    Kept free of Capacitor and browser imports so the rules can be tested. */
 

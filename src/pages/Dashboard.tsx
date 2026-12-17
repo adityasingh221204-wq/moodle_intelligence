@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -71,6 +72,8 @@ import { NotificationDrawer } from '../sections/dashboard/NotificationDrawer'
 import { MobileDeck } from '../sections/mobile/MobileDeck'
 import { AccessBar, type AccessKey } from '../components/AccessBar'
 import { Ticker } from '../components/zine'
+import { loadClockFormat, saveClockFormat, type ClockFormat } from '../lib/clock'
+import { APP_CREDIT } from '../lib/brand'
 
 type Tab = 'overview' | 'work' | 'calendar' | 'updates' | 'tools'
 
@@ -112,6 +115,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   const [reminderStatus, setReminderStatus] = useState<ClassReminderStatus | null>(() => loadClassReminderStatus())
   const [warningsOpen, setWarningsOpen] = useState(false)
   const [profile, setProfile] = useState<Profile>(loadProfile)
+  const [clockFormat, setClockFormat] = useState<ClockFormat>(loadClockFormat)
   const [profileOpen, setProfileOpen] = useState(false)
   const [calendarFeed, setCalendarFeed] = useState<CalendarFeedResponse | null>(null)
   const [calendarLoading, setCalendarLoading] = useState(false)
@@ -339,6 +343,11 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
   function changeProfile(value: Profile) {
     setProfile(value)
     saveProfile(value)
+  }
+
+  function changeClockFormat(value: ClockFormat) {
+    setClockFormat(value)
+    saveClockFormat(value)
   }
 
   const loadCalendar = useCallback(async () => {
@@ -679,6 +688,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
           exactAlarm={exactAlarm}
           reminderStatus={reminderStatus}
           onExactAlarm={() => void openExactAlarmSettings()}
+          clockFormat={clockFormat}
+          onClockFormat={changeClockFormat}
           calendarFeed={calendarFeed}
           calendarLoading={calendarLoading}
           calendarSaving={calendarSaving}
@@ -698,6 +709,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
       <div className="pointer-events-none fixed inset-x-0 top-0 h-64 " />
 
       <AccessBar
+        clockFormat={clockFormat}
         active={tab === 'overview' ? 'today' : tab === 'work' ? 'work' : tab === 'calendar' ? 'calendar' : tab === 'tools' ? 'you' : null}
         onSelect={openAccess}
         classes={timetable.classes}
@@ -923,6 +935,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   moodleEvents={data.calendarEvents ?? []}
                   uploading={timetableUploading}
                   result={timetableResult}
+                  clockFormat={clockFormat}
                   onFile={applyTimetableFile}
                   goCalendar={() => setTab('calendar')}
                   goTimetable={() => setTab('tools')}
@@ -989,6 +1002,8 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                   setCache(null)
                   cacheRef.current = null
                 }}
+                clockFormat={clockFormat}
+                onChangeClockFormat={changeClockFormat}
                 syncing={status === 'syncing'}
                 vaultMode={session?.vault ?? 'fallback'}
                 lastSync={lastSync}
@@ -1008,6 +1023,7 @@ export function Dashboard({ mobile = false }: { mobile?: boolean }) {
                 <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">
                   auto-sync every 5 minutes
                 </span>
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint opacity-50">{APP_CREDIT}</span>
                 {session?.authenticated ? (
                   <button
                     type="button"

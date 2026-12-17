@@ -1,40 +1,20 @@
-import { useEffect, useState } from 'react'
-
-import { APP_VERSION, APP_VERSION_CODE, APP_VERSION_LABEL, CHANGELOG, V2_INGREDIENTS, type VersionPayload } from '../lib/version'
+/* Made By Aditya Singh */
+/*
+  About card: brand, version, build, the path (changelog) and credits.
+  Used in the landing page, desktop You and phone You.
+  Made By Aditya Singh
+*/
+import { APP_APK_PATH, APP_AUTHOR, APP_CREDIT, APP_NAME, APP_NAME_UPPER, APP_REPO_URL } from '../lib/brand'
+import { APP_VERSION, APP_VERSION_CODE, APP_VERSION_LABEL, CHANGELOG, V2_INGREDIENTS, WHATS_NEW } from '../lib/version'
+import { buildDateLabel, buildIdOf, useVersionPayload } from '../lib/useVersionPayload'
 import { CheckMark } from './zine'
 import { cx } from '../lib/cx'
 
-declare const __BUILD_ID__: string
-
-function ownBuild(): string {
-  try {
-    return typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev'
-  } catch {
-    return 'dev'
-  }
-}
-
-/* Version + build + changelog. Used in "You" on desktop and phone. */
 export function AboutCard({ onPaper = false, className = '' }: { onPaper?: boolean; className?: string }) {
-  const [payload, setPayload] = useState<VersionPayload | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
-      .then((response) => (response.ok ? (response.json() as Promise<VersionPayload | null>) : null))
-      .then((data) => {
-        if (alive && data && typeof data.build === 'string') setPayload(data)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  const build = payload?.build ?? ownBuild()
+  const payload = useVersionPayload()
+  const build = buildIdOf(payload)
   const environment = payload?.environment ?? 'production'
-  const builtOn = payload?.date ? new Date(payload.date) : null
-  const dateLabel = builtOn && !Number.isNaN(builtOn.getTime()) ? builtOn.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+  const dateLabel = buildDateLabel(payload)
   const ingredients = V2_INGREDIENTS.slice(0, 3)
 
   return (
@@ -44,17 +24,20 @@ export function AboutCard({ onPaper = false, className = '' }: { onPaper?: boole
         onPaper ? 'border-2 border-[#0a0a0a] shadow-[5px_5px_0_#e03131]' : 'border border-[#f2efe8]/25 shadow-[6px_6px_0_#e03131]',
         className,
       )}
-      aria-label="About SIT Intelligence"
+      aria-label={`About ${APP_NAME}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[#f2efe8]/20 p-4 sm:p-5">
-        <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">ABOUT / VERSION</p>
-          <p className="mt-2 font-display text-[34px] leading-none">SIT INTELLIGENCE <span className="text-[#e03131]">{APP_VERSION_LABEL}</span></p>
-          <p className="mt-2 max-w-md text-[12px] leading-relaxed text-[#9b968b]">
-            Your Moodle semester as a black, bone and red ink zine. Same data, same logic, new print.
-          </p>
+        <div className="flex items-start gap-3">
+          <img src="/icon.svg" alt="" className="size-12 shrink-0 border border-[#f2efe8]/30" />
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">ABOUT / VERSION</p>
+            <p className="mt-2 font-display text-[34px] leading-none">{APP_NAME_UPPER} <span className="text-[#e03131]">{APP_VERSION_LABEL}</span></p>
+            <p className="mt-2 max-w-md text-[12px] leading-relaxed text-[#9b968b]">
+              Your Moodle semester as a black, bone and red ink zine. Same data, same logic, new print. Formerly SIT Intelligence.
+            </p>
+          </div>
         </div>
-        <span className="red-block sticker !rotate-[2deg] !border-[#e03131] !px-2.5 !py-1 !text-[10px] !font-bold">v2</span>
+        <span className="red-block sticker !rotate-[2deg] !border-[#e03131] !px-2.5 !py-1 !text-[10px] !font-bold">{APP_VERSION_LABEL}</span>
       </div>
 
       <dl className="grid grid-cols-2 gap-px bg-[#f2efe8]/15 sm:grid-cols-4">
@@ -74,7 +57,17 @@ export function AboutCard({ onPaper = false, className = '' }: { onPaper?: boole
       </dl>
 
       <div className="p-4 sm:p-5">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">THE PATH / CHANGELOG</p>
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">WHAT'S NEW IN {APP_VERSION_LABEL}</p>
+        <ul className="mt-3 space-y-2">
+          {WHATS_NEW.map((line, index) => (
+            <li key={index} className="flex gap-2 text-[12px] leading-relaxed text-[#d6d2c8]">
+              <span className="mt-0.5 font-mono text-[10px] font-bold text-[#e03131]">{String(index + 1).padStart(2, '0')}</span>
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+
+        <p className="mt-5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e03131]">THE PATH / CHANGELOG</p>
         <ol className="relative mt-4 space-y-4">
           {CHANGELOG.slice()
             .reverse()
@@ -103,8 +96,22 @@ export function AboutCard({ onPaper = false, className = '' }: { onPaper?: boole
             </div>
           ))}
         </div>
-        <p className="mt-4 font-mono text-[9px] uppercase tracking-[0.16em] text-[#9b968b]">
-          Android build {APP_VERSION} · versionCode {APP_VERSION_CODE} · made for SIT Pune
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] uppercase tracking-[0.16em] text-[#9b968b]">
+          <span className="opacity-70">{APP_CREDIT}</span>
+          <span>·</span>
+          <span>Android build {APP_VERSION} · versionCode {APP_VERSION_CODE}</span>
+          <span>·</span>
+          <a href={APP_REPO_URL} target="_blank" rel="noreferrer" className="ink-underline text-[#f2efe8]">
+            Project on GitHub
+          </a>
+          <span>·</span>
+          <a href={APP_APK_PATH} download className="ink-underline text-[#f2efe8]">
+            Download APK
+          </a>
+        </div>
+        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-[#6f6a60]">
+          {APP_NAME} · by {APP_AUTHOR} · MIT licence · not affiliated with SIT Pune
         </p>
       </div>
     </section>

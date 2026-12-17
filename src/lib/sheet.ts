@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Read an uploaded timetable sheet: .csv (or .tsv) and .xlsx.
 
    CSV is parsed here with no dependency. The Excel reader (SheetJS, free and

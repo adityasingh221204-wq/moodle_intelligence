@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 // Applies every db/migrations/*.sql file in name order, then reports what it
 // found. Additive only: a migration creates, it never drops or truncates.
 //

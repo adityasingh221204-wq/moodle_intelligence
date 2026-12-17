@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Shapes shared by the Worker scraper and the React app. Nothing here is
    sample data: every field is filled from the live Moodle session. */
 

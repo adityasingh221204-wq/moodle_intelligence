@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useEffect, useState } from 'react'
 import { ArrowRight, KeyRound, Lock, ShieldCheck } from 'lucide-react'
 

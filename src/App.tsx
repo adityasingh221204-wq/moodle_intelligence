@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { lazy, Suspense, useEffect } from 'react'
 
 import { Cursor } from './components/Cursor'
@@ -7,6 +8,7 @@ import { installExternalLinkHandler } from './lib/external'
 import { installUpdateCheck } from './lib/updates'
 import { errorPageFor } from './lib/errors'
 import { APP_VERSION_LABEL } from './lib/version'
+import { APP_NAME } from './lib/brand'
 
 const Landing = lazy(() => import('./pages/Landing').then((module) => ({ default: module.Landing })))
 const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })))
@@ -21,14 +23,14 @@ export function App() {
 
   useEffect(() => {
     document.title = error
-      ? `Error ${error.info.code} · SIT Intelligence`
+      ? `Error ${error.info.code} · ${APP_NAME}`
       : isMobileApp
-        ? 'SIT Intelligence · phone app'
+        ? `${APP_NAME} · phone app`
         : isDashboard
-          ? 'Command deck · SIT Intelligence'
+          ? `Command deck · ${APP_NAME}`
           : isLanding
-            ? `SIT Intelligence — Ink edition ${APP_VERSION_LABEL}`
-            : 'SIT Intelligence'
+            ? `${APP_NAME} — Ink edition ${APP_VERSION_LABEL}`
+            : APP_NAME
   }, [error, isDashboard, isLanding, isMobileApp])
 
   useEffect(() => installExternalLinkHandler(), [])

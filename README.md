@@ -1,276 +1,288 @@
-# SIT Intelligence v2.2 — Ink Edition
+# SIT Zine
 
-SIT Intelligence is a student-made dashboard for **SIT Pune Moodle** (`lms.sitpune.edu.in`).
-It reads your own Moodle account and shows the semester in one place:
+**SIT Pune Moodle, printed in ink.** SIT Zine (formerly SIT Intelligence) is a
+student-made dashboard for **SIT Pune Moodle** (`lms.sitpune.edu.in`) and the
+SIT master timetable workbook. It turns your own semester into one black, bone
+and blood-red zine: live attendance, deadlines, real timetable, calendar,
+notices, files and class reminders on your phone.
 
-- **attendance** — portal percentage, marked sessions, safe-bunk and recovery numbers
-- **work** — deadlines and assignments, sorted by urgency, with a focus timer
-- **timetable** — upload any sheet of the SIT master Excel workbook, pick your batch and class sheet, with full faculty names
-- **calendar** — Moodle deadlines, your timetable and your own events in one month view
-- **alerts & updates** — notices, new files, deadline and attendance-mark alerts
-- **you** — target attendance, privacy blur, calendar subscription, profile, About and version
+> Version **2.3.0** · versionCode **7** · Made By **Aditya Singh** · MIT Licence
+> Independent student project. Not affiliated with SIT Pune.
 
-It never writes to Moodle. It does not invent courses, marks or classes: every number comes from
-your portal or from a sheet you uploaded.
+![SIT Zine landing page on desktop](docs/screenshots/landing-desktop.png)
 
-Version 2.1 kept the v2.0 **ink zine / brutalist poster** skin and fixed five things from the
-phone test: one Calendar stop, a red active batch chip, a live HH:MM:SS clock, class reminders
-15 minutes before class, and any semester sheet with full faculty names.
+<p align="center">
+  <img src="docs/screenshots/landing-phone.png" alt="SIT Zine on a phone" width="300" />
+  <img src="docs/screenshots/you-phone.png" alt="YOU settings on a phone: Timetable, Alerts, Appearance, App and version, About" width="300" />
+</p>
 
-Version 2.2 fixes the alert flow on a real Android phone. A native alert bridge now handles the
-permission dialog, the notification settings page, exact alarm access and the weekly class
-reminders, even when an old service worker hides the Capacitor bridge. Sync errors from a bare
-gateway 502 show a calm line and keep the saved data on screen.
+<p align="center">
+  <img src="public/icon-512.png" alt="SIT Zine icon: bone calendar with one red cell and a clock with a red hand" width="140" />
+</p>
 
 ---
 
-## The v2 look
+## What is SIT Zine?
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Near-black | `#0a0a0a` | desktop/site background, ink on phone |
-| Bone white | `#f2efe8` | type on dark, phone paper, cards |
-| Blood red | `#e03131` | the only accent: CTAs, active tab, errors, shadows |
+SIT Zine is a web app, a phone web app and an Android app in one codebase. Sign
+in once with your own Moodle account. The app reads your attendance, deadlines,
+notices and files, keeps your timetable on your device, and shows it all in an
+ink-zine look.
 
-- **Monochrome + one red. No gradients anywhere.** Old purple/cyan/coral gradients were replaced
-  with flat red blocks, hard shadows and bone outlines.
-- **Type:** huge condensed uppercase display headings (**Anton**), labels and buttons in
-  **JetBrains Mono** (`01 / TODAY`, `02 / TIMETABLE`), body in **Archivo**.
-- **Texture:** a fixed grain layer over the page and halftone dots on collages, stickers and
-  image hovers.
-- **Torn paper:** jagged SVG dividers (`TornDivider`) separate dark and bone sections.
-- **Zine furniture:** sticker tags, red blocks with bone text, a marquee ticker, hand-drawn checks,
-  stars, arrows, a rocket and a black ink blob.
-- **Every screen** uses the theme: Landing, Today, Timetable + upload card + sheet picker, Dates,
-  Calendar, Work, You, profile, alerts sheet, empty/loading states, 404/403/500/503 pages, and
-  the Android shell (status bar, navigation bar, splash — launcher icons stay).
+- **It never writes to Moodle.** It only reads your own pages.
+- **It does not invent numbers.** Attendance, marks and classes come from your
+  portal or from a sheet you uploaded. No samples, no fake percentages.
+- **Your timetable stays on your device.** The Excel sheet is parsed in the
+  browser and saved in `localStorage`; it is never uploaded to a server.
 
-Design tokens and utilities live in `src/styles.css`. Shared interactive pieces live in
-`src/components/zine.tsx`.
+### New in 2.3 — SIT Zine
+
+- Renamed from **SIT Intelligence** to **SIT Zine** everywhere users see it:
+  landing page, page title, PWA manifest, Android app label, About, version
+  info and README. Internal ids stay the same, so existing installs and saved
+  data keep working.
+- New hand-drawn icon: bone calendar with two binder rings and one red cell,
+  overlapping a large bone clock with a red hand near 1 o'clock and three red
+  burst marks, on torn black paper (`scripts/brand-icon.mjs`).
+- **YOU** settings grouped into **Timetable**, **Alerts**, **Appearance**,
+  **App and version** and **About**, each row showing its current value.
+- **Clock format**: keep **24 hour** (default) or choose **12 hour** with
+  am/pm in the header clock, Today card and class times. Saved on your device.
+- Clean credits: **Made By Aditya Singh** in the footers, About and source
+  headers. Fresh README, MIT `LICENSE` and `CONTRIBUTING.md`.
+
+Alerts are confirmed working on a real Android phone: the 08:45 reminder fired
+for a 09:00 class. v2.3 does not change the reminder maths or schedule.
 
 ---
 
-## What is in v2
+## Features
 
-01. **Real Excel upload** — drop the SIT master timetable workbook; the parser reads the grid and faculty names.
-02. **Batch labs** — pick your batch from the sheet; only your lab and tutorial slots stay in view.
-03. **Any semester sheet** — every sheet in the workbook is listed; pick your class and the batches come from it.
-04. **Class reminders** — class alerts 15 min before, plus notices, deadlines and attendance marks.
-05. **Attendance maths** — safe-bunk and recovery numbers from your target.
-06. **Calendar sync** — subscribe with the `.ics` feed or Google Calendar.
-07. **Offline copy** — the last snapshot is cached and opens without signal.
-08. **Privacy blur** — one tap hides numbers in screenshots.
-
-The same list is rendered from `V2_INGREDIENTS` in `src/lib/version.ts`, so the landing page,
-tests and About card stay in step.
-
-## The path (changelog)
-
-| Version | Change |
+| Area | What you get |
 | --- | --- |
-| v1.0 | Attendance, deadlines and a calendar for SIT Moodle in one quiet page. |
-| v1.1 | Realtime alerts: notices, new files, deadlines and attendance marks. |
-| v1.2 | Real SIT master Excel upload, batch lab filter and sheet picker. |
-| v2.0 | Ink zine theme, access bar + phone dock, command search, About + versioning. |
-| v2.1 | One Calendar stop, red batch chip, live clock, class reminders, any semester + faculty names. |
-| v2.2 | Native alert bridge, exact weekly class reminders, calm 502 handling, 2.2 APK. |
-
-This table comes from `CHANGELOG` in `src/lib/version.ts` and appears on the landing page
-(“the path”), in the About card on desktop **You**, and on the phone **You** tab.
+| **Attendance** | Portal percentage and marked sessions side by side. Safe-bunk and recovery numbers for every course, from your target (70 / 75 / 80 / 85%). |
+| **Today** | Next class, in-class countdown, rest of the day, tomorrow's first class, Moodle calendar entries, next deadline and next calendar item. |
+| **Timetable** | Upload the real SIT master workbook (`.xlsx`, `.csv`). Any semester sheet, batch labs and tutorials, full faculty names, manual add / edit / delete. |
+| **Calendar** | Month view with Moodle deadlines, weekly timetable classes for your batch and your own events. Export `.ics` or subscribe in Google Calendar. |
+| **Work** | Deadlines sorted by urgency, urgency queue for the next 48 hours, focus room timer, grade-free assignment list. |
+| **Notices & files** | Course announcements and new study material from Moodle, with unread markers. |
+| **Alerts** | Realtime alerts for notices, files, deadlines, grades and attendance marks, plus quiet hours, the in-app alert inbox and Android notifications. |
+| **Class reminders** | On Android: one weekly exact alarm per class of your chosen batch, 15 minutes before start (08:45 for 09:00). Monday maps to Android weekday 2. Restored after reboot or app update. |
+| **Offline copy** | Last synced snapshot is cached on the device and opens without signal, marked as a read-only copy. |
+| **Privacy blur** | One tap hides attendance numbers for screenshots and shared screens. |
+| **YOU settings** | Timetable upload, batch and semester sheet; notification state, allow notifications, exact reminders and reminder count; 12/24 hour clock; version, build date, what's new and APK link; credit and project link. |
+| **Themes / shell** | Ink zine desktop dashboard, bone-paper phone app, Android shell with the new icon and splash, themed 404 / 403 / 500 / 503 pages. |
 
 ---
 
-## Stack
+## Interactive elements
+
+All motion respects `prefers-reduced-motion` and touch devices. None of it is
+needed to use the app.
+
+| Element | Where | How it works |
+| --- | --- | --- |
+| **Custom cursor** | Whole site, desktop only (`pointer: fine` + `hover: hover`) | A bone dot and trailing ring in `src/components/Cursor.tsx` with `mix-blend-mode: difference`. Grows over links, buttons, inputs and headings. Disabled on phones and for reduced motion. |
+| **Particle field** | Landing hero | Small 2D canvas (`ParticleField`) with drifting dots and faint links between close dots. Pauses off-screen and when the tab is hidden. |
+| **Scroll reveals** | Landing sections, index, path, About | `Reveal` with `IntersectionObserver`; variants `up`, `left`, `right`, `sketch`, `wipe`. |
+| **Pinned hero + parallax** | Landing hero | Sticky hero; scroll moves the copy, shifts the torn seam and counter-moves the ink blob in `requestAnimationFrame`. |
+| **Section rail** | Landing right side (wide screens) | Vertical red progress bar, active section diamond, click to jump. |
+| **Ticker / marquee** | Landing and app headers | Scrolling text strip that speeds up while you scroll and settles back down. |
+| **Split-letter headings** | Hero, "What is in v2", "The path", CTA | `SplitHeading` wraps each letter in a span; hover lifts letters in sequence. |
+| **Scramble labels** | Mono section labels | `ScrambleLabel` cycles characters on hover / focus, then settles. |
+| **Tilt cards** | Landing stickers, About and timetable cards | `TiltCard` sets CSS 3D rotation from the pointer with a hard red offset shadow. Disabled on touch and reduced motion. |
+| **Halftone image hover** | Sticker collage, About | Dot grid shifts and scales on hover. |
+| **Underline draw** | Titles and footer links | Red 2px line draws left to right on hover / focus. |
+| **Torn paper dividers** | Between landing sections | Jagged SVG dividers (`TornDivider`) separate dark and bone bands. |
+| **Command palette** | Desktop `Search` / `⌘K` / `Ctrl+K` | Jump to the five stops or run actions (Updates, Upload timetable, About, Landing, Alerts). |
+| **Live clock** | Phone header, Today card, Timetable header | Ticks every second. 24 hour by default; 12 hour adds am/pm everywhere time is shown. |
+| **Next class chip** | Desktop header, phone under header | Reads the saved timetable only; shows the next class and a live countdown. |
+| **Dock / tabs** | Phone bottom dock, desktop access bar | Five thumb-sized stops: Today, Timetable, Calendar, Work, You. A dot marks Work when deadlines need attention. |
+| **Route fade** | All pages | Short ink fade on route changes and phone tab slides. |
+
+---
+
+## Tech stack
 
 - **React 19 + TypeScript + Vite 8**, Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Hono** in a Cloudflare Worker (`src/worker/index.ts`) for login, sync and alerts; built with
-  `@cloudflare/vite-plugin`
-- **Capacitor 7** Android shell (`android/`), loading the live `/m` app in a WebView
-- **motion** for modal/tab fades, `lucide-react` icons, `xlsx` for timetable parsing
-- **Vitest** for tests
-- No three.js / WebGL on the phone: the theme uses CSS 3D and a small 2D canvas only.
-  (`three` is still in `package.json` from the old landing hero but is no longer on the landing
-  path.)
+- **Hono** API inside a **Cloudflare Worker** (`src/worker/`) for Moodle login,
+  sync, alerts and calendar; built with `@cloudflare/vite-plugin`
+- **PostgreSQL** (`pg`) + SQL migrations in `db/migrations` for the alert centre
+  and sealed session vault (`VAULT_KEY`, AES-256-GCM)
+- **Capacitor 7** Android shell (`android/`), loading the live `/m` app in a
+  WebView with a native JavaScript bridge for notifications and alarms
+- **motion** for modal and tab transitions, **lucide-react** icons, **xlsx** for
+  timetable parsing, **qrcode** for the Android QR modal
+- **Vitest** for unit tests, **sharp** for icon and splash generation
+- **Cloudflare Workers** static assets + Worker entry (`deploy.json`)
 
 ---
 
-## Run, test, build
+## Quick start
 
 ```bash
-npm ci                 # install exactly what the lockfile says
-npm run dev            # http://localhost:3000 (Vite on 0.0.0.0:3000)
-npm run typecheck      # tsc --noEmit
-npm test               # vitest run
-npm run build          # vite build + scripts/postbuild.mjs → dist/client + dist/sip_attendance_suite
+npm ci            # install exactly what the lockfile says
+npm run dev       # http://localhost:3000 (Vite on 0.0.0.0:3000)
+npm run typecheck # tsc --noEmit
+npm test          # vitest run
+npm run build     # vite build + scripts/postbuild.mjs -> dist/
 ```
 
-Worker secrets (set in the Cloudflare/Freebuff environment, never in the repo):
-`VAULT_KEY` (AES-256-GCM key for the Moodle session), and any optional notification/calendar config.
+Worker secrets live in the Cloudflare/Freebuff environment, never in the repo:
+`VAULT_KEY` (AES-256-GCM key for the Moodle session cookie) and optional
+notification/calendar config.
 
 ### Routes
 
 | Route | What opens |
 | --- | --- |
-| `/` | Landing page (hero, What is in v2, the path, CTA) |
-| `/app` | Desktop dashboard (`/app?tab=work`, `?tab=calendar`, `?tab=tools`, `?tab=updates`) |
-| `/m` | Phone app (`/m?tab=timetable`, `?tab=work`, `?tab=calendar`, `?tab=you`) |
-| `/downloads/sit-intelligence.apk` | Android APK (v2.2.0) |
+| `/` | Landing page: hero, What is in v2, the path, About, download links |
+| `/app` | Desktop dashboard (`?tab=work`, `?tab=calendar`, `?tab=tools`, `?tab=updates`) |
+| `/m` | Phone app (`?tab=timetable`, `?tab=work`, `?tab=calendar`, `?tab=you`) |
+| `/downloads/sit-zine.apk` | Android APK (v2.3.0) |
+| `/downloads/sit-intelligence.apk` | Same APK at the old path, so old links keep working |
 | `/version.json` | Build stamp: `{ version, build, date, environment }` |
-| anything else | Themed 404; 403/500/503 have their own error pages |
+| anything else | Themed 404; 403 / 500 / 503 have their own pages |
 
-Old links keep working — `/app` and `/m` are the same routes as before.
+### Deploy the web app
 
-### Deploy (web)
-
-The repo ships `deploy.json`: an entry Worker (`dist/sip_attendance_suite/index.js`) plus static
-assets from `dist/client`, SPA fallback on. On Freebuff:
+The repo ships `deploy.json`: one Worker entry
+(`dist/sip_attendance_suite/index.js`) plus static assets from `dist/client`
+with SPA fallback.
 
 1. `npm run build`
-2. Deploy the `deploy.json` manifest to the preview site (site id in the deploy tooling) —
-   or run `npx wrangler deploy` with your own Cloudflare account.
-3. Check `https://<site>/version.json` shows the new `build`, `version: "2.2.0"` and
-   `environment`, and `/api/health` is OK.
+2. Deploy the `deploy.json` manifest with Freebuff Sites (or run
+   `npx wrangler deploy` in your own Cloudflare account).
+3. Check `/version.json` shows the new `build`, `version: "2.3.0"` and
+   `environment`, and `/api/health` returns OK.
 
-The page carries the same build id in its bundle (via `__BUILD_ID__`). `src/lib/updates.ts`
-compares the two and reloads an open tab when a new deploy lands, so the phone app picks up web
-changes without a new APK.
-
-`SIT_ENV` (optional env var at build time) overrides the `environment` field in `version.json`;
-it defaults to `production`.
+`SIT_ENV` overrides the `environment` field; it defaults to `production`. The
+page carries the same build id in its bundle. `src/lib/updates.ts` compares it
+with `/version.json` and reloads an open tab when a new deploy lands, so the
+phone app picks up web changes without a new APK.
 
 ### Android APK
 
 ```bash
 npm run build
 npx cap sync android
-rm -rf android/app/src/main/assets/public/downloads   # optional: keep APK out of itself
+rm -rf android/app/src/main/assets/public/downloads   # keep the APK out of itself
 cd android && ./gradlew assembleDebug
+cp app/build/outputs/apk/debug/app-debug.apk ../public/downloads/sit-zine.apk
 cp app/build/outputs/apk/debug/app-debug.apk ../public/downloads/sit-intelligence.apk
 ```
 
-- App id: `in.edu.sit.intelligence`
-- versionName **2.2.0**, versionCode **6** (`android/app/build.gradle`)
-- Notifications: POST_NOTIFICATIONS and SCHEDULE_EXACT_ALARM permissions, a white
-  `ic_stat_sit` small icon, and the service worker is disabled inside the Android shell so
-  Capacitor always injects its native bridge.
-- Same debug key as 1.2, so it installs over the old app.
-- The shell loads `https://moodle-tracker-y6bl0m-preview.freebuff.site/m` (see
-  `capacitor.config.ts`), so change that URL if you deploy somewhere else.
-- Shell colours: near-black background, near-black status/navigation bars, ink splash.
-  Launcher icons are unchanged. `node scripts/make-android-assets.mjs` regenerates the icons
-  (same mark) and the v2 splash.
+- App id: `in.edu.sit.intelligence` (kept from v1 so updates install over the
+  old app)
+- App label: **SIT Zine**
+- versionName **2.3.0**, versionCode **7** (`android/app/build.gradle`)
+- Launcher icon: `node scripts/make-android-assets.mjs` writes the new mark at
+  all densities, plus the transparent adaptive foreground (mark in the middle
+  60%), splash screens, favicons and web icons.
+- Shell URL: `https://moodle-tracker-y6bl0m-preview.freebuff.site/m` in
+  `capacitor.config.ts`. Change it if you deploy elsewhere.
+- Same debug key as earlier builds, so it installs over v2.2 and keeps data.
 
 ---
 
-## Tabs and features
+## Timetable upload and where data lives
 
-### Desktop (`/app`)
+1. Open **Timetable** (phone tab or desktop `02 TIMETABLE`) or **YOU > 01
+   Timetable > Upload new Excel**. Pick your SIT master workbook (`.xlsx`) or a
+   `.csv` / `.tsv` sheet with columns Day, Start, End, Subject, Teacher, Room,
+   Batch, or a grid with days or periods across the top.
+2. Pick your **semester sheet** if the workbook has many sheets.
+3. Pick your **batch**. Only your classes and labs show on Today, Timetable and
+   the next-class chip. Full faculty names come from the sheet's subjects table.
+4. Add, edit or delete a class by hand if needed. Manual classes stay when you
+   upload a new sheet; sheet rows are replaced.
 
-- **Access bar (header):** brand, **01 TODAY**, **02 TIMETABLE**, **03 CALENDAR**,
-  **04 WORK**, **05 YOU**, a **next class** chip and **Search ⌘K**. Right side keeps sync, privacy
-  blur, alerts bell and profile.
-  - Today → Attendance tab top.
-  - Timetable → You/Tools tab, scrolled to the upload card.
-  - Calendar → Calendar tab top (dates and calendar are one stop).
-  - Work → Work tab.
-  - You → You/Tools tab, scrolled to About.
-- **Ticker strip** under the header, words drift faster when you scroll.
-- **Today (Attendance):** Today card with next class and the rest of the day, Next Up deadlines,
-  attendance gauges per course, session history, course modal. Uploading a timetable is also
-  offered here on first run.
-- **Work:** urgency queue, deadline filters, grade-free assignment list, focus room with timer.
-- **Calendar:** month grid, Moodle deadlines, timetable instances for your batch, your
-  own events (editor), `.ics` download, Google Calendar / feed subscription.
-- **Updates:** notices and files from Moodle (still reachable from the command palette and the
-  “Notices & files” row on phone).
-- **Tools / You:** profile, Moodle hub shortcuts, calendar sync, Timetable upload card
-  (**real Excel upload, batch picker, sheet picker `#timetable-sheet-picker`**, class editor),
-  attendance threshold, realtime alert preferences, offline vault, erase session, **About**
-  (version, build, environment, date, changelog, Android build info).
+Where things live on your device (all keys keep the old `sip:` prefix):
 
-### Phone (`/m` and the APK)
+| Key | What it holds |
+| --- | --- |
+| `sip:timetable:v1` | Uploaded classes, chosen batch, sheet name |
+| `sip:prefs:v1` | Alert switches and quiet hours |
+| `sip:notifications:v1` | Local mirror of the alert inbox |
+| `sip:notifications-asked-v1` / `sip:class-reminders-v1` | Asked flag and last reminder count |
+| `sip:profile:v1` | Display name, programme, batch |
+| `sip:target` | Attendance target |
+| `sip:clockFormat` | `24` or `12` clock choice (new in 2.3) |
+| Cache storage | Last synced Moodle snapshot for offline reading |
 
-Bone-paper layout with the same live data and the same timetable logic.
-
-- **Floating bottom dock** (fixed, thumb-height, safe-area aware):
-  **Today · Timetable · Calendar · Work · You**
-  - Today → Home.
-  - Timetable → Timetable screen (Today card + upload card + sheet picker).
-  - Calendar → Calendar tab top.
-  - Work → Work.
-  - You → You.
-  - A small dot marks Work when deadlines need attention.
-- **Next class chip** sits under the header; tap it to open Timetable.
-- **Home:** greeting, attendance total, course cards, today's classes, next deadline, calendar
-  peek, offline/sync states.
-- **Timetable:** Today card + full Timetable upload card (Excel upload, batch labs, sheet picker,
-  class editor).
-- **Calendar:** same CalendarPanel as desktop, phone-sized, with Google/ICS sync.
-- **Work:** urgency queue and focus timer.
-- **You:** profile, realtime alerts and permission, attendance target, Moodle hub, calendar sync,
-  timetable upload, notices & files shortcut, privacy blur, sync, Android app, vault key,
-  warnings, clear offline copy, sign in/out, **About** (version, build, env, date, changelog)
-  and a version line in the footer.
-- **Updates:** notices and files, opened from “Notices & files” in You.
-- **Alerts sheet**, **profile modal**, **auth modal**, **Android/QR modal**, **focus room**,
-  **course modal**, and **error pages** all use the same ink zine theme.
+Server side: the Moodle session cookie is encrypted and stored in Postgres; the
+alert centre is stored in the `alerts` table. Sign out clears the local copy and
+the sealed server session.
 
 ---
 
-## Interactive elements (all of them)
+## Alerts and Android permissions
 
-All of these live in `src/components/zine.tsx`, `src/components/Cursor.tsx`,
-`src/components/AccessBar.tsx` and `src/styles.css`.
+- **Realtime alerts:** while the app is open and you are signed in, it checks
+  Moodle (every minute when realtime alerts are on, otherwise every 5 minutes)
+  and raises alerts for new notices, files, deadlines, grades and attendance
+  marks. Quiet hours silence them. Turning the switch on asks for notification
+  permission.
+- **Class reminders:** when notification permission is granted in the Android
+  app, SIT Zine schedules one weekly local notification per class of the
+  selected batch, 15 minutes before the start (08:45 for a 09:00 class). Times
+  stay 24-hour for scheduling, even if you pick the 12-hour display clock.
+- **Exact alarms:** Android 12+ needs "Alarms & reminders" access for exact
+  timing. **YOU > 02 Alerts** shows the current state and an **Allow exact
+  reminders** button when it is off. Without it, Android may delay reminders.
+- **Permissions:** `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
+  `RECEIVE_BOOT_COMPLETED`. A boot receiver restores reminders after a restart
+  or app update.
+- **Monday works:** the timetable stores Monday as day 0; Android weekdays start
+  on Sunday, so the bridge sends weekday 2 for Monday. A Monday 09:00 class
+  needs Android weekday 2 at 08:45.
+- **No sound** is made by the app itself; alerts use the phone notification
+  channel.
 
-| Element | Where | How it works |
+### Phone setup checklist
+
+1. Install the new APK.
+2. Open the app and allow notifications on the Android prompt.
+3. Open **YOU > 02 Alerts**. Check that the notification state is **Allowed**,
+   the exact reminder state is **Allowed** (tap **Allow exact reminders** if it
+   says **Not allowed**), and the class reminders line shows your batch count.
+4. Open **YOU > 01 Timetable** and re-upload the sheet if the batch or sheet is
+   wrong. Keep the app open once after a change so reminders re-schedule.
+5. Check the **Clock format** toggle in **YOU > 03 Appearance** if you prefer
+   am/pm.
+
+---
+
+## Download
+
+- **Live site:** https://moodle-tracker-y6bl0m-preview.freebuff.site
+- **Android APK (v2.3.0):** https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk
+- **Old APK link (same file):** https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-intelligence.apk
+- Android 7.0 or newer, about 5 MB. Allow installs from this source when Android
+  asks. Installs over v2.2 with the same debug key.
+
+---
+
+## Versioning and changelog
+
+`src/lib/version.ts` is the single source of truth for `APP_VERSION`,
+`APP_VERSION_LABEL`, `APP_VERSION_CODE`, `CHANGELOG`, `WHATS_NEW` and
+`V2_INGREDIENTS`. The Vite build writes `/version.json`; About, YOU and the
+landing page read the same facts. Bump the version together in
+`src/lib/version.ts`, `package.json`, `package-lock.json`,
+`android/app/build.gradle` and the README.
+
+| Version | Name | Change |
 | --- | --- | --- |
-| **Custom cursor** | Entire site, desktop only (`pointer: fine` + `hover: hover`) | `Cursor.tsx` draws a 7px bone dot and a trailing 28px ring with a rAF lerp. Over links, buttons, inputs, cards and headings the dot hides and the ring grows to 52px. The layer uses `mix-blend-mode: difference`, so it inverts over dark and bone surfaces. Touch devices never mount it; `body[data-custom-cursor='on']` hides the system cursor. |
-| **Hero particle field** | Landing hero | `ParticleField` is a 2D `<canvas>` with 18–78 dots (count from area, capped), slow drift, and faint lines between dots closer than 120px. DPR capped at 1.75. Pauses on `visibilitychange` and when an `IntersectionObserver` says it scrolled off screen. No canvas at all under reduced motion. |
-| **Scroll reveals** | Landing sections, index list, path stops, About card | `Reveal` adds an `IntersectionObserver` (threshold 0.12) and flips `data-visible="true"`; CSS transitions opacity/transform/clip-path. Variants: `up`, `left`, `right`, `sketch` (rotate + clip), `wipe`. Stagger with `delay`. |
-| **Pinned hero + parallax + drifting seam** | Landing hero | Hero sits sticky inside a 118–124vh wrapper. A scroll listener moves the content down (`y * 0.18`), shifts the torn seam sideways (`y * -0.06`), and counter-moves the ink blob (`y * -0.12` + slow rotation). All in transforms inside `requestAnimationFrame`. |
-| **Section index that fills** | Landing right rail (≥ xl) | `SectionRail` tracks document scroll: a vertical red bar fills with page progress, the active section (Cover / What is in v2 / The path / Open) lights red and its diamond fills. Buttons scroll to the section. |
-| **Ticker speed tied to scroll** | Landing + every app header | `Ticker` duplicates its row and translates it with rAF. Base speed is 26–46 px/s; scroll distance per frame adds a temporary boost (decaying ×0.94) so the strip speeds up while you scroll. Wraps by half the track width. Static under reduced motion. |
-| **Heading hover: letters lift** | Hero, “What is in v2”, “The path”, CTA, About | `SplitHeading` splits each word into per-letter spans with an index CSS var; hover lifts and tilts letters in sequence (`transition-delay: i * 22ms`). |
-| **Scramble labels** | Mono labels on Landing (“01 / WHAT IS IN V2”, etc.) | `ScrambleLabel` runs a 34ms interval on hover/focus: settled letters stay, the rest cycle through `A–Z 0–9 /#%&*+`, resolving two characters per tick. |
-| **Static-text underline draw** | Index titles, path stop titles, footer links, hero APK link | `.ink-underline` is a 2px red background line scaled from `0%` to `100%` on hover/focus. |
-| **Image hover: halftone shift + scale** | Sticker collage on Landing, About stitches | `.image-halftone` overlays a dot grid (mix-blend multiply); hover shifts the dot grid and increases opacity while scaling the card slightly. |
-| **Card 3D tilt + lift + red shadow** | Landing sticker cards, About/timetable cards via `.glass-hover` | `TiltCard` sets `--rx/--ry/--ty` from pointer position; CSS `perspective(900px) rotateX/rotateY translateY` with a 10px red offset shadow on hover. CSS 3D only. Disabled for touch pointers and reduced motion. |
-| **Page / route transitions** | All routes | `App.tsx` re-mounts the route wrapper with `key={path}` and a quick ink fade (`@keyframes ink-fade`, 350ms). Tab changes on phone use a short motion fade/slide. Landing sections enter with the reveal clip/wipe. |
-| **Command palette** | Desktop header search button, `⌘K` / `Ctrl+K` | `CommandPalette` filters the five access stops plus actions (Updates, Attendance, Upload timetable, About, Landing page, Alerts). Arrow keys move, Enter runs, Esc closes. |
-| **Live clock** | Today card header, phone header, Tools/Timetable header | `formatClock` + `formatDateDMY` tick every second (HH:MM:SS, DD-MM-YYYY). The current class, “minutes left” and “starts in N min” use the same clock. |
-| **Next class chip** | Desktop header, phone under header | `NextClassChip` calls `todaySchedule(classes, batch)` every second; shows the next class with its countdown (or tomorrow's first, or “No classes saved yet”). It only reads the saved timetable. |
-| **Class reminders** | Android app, phone OS | When permission is granted, the app schedules one weekly local notification per class of the chosen batch, 15 minutes before start (08:45 for a 09:00 class). Re-scheduled when the timetable or batch changes. |
-| **Sounds** | Nowhere | The app makes no sound. |
+| v1.0 | First deck | Attendance, deadlines and a calendar for SIT Moodle in one quiet page. |
+| v1.1 | Alerts | Realtime alerts for notices, files, deadlines and attendance marks. |
+| v1.2 | Timetable | Real SIT master Excel upload, batch lab filter and sheet picker. |
+| v2.0 | Ink zine | Black, bone and red look, access bar, phone dock, command palette, About. |
+| v2.1 | Any semester | One Calendar stop, red batch chip, live clock, class reminders 15 min before, any sheet, faculty names. |
+| v2.2 | Alerts that land | Native alert bridge, exact weekly class reminders, calm sync errors, Monday fix. |
+| **v2.3** | **SIT Zine** | **New name and hand-drawn calendar-clock icon, grouped YOU settings, 12/24 hour clock, credits, fresh README, MIT licence.** |
 
-### Reduced motion and touch
-
-`useReducedMotion()` watches `prefers-reduced-motion: reduce`; CSS also has a global
-`@media (prefers-reduced-motion: reduce)` block.
-
-- Particles: not rendered.
-- Tilt: pointer handler returns early and CSS forces `transform: none`.
-- Hero parallax, drift and ticker scroll boost: not started; ticker holds still.
-- Reveals: CSS forces everything visible (simple content, no motion).
-- Cursor: never enabled; system cursor stays.
-- Simple opacity fades and motion tab fades remain short and non-vestibular.
-
-On phones: no custom cursor, no 3D tilt, no particle field, no three.js. Only CSS, tiny rAF
-transforms and the small canvas on the landing hero.
-
----
-
-## Versioning done properly
-
-- `src/lib/version.ts` holds `APP_VERSION = '2.2.0'`, `APP_VERSION_LABEL = 'v2.2'`,
-  `APP_VERSION_CODE = 6`, `CHANGELOG`, `V2_INGREDIENTS`, and `versionPayload()`.
-- `vite.config.ts` emits `/version.json` at build time with
-  `{ version, build, date, environment }` (`build` is `BUILD_ID` or `Date.now()`).
-- `src/components/AboutCard.tsx` fetches `/version.json`, falls back to `__BUILD_ID__` if the
-  fetch fails, and shows **version, build, environment, date** plus the changelog.
-- Android: `versionCode 6`, `versionName "2.2.0"`; APK at
-  `public/downloads/sit-intelligence.apk`.
-- Web update check: `src/lib/updates.ts` compares `/version.json`'s `build` with the bundled
-  `__BUILD_ID__` and reloads a stale open page.
+The same path is shown on the landing page and in the About card.
 
 ---
 
@@ -280,44 +292,79 @@ transforms and the small canvas on the landing hero.
 npm test
 ```
 
-- 115 tests across 9 files: attendance maths, calendar/ICS, error pages, Moodle parser,
-  notifications (permission mapping, deadline reminders, class reminders 15 min before class),
-  timetable parser (block grid, any sheet, batches from the sheet, faculty names from the
-  sheet), live clock formats, and version/changelog checks (v1.0 → v1.1 → v1.2 → v2.0 → v2.1 → v2.2).
-
-## Project map
-
-```
-index.html                     fonts (Anton, Archivo, JetBrains Mono), meta theme-color
-src/styles.css                 v2 tokens, grain, halftone, reveals, tilt, ticker, cursor, a11y
-src/lib/version.ts             version, changelog, v2 ingredients, version.json payload
-src/lib/timetable.ts           timetable + Excel parser, batch list, faculty name map
-src/lib/clock.ts               HH:MM:SS, DD-MM-YYYY and class countdown helpers
-src/lib/notify.ts              service worker guard, native permission, class/deadline alerts
-src/components/zine.tsx        ParticleField, Reveal, SplitHeading, ScrambleLabel, TiltCard,
-                               Ticker, TornDivider, SectionRail, doodles, CheckMark, RouteLine
-src/components/Cursor.tsx      desktop-only inverted dot → ring cursor
-src/components/AccessBar.tsx   top nav, command palette, next-class chip, phone dock
-src/components/AboutCard.tsx   version/build/env/date + changelog card
-src/pages/Landing.tsx          hero, What is in v2, the path, CTA/footer
-src/pages/Dashboard.tsx        desktop shell + shared state for /app and /m
-src/sections/mobile/MobileDeck.tsx  phone tabs, floating dock, You/About
-src/sections/dashboard/       AttendanceView, WorkView, UpdatesView, ToolsView, NotificationDrawer
-src/components/                TodayCard, TimetableUpload, CalendarPanel, CalendarSync, modals, ui
-src/worker/index.ts            Hono API (session, sync, alerts, calendar)
-vite.config.ts                 build stamp + /version.json
-android/                       Capacitor shell (version 2.2.0 / 6)
-tests/                         115 tests across 9 files
-```
-
-### Not in v2.2
-
-Grade sheet, a separate bunk planner screen, FCM push alerts, offline PDFs and the home widget
-are still not built and were not touched. Realtime alerts and class reminders use the
-on-device notification flow. The master workbook (`Master TT-26-27-ODD Sem.xlsx`) is not kept
-in this repo; faculty names are read from the Subjects/Faculty table of the workbook you upload,
-with known fallbacks for MAG, HRA, TAA and ADS.
+**131 tests in 10 files** cover attendance maths, calendar and ICS, error pages,
+Moodle parser, notifications (permission mapping, deadline plans, class
+reminders at 08:45 on Android weekday 2), timetable parser, live clock formats,
+version/changelog facts, and the v2.3 release: rename, clock format toggle,
+settings sections, watermark headers and required icon files.
 
 ---
+
+## Privacy
+
+- SIT Zine only reads your own Moodle pages. It never posts, submits or changes
+  anything on Moodle.
+- Your Moodle password is sent once to the Worker to sign in, then the session
+  cookie is stored encrypted with `VAULT_KEY` (AES-256-GCM). Sign out erases the
+  local copy and clears the cached snapshot.
+- Your timetable sheet is parsed on your device and saved only in your browser
+  or WebView storage. It is not uploaded to the server.
+- Alert rows and the calendar feed live in the app's database for your session
+  only. No analytics, ads or trackers are included.
+- No data is shared with third parties. External links open the real Moodle
+  portal or GitHub in a new tab.
+
+---
+
+## Licence
+
+Released under the **MIT Licence**. Copyright 2026 **Aditya Singh**. See
+[LICENSE](LICENSE).
+
+The SIT Zine name, icon and zine design are part of this project. SIT Pune and
+Moodle are the property of their respective owners; this is an independent
+student project and is not affiliated with or endorsed by SIT Pune.
+
+## Credits and contributing
+
+- **Made By Aditya Singh** — design, code and upkeep.
+- Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+- Project link: https://github.com/adityasingh221204-wq/moodle_intelligence
+- The icon is a faithful vector redraw of Aditya's hand-drawn reference. The
+  original file can replace `scripts/brand-icon.mjs` later if a swap is wanted;
+  run `node scripts/make-android-assets.mjs` to regenerate every icon.
+
+```
+index.html                     fonts, meta, author/generator, icons
+src/styles.css                 ink zine tokens, grain, halftone, reveals, tilt, cursor
+src/lib/brand.ts               SIT Zine name, credit, links
+src/lib/version.ts             version, changelog, what's new, v2 ingredients
+src/lib/settings.ts            YOU section structure
+src/lib/clock.ts               clock formats, 12/24 preference, countdowns
+src/lib/timetable.ts           timetable + Excel parser, batch list, faculty names
+src/lib/notify.ts              native bridge, permissions, class and deadline alerts
+src/lib/notificationPlan.ts    reminder plans and JSON for the Android bridge
+src/components/zine.tsx        particles, reveals, split headings, ticker, tilt, torn dividers
+src/components/Cursor.tsx      custom desktop cursor
+src/components/AboutCard.tsx   brand, version, what's new, changelog, credits
+src/pages/Landing.tsx          hero, what is in v2, the path, open / footer
+src/pages/Dashboard.tsx        shared state and both shells (/app and /m)
+src/sections/mobile/MobileDeck.tsx  phone tabs, dock, Today/Timetable/Work/Calendar
+src/sections/mobile/YouSettings.tsx phone YOU settings in five sections
+src/sections/dashboard/        AttendanceView, WorkView, UpdatesView, ToolsView
+src/worker/index.ts            Hono API (session, sync, alerts, calendar)
+scripts/brand-icon.mjs         vector SIT Zine mark (calendar + clock)
+scripts/make-android-assets.mjs icons, favicons, Android launcher and splash
+android/                       Capacitor shell (SIT Zine 2.3.0 / 7)
+tests/                         131 tests in 10 files
+```
+
+## Not in v2.3
+
+Grade sheet, a separate bunk planner screen, FCM push alerts, offline PDFs and
+the home widget are not built. Realtime alerts and class reminders use the
+on-device notification flow. The SIT master workbook (`Master TT-26-27-ODD
+Sem.xlsx`) is not kept in this repo; faculty names come from the workbook you
+upload, with known fallbacks for MAG, HRA, TAA and ADS.
 
 Made for SIT Pune students. Independent project, not affiliated with SIT Pune.

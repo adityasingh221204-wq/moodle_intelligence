@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /*
   Attendance maths. One implementation, imported by both the dashboard and any
   server-side check, so the numbers can never disagree.

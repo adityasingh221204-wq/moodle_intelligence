@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 import { useEffect, useId } from 'react'

@@ -1,21 +1,25 @@
+/* Made By Aditya Singh */
 /*
-  Draw the SIT launcher icon and the splash screens from one SVG mark.
+  Draw the SIT Zine brand marks from one vector source (scripts/brand-icon.mjs):
+  Android launcher icons at every density, adaptive foreground, splash screens,
+  and the web icons (SVG, 512 PNG, 180 apple-touch, 32 PNG and ICO).
 
     node scripts/make-android-assets.mjs
 
   Run it after `npx cap add android`, or whenever the brand changes, then
-  rebuild the APK. Requires the `sharp` package (already in node_modules).
+  rebuild the APK. Requires the `sharp` package.
+  Made By Aditya Singh
 */
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { iconSvg, markGroup, tornBackground } from './brand-icon.mjs'
+
 const RES = 'android/app/src/main/res'
-const INK = '#14130F'
-const LIME = '#D8FF4F'
-const PAPER = '#f2efe8'
 const SPLASH_BG = '#0a0a0a'
 const SPLASH_RED = '#e03131'
+const PAPER = '#f2efe8'
 
 const FONT = 'Archivo Black, Inter, sans-serif'
 const BODY = 'Inter, sans-serif'
@@ -31,52 +35,30 @@ try {
 }
 const sharp = (await import('sharp')).default
 
-/** The wordmark, centred in a square of `size`. `scale` is the share of the square it fills. */
-function mark(size, { background = INK, color = LIME, scale = 0.5, radius = 0.2 } = {}) {
-  const box = size
-  const outerRadius = Math.round(size * radius)
-  const text = size * scale
-  const barWidth = size * scale * 0.36
-  const barY = size * 0.5 + text * 0.6
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}" viewBox="0 0 ${box} ${box}">
-  <rect width="${box}" height="${box}" rx="${outerRadius}" fill="${background}"/>
-  <text x="${box / 2}" y="${box / 2}" text-anchor="middle" dominant-baseline="central"
-        font-family="${FONT}" font-size="${text}" letter-spacing="0"
-        fill="${color}">SIT</text>
-  <rect x="${(box - barWidth) / 2}" y="${barY}" width="${barWidth}" height="${Math.max(2, size * 0.045)}" rx="${size * 0.02}" fill="${color}" opacity="0.85"/>
-</svg>`
-}
-
-/** Transparent foreground for the adaptive icon: art inside the 66% safe zone. */
-function foreground(size = 432) {
-  const text = size * 0.24
-  const barWidth = size * 0.1
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <text x="${size / 2}" y="${size * 0.49}" text-anchor="middle" dominant-baseline="central"
-        font-family="${FONT}" font-size="${text}" letter-spacing="${-text * 0.02}"
-        fill="${LIME}">SIT</text>
-  <rect x="${(size - barWidth) / 2}" y="${size * 0.63}" width="${barWidth}" height="${size * 0.018}" rx="${size * 0.01}" fill="${LIME}" opacity="0.85"/>
-</svg>`
+/** Transparent adaptive foreground: the mark sits in the middle 60% of the canvas. */
+export function foregroundSvg(size = 432) {
+  return iconSvg({ size, background: false, inset: 0.6, id: 'sit-zine-fg' }).replace(/viewBox="0 0 256 256"/, 'viewBox="0 0 256 256"')
 }
 
 function splash(width, height) {
   const unit = Math.min(width, height)
-  const tile = unit * 0.24
-  const text = unit * 0.045
+  const tile = unit * 0.34
+  const text = unit * 0.06
   const cx = width / 2
   const cy = height / 2
-  // Ink zine splash: near-black paper, bone type, one red block. Icons stay as they are.
+  const markScale = tile / 512
+  // Ink zine splash: near-black paper, the Zine calendar-clock mark, bone type, one red block.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="${width}" height="${height}" fill="${SPLASH_BG}"/>
-  <rect x="${cx - tile / 2}" y="${cy - tile * 0.9}" width="${tile}" height="${tile}" rx="0" fill="${SPLASH_RED}"/>
-  <text x="${cx}" y="${cy - tile * 0.38}" text-anchor="middle" dominant-baseline="central"
-        font-family="${FONT}" font-size="${tile * 0.34}" letter-spacing="0"
-        fill="${PAPER}">SIT</text>
-  <text x="${cx}" y="${cy + tile * 0.42}" text-anchor="middle"
-        font-family="${FONT}" font-size="${text * 1.25}" letter-spacing="${text * 0.08}"
-        fill="${PAPER}">SIT INTELLIGENCE</text>
-  <text x="${cx}" y="${cy + tile * 0.42 + text * 1.7}" text-anchor="middle"
-        font-family="${BODY}" font-size="${text * 0.68}" letter-spacing="${text * 0.05}" fill="${SPLASH_RED}">INK EDITION / V2.0</text>
+  <g transform="translate(${cx - tile / 2} ${cy - tile * 0.86}) scale(${markScale})">
+    ${tornBackground()}
+    ${markGroup()}
+  </g>
+  <text x="${cx}" y="${cy + tile * 0.48}" text-anchor="middle"
+        font-family="${FONT}" font-size="${text * 1.55}" letter-spacing="${text * 0.04}"
+        fill="${PAPER}">SIT ZINE</text>
+  <text x="${cx}" y="${cy + tile * 0.48 + text * 1.5}" text-anchor="middle"
+        font-family="${BODY}" font-size="${text * 0.58}" letter-spacing="${text * 0.08}" fill="${SPLASH_RED}">INK EDITION / V2.3</text>
 </svg>`
 }
 
@@ -93,20 +75,61 @@ async function writeSvg(svg, target) {
   await sharp(Buffer.from(svg)).png().toFile(target)
 }
 
+/** Minimal ICO container with PNG payloads (valid since Windows Vista). */
+function icoFromPngs(entries) {
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0)
+  header.writeUInt16LE(1, 2)
+  header.writeUInt16LE(entries.length, 4)
+  const dir = Buffer.alloc(16 * entries.length)
+  let offset = 6 + dir.length
+  entries.forEach((entry, i) => {
+    const base = i * 16
+    dir.writeUInt8(entry.size >= 256 ? 0 : entry.size, base)
+    dir.writeUInt8(entry.size >= 256 ? 0 : entry.size, base + 1)
+    dir.writeUInt8(0, base + 2)
+    dir.writeUInt8(0, base + 3)
+    dir.writeUInt16LE(1, base + 4)
+    dir.writeUInt16LE(32, base + 6)
+    dir.writeUInt32LE(entry.png.length, base + 8)
+    dir.writeUInt32LE(offset, base + 12)
+    offset += entry.png.length
+  })
+  return Buffer.concat([header, dir, ...entries.map((entry) => entry.png)])
+}
+
 async function main() {
-  // Launcher icons, legacy square and round, plus the adaptive foreground.
+  // 1. Web icons + the vector source. The header mark uses /icon.svg.
+  const iconSource = iconSvg({ size: 512 })
+  await writeFile('public/icon.svg', iconSource)
+  await writeFile('public/favicon.svg', iconSource)
+  await writeSvg(iconSource, 'public/icon-512.png')
+  await writeSvg(iconSvg({ size: 192, id: 'fav192' }), 'public/icon-192.png')
+  await writeSvg(iconSvg({ size: 512, id: 'fav512' }), 'public/favicon-512.png')
+  await writeSvg(iconSvg({ size: 180, id: 'apple' }), 'public/apple-touch-icon.png')
+  await writeSvg(iconSvg({ size: 32, id: 'fav32' }), 'public/favicon-32.png')
+
+  const icoSizes = [16, 32, 48]
+  const icoEntries = []
+  for (const size of icoSizes) {
+    const png = await sharp(Buffer.from(iconSvg({ size, id: `ico${size}` }))).png().toBuffer()
+    icoEntries.push({ size, png })
+  }
+  await writeFile('public/favicon.ico', icoFromPngs(icoEntries))
+
+  // 2. Android launcher icons at all densities: legacy square, round, adaptive foreground.
   for (const [density, factor] of Object.entries(densities)) {
-    const size = Math.round(48 * factor)
-    await writeSvg(mark(size), `${RES}/mipmap-${density}/ic_launcher.png`)
-    const round = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
-      <defs><clipPath id="c"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></clipPath></defs>
-      <g clip-path="url(#c)">${mark(size, { radius: 0.5 }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>
-    </svg>`
-    await writeSvg(round, `${RES}/mipmap-${density}/ic_launcher_round.png`)
-    await writeSvg(foreground(Math.round(108 * factor)), `${RES}/mipmap-${density}/ic_launcher_foreground.png`)
+    const legacy = Math.round(48 * factor)
+    const fg = Math.round(108 * factor)
+    await writeSvg(iconSvg({ size: legacy, id: `launch-${density}` }), `${RES}/mipmap-${density}/ic_launcher.png`)
+    await writeSvg(
+      iconSvg({ size: legacy, round: true, id: `round-${density}` }),
+      `${RES}/mipmap-${density}/ic_launcher_round.png`,
+    )
+    await writeSvg(foregroundSvg(fg), `${RES}/mipmap-${density}/ic_launcher_foreground.png`)
   }
 
-  // Splash screens, portrait and landscape, for every density.
+  // 3. Splash screens, portrait and landscape, for every density.
   const splashSizes = {
     'port-mdpi': [320, 480],
     'port-hdpi': [480, 800],
@@ -124,16 +147,17 @@ async function main() {
   }
   await writeSvg(splash(960, 640), `${RES}/drawable/splash.png`)
 
-  // Adaptive icon background and the launch theme colour.
+  // 4. Adaptive icon background colour and launch theme colour.
   await writeFile(
     `${RES}/values/ic_launcher_background.xml`,
     `<?xml version="1.0" encoding="utf-8"?>
+<!-- Made By Aditya Singh -->
 <resources>
-    <color name="ic_launcher_background">${INK}</color>
+    <color name="ic_launcher_background">${SPLASH_BG}</color>
 </resources>
 `,
   )
-  console.log('Android icon and splash assets written to', RES)
+  console.log('SIT Zine icons, favicons, Android launcher icons and splash assets written.')
 }
 
 await main()

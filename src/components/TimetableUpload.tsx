@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useRef, useState } from 'react'
 import { CalendarRange, Check, Clock, GraduationCap, MapPin, Pencil, Plus, Trash2, TriangleAlert, Upload, Users } from 'lucide-react'
 
@@ -15,6 +16,7 @@ import {
 } from '../lib/timetable'
 import type { TimetableClass, TimetableStore } from '../lib/timetable'
 import type { TimetableUploadResult } from '../lib/sheet'
+import type { ClockFormat } from '../lib/clock'
 
 export interface TimetablePanelProps {
   store: TimetableStore
@@ -262,7 +264,8 @@ export function TimetableUpload({
   onBatch,
   onSaveClass,
   onDeleteClass,
-}: TimetablePanelProps & { mobile?: boolean }) {
+  clockFormat = '24',
+}: TimetablePanelProps & { mobile?: boolean; clockFormat?: ClockFormat }) {
   const theme = themeFor(mobile)
   const fileRef = useRef<HTMLInputElement>(null)
   const [editor, setEditor] = useState<{ item: TimetableClass; isNew: boolean } | null>(null)
@@ -471,7 +474,7 @@ export function TimetableUpload({
                           <p className={cx('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] font-semibold', theme.ink)}>
                             <span className={cx('inline-flex items-center gap-1 font-mono text-[11px] font-medium', theme.soft)}>
                               <Clock className="size-3" />
-                              {classWhenText(item)}
+                              {classWhenText(item, clockFormat)}
                             </span>
                             <span className="truncate">{item.subject}</span>
                             {item.batch ? (

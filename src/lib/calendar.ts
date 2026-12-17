@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Calendar model built from the live snapshot plus the subscribed iCal feed,
    and Google Calendar links. No event is invented: an item only appears when
    Moodle or the calendar prints a date. */
@@ -234,12 +235,12 @@ export function googleCalendarUrl(event: CalendarEvent): string {
     dates: event.allDay ? `${dayStamp(start)}/${dayStamp(end)}` : `${compact(start)}/${compact(end)}`,
     details:
       event.source === 'moodle'
-        ? `${event.course} · from SIT Intelligence`
+        ? `${event.course} · from SIT Zine`
         : [event.course, event.location].filter(Boolean).join(' · '),
     location:
       event.location || (event.source === 'moodle' ? 'SIT Pune · Moodle' : ''),
   })
-  if (event.source === 'moodle') params.set('spp', 'SIT Intelligence')
+  if (event.source === 'moodle') params.set('spp', 'SIT Zine')
   return `https://calendar.google.com/calendar/render?${params.toString()}`
 }
 

@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Client for the Worker API. Every call carries the encrypted session cookie. */
 
 import type { MoodleSnapshot, SessionState } from '../shared/types'

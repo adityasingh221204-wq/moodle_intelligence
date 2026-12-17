@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* Snapshot diffing, the 48-hour urgency queue and the .ics builder. */
 
 import type { Announcement, Assignment, AttendanceSession, MoodleSnapshot, Resource } from '../shared/types'
@@ -320,10 +321,10 @@ export function buildIcs(
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//SIT Intelligence//Moodle Suite//EN',
+    'PRODID:-//SIT Zine//Moodle Suite//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:SIT Intelligence — Moodle',
+    'X-WR-CALNAME:SIT Zine — Moodle',
     'X-WR-TIMEZONE:Asia/Kolkata',
   ]
   for (const assignment of snapshot.assignments) {

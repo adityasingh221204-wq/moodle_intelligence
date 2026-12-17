@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /*
   Calendar subscription: fetch a private iCal link on the server, parse it,
   and cache the result for ten minutes.
@@ -13,7 +14,7 @@ export const BAD_LINK = 'This calendar link did not work. Check it and paste it 
 
 const CACHE_MS = 10 * 60 * 1000
 const MAX_BYTES = 2 * 1024 * 1024
-const UA = 'SIT-Intelligence/1.0 (student calendar reader)'
+const UA = 'SIT-Zine/2.3 (student calendar reader)'
 
 export interface CalendarFeed {
   connected: true

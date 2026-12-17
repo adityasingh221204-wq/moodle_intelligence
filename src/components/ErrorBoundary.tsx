@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 
@@ -17,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     // Keep the error visible in the console for debugging; nothing private is sent.
-    console.error('SIT Intelligence screen error:', error, info.componentStack)
+    console.error('SIT Zine screen error:', error, info.componentStack)
   }
 
   render() {

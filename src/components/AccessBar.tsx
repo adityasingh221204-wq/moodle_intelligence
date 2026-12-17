@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CalendarDays,
@@ -12,6 +13,7 @@ import {
 import { cx } from '../lib/cx'
 import { classCountdown } from '../lib/clock'
 import { classTimeLabel, todaySchedule, type TimetableClass } from '../lib/timetable'
+import type { ClockFormat } from '../lib/clock'
 
 export type AccessKey = 'today' | 'timetable' | 'calendar' | 'work' | 'you'
 
@@ -29,11 +31,13 @@ export function NextClassChip({
   batch,
   onClick,
   className = '',
+  format = '24',
 }: {
   classes: TimetableClass[]
   batch: string
   onClick?: () => void
   className?: string
+  format?: ClockFormat
 }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -49,7 +53,7 @@ export function NextClassChip({
   const when = schedule.next
     ? schedule.nextIsNow
       ? compact || 'now'
-      : compact || classTimeLabel(schedule.next)
+      : compact || classTimeLabel(schedule.next, format)
     : schedule.nextDayLabel
   const label = next ? `${next.subject}${when ? ` · ${when}` : ''}` : 'No classes saved yet'
 
@@ -216,6 +220,7 @@ export function AccessBar({
   extraCommands = [],
   brandHref = '/',
   sticky = true,
+  clockFormat = '24',
 }: {
   variant?: 'landing' | 'app'
   active?: AccessKey | null
@@ -227,6 +232,7 @@ export function AccessBar({
   extraCommands?: ExtraCommand[]
   brandHref?: string
   sticky?: boolean
+  clockFormat?: ClockFormat
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
 
@@ -250,9 +256,9 @@ export function AccessBar({
         )}
       >
         <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-3 px-4 sm:px-6">
-          <a href={brandHref} className="flex shrink-0 items-center gap-2.5" aria-label="SIT Intelligence home">
-            <span className="red-block sticker !rotate-[-2deg] !border-[#e03131] !px-2 !py-1 !text-[11px] !font-bold !tracking-[0.12em]">SIT</span>
-            <span className="hidden font-display text-[17px] leading-none tracking-[0.02em] xl:block">Intelligence</span>
+          <a href={brandHref} className="flex shrink-0 items-center gap-2.5" aria-label="SIT Zine home">
+            <img src="/icon.svg" alt="" className="size-9 shrink-0 border-2 border-[#f2efe8]" />
+            <span className="hidden font-display text-[17px] leading-none tracking-[0.02em] xl:block">SIT Zine</span>
           </a>
 
           <nav className="no-scrollbar ml-1 hidden min-w-0 flex-1 items-center gap-0 overflow-x-auto md:flex" aria-label="Quick access">
@@ -278,7 +284,7 @@ export function AccessBar({
 
           <div className="flex flex-1 items-center justify-end gap-2 md:flex-none">
             {classes.length > 0 || onNextClick ? (
-              <NextClassChip classes={classes} batch={batch} onClick={onNextClick} className="hidden xl:inline-flex" />
+              <NextClassChip classes={classes} batch={batch} onClick={onNextClick} format={clockFormat} className="hidden xl:inline-flex" />
             ) : null}
             <button
               type="button"

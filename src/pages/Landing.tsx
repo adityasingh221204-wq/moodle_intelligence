@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useEffect, useRef } from 'react'
 import { ArrowRight, ArrowUpRight, Download } from 'lucide-react'
 
@@ -21,6 +22,7 @@ import {
   useReducedMotion,
 } from '../components/zine'
 import { APP_VERSION, CHANGELOG, V2_INGREDIENTS, APP_VERSION_LABEL } from '../lib/version'
+import { APP_APK_PATH, APP_CREDIT, APP_REPO_URL } from '../lib/brand'
 import { cx } from '../lib/cx'
 
 const TICKER = [
@@ -131,7 +133,7 @@ export function Landing() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <ScrambleLabel
-                  text="SIT INTELLIGENCE / PUNE"
+                  text="SIT ZINE / PUNE"
                   className="font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-[#9b968b]"
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -147,7 +149,7 @@ export function Landing() {
             <div className="relative mt-auto pt-10">
               <h1 className="font-display text-[clamp(72px,15.5vw,224px)] leading-[0.8] tracking-[-0.01em] text-[#f2efe8]">
                 <SplitHeading as="span" text="SIT" className="block" />
-                <SplitHeading as="span" text="INTELLIGENCE" className="block" />
+                <SplitHeading as="span" text="ZINE" className="block" />
               </h1>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -179,7 +181,7 @@ export function Landing() {
                   Phone app
                 </a>
                 <a
-                  href="/downloads/sit-intelligence.apk"
+                  href={APP_APK_PATH}
                   download
                   className="ink-underline inline-flex items-center gap-1.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#d6d2c8]"
                 >
@@ -378,7 +380,7 @@ export function Landing() {
                 Phone app
               </a>
               <a
-                href="/downloads/sit-intelligence.apk"
+                href={APP_APK_PATH}
                 download
                 className="ink-underline inline-flex items-center gap-1.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#0a0a0a]"
               >
@@ -407,7 +409,7 @@ export function Landing() {
               </div>
               <div className="mt-6 flex items-end justify-between gap-3 border-t-2 border-[#0a0a0a] pt-4">
                 <div>
-                  <p className="font-display text-[30px] leading-none text-[#0a0a0a]">SIT INTELLIGENCE</p>
+                  <div className="flex items-center gap-2.5"><img src="/icon.svg" alt="" className="size-9 shrink-0 border border-[#0a0a0a]" /><p className="font-display text-[30px] leading-none text-[#0a0a0a]">SIT ZINE</p></div>
                   <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[#56524a]">
                     SIT Pune · {APP_VERSION} · independent student project
                   </p>
@@ -419,14 +421,15 @@ export function Landing() {
         </div>
 
         <footer className="mx-auto mt-16 flex max-w-[1200px] flex-wrap items-center justify-between gap-3 border-t-2 border-[#0a0a0a] pt-5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#56524a]">
-          <span>© 2026 SIT INTELLIGENCE · NOT AFFILIATED WITH SIT PUNE</span>
+          <span>© 2026 SIT ZINE · NOT AFFILIATED WITH SIT PUNE</span>
+          <span className="opacity-50 normal-case tracking-normal">{APP_CREDIT}</span>
           <span className="flex flex-wrap gap-4">
             <a href="/app" className="ink-underline text-[#0a0a0a]">Open app</a>
             <a href="/m" className="ink-underline text-[#0a0a0a]">Phone app</a>
-            <a href="/downloads/sit-intelligence.apk" download className="ink-underline text-[#0a0a0a]">
+            <a href={APP_APK_PATH} download className="ink-underline text-[#0a0a0a]">
               APK <ArrowUpRight className="inline size-3" />
             </a>
-            <a href="https://github.com/adityasingh221204-wq/moodle_intelligence" target="_blank" rel="noreferrer" className="ink-underline text-[#0a0a0a]">
+            <a href={APP_REPO_URL} target="_blank" rel="noreferrer" className="ink-underline text-[#0a0a0a]">
               GitHub <ArrowUpRight className="inline size-3" />
             </a>
           </span>

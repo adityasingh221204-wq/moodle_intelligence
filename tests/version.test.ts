@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { describe, expect, it } from 'vitest'
 
 import { APP_VERSION, APP_VERSION_CODE, APP_VERSION_LABEL, CHANGELOG, V2_INGREDIENTS, versionPayload } from '../src/lib/version'
@@ -18,21 +19,21 @@ describe('version.json payload', () => {
   it('defaults to production and a valid ISO date', () => {
     const payload = versionPayload('build-1')
     expect(payload.environment).toBe('production')
-    expect(payload.version).toBe('2.2.0')
+    expect(payload.version).toBe('2.3.0')
     expect(Number.isNaN(Date.parse(payload.date))).toBe(false)
   })
 
-  it('matches the 2.2 app and Android version', () => {
-    expect(APP_VERSION).toBe('2.2.0')
-    expect(APP_VERSION_LABEL).toBe('v2.2')
-    expect(APP_VERSION_CODE).toBe(6)
+  it('matches the 2.3 app and Android version', () => {
+    expect(APP_VERSION).toBe('2.3.0')
+    expect(APP_VERSION_LABEL).toBe('v2.3')
+    expect(APP_VERSION_CODE).toBe(7)
   })
 })
 
 describe('changelog (the path)', () => {
-  it('lists v1.0, v1.1, v1.2, v2.0, v2.1 and v2.2 in order', () => {
-    expect(CHANGELOG.map((item) => item.label)).toEqual(['v1.0', 'v1.1', 'v1.2', 'v2.0', 'v2.1', 'v2.2'])
-    expect(CHANGELOG.map((item) => item.version)).toEqual(['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0', '2.2.0'])
+  it('lists v1.0 through v2.3 in order', () => {
+    expect(CHANGELOG.map((item) => item.label)).toEqual(['v1.0', 'v1.1', 'v1.2', 'v2.0', 'v2.1', 'v2.2', 'v2.3'])
+    expect(CHANGELOG.map((item) => item.version)).toEqual(['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0'])
   })
 
   it('ends on the current app version and gives every stop one real line', () => {

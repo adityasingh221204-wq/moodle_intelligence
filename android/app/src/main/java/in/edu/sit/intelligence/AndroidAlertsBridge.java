@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 package in.edu.sit.intelligence;
 
 import android.Manifest;
@@ -214,7 +215,7 @@ public class AndroidAlertsBridge {
             AlertNotifier.notifyNow(
                 activity,
                 id,
-                item.optString("title", "SIT Intelligence"),
+                item.optString("title", "SIT Zine"),
                 item.optString("body", ""),
                 AlertNotifier.CHANNEL_ALERTS
             );

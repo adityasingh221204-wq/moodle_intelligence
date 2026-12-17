@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 import { useMemo } from 'react'
 import {
   ArrowUpRight,
@@ -32,6 +33,10 @@ import { isNativeApp, openNotificationSettings } from '../../lib/notify'
 import type { ClassReminderStatus, ExactAlarmState } from '../../lib/notify'
 import { permissionMessage } from '../../lib/notificationPlan'
 import { LiveClock } from '../../components/LiveClock'
+import type { ClockFormat } from '../../lib/clock'
+import { APP_APK_PATH, APP_CREDIT, APP_REPO_URL } from '../../lib/brand'
+import { APP_VERSION, WHATS_NEW } from '../../lib/version'
+import { buildDateLabel, buildIdOf, useVersionPayload } from '../../lib/useVersionPayload'
 
 export function ToolsView({
   snapshot,
@@ -61,6 +66,8 @@ export function ToolsView({
   onRemoveCalendar,
   onRefreshCalendar,
   timetablePanel,
+  clockFormat = '24',
+  onChangeClockFormat,
 }: {
   snapshot: MoodleSnapshot | null
   target: number
@@ -89,10 +96,15 @@ export function ToolsView({
   onRemoveCalendar: () => Promise<void>
   onRefreshCalendar: () => void
   timetablePanel: TimetablePanelProps
+  clockFormat?: ClockFormat
+  onChangeClockFormat: (format: ClockFormat) => void
 }) {
   const name = displayNameOf(profile, session)
   const classCount = filterClasses(timetablePanel.store.classes, timetablePanel.store.batch).length
   const baseUrl = snapshot?.baseUrl ?? 'https://lms.sitpune.edu.in'
+  const versionPayload = useVersionPayload()
+  const buildDate = buildDateLabel(versionPayload)
+  const buildId = buildIdOf(versionPayload)
   const graded = useMemo(() => (snapshot?.assignments ?? []).filter((item) => item.status === 'graded'), [snapshot])
   const byCourse = useMemo(() => {
     const map = new Map<string, typeof graded>()
@@ -176,10 +188,77 @@ export function ToolsView({
             <Eyebrow>02 / Timetable</Eyebrow>
             <h3 className="mt-1.5 text-[18px] text-ink">Any semester, your batch</h3>
           </div>
-          <LiveClock />
+          <LiveClock format={clockFormat} />
         </div>
-        <TimetableUpload {...timetablePanel} />
+        <TimetableUpload {...timetablePanel} clockFormat={clockFormat} />
       </div>
+
+      <GlassCard className="p-6" hover={false}>
+        <Eyebrow>Appearance</Eyebrow>
+        <h3 className="mt-2 text-[16px] text-ink">Clock format</h3>
+        <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+          Default is the 24 hour look. 12 hour adds am/pm to the header clock, Today card and class times. Reminders
+          still fire at the same time.
+        </p>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/8 pt-4">
+          <span className="text-[13px] text-ink">Time shown as</span>
+          <div className="flex gap-1.5">
+            {(['24', '12'] as ClockFormat[]).map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                onClick={() => onChangeClockFormat(choice)}
+                aria-pressed={clockFormat === choice}
+                className={cx(
+                  'h-9 border-2 px-3.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] transition-colors',
+                  clockFormat === choice
+                    ? 'border-[#e03131] bg-[#e03131] text-[#f2efe8]'
+                    : 'border-[#f2efe8]/25 text-[#d6d2c8] hover:border-[#f2efe8]/60 hover:text-ink',
+                )}
+              >
+                {choice === '24' ? '24 hour' : '12 hour'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+          Now: {clockFormat === '24' ? '24 hour · 09:00' : '12 hour · 09:00 am'}
+        </p>
+      </GlassCard>
+
+      <GlassCard className="p-6" hover={false}>
+        <Eyebrow>App and version</Eyebrow>
+        <h3 className="mt-2 text-[16px] text-ink">SIT Zine {APP_VERSION}</h3>
+        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-white/8 pt-4">
+          <div>
+            <dt className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">Version</dt>
+            <dd className="mt-1 font-mono text-[12.5px] font-bold text-ink">{APP_VERSION}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-faint">Built on</dt>
+            <dd className="mt-1 font-mono text-[12.5px] font-bold text-ink">{buildDate}</dd>
+          </div>
+        </dl>
+        <p className="mt-4 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#e03131]">What&apos;s new</p>
+        <ul className="mt-2 space-y-1.5">
+          {WHATS_NEW.map((line, index) => (
+            <li key={index} className="flex gap-2 text-[12px] leading-relaxed text-body">
+              <span className="font-mono text-[10px] font-bold text-[#e03131]">{String(index + 1).padStart(2, '0')}</span>
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/8 pt-4">
+          <a
+            href={APP_APK_PATH}
+            download
+            className="inline-flex h-9 items-center gap-2 border-2 border-[#e03131] bg-[#e03131] px-3.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#f2efe8]"
+          >
+            <Download className="size-3.5" /> Download APK
+          </a>
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-faint">build {buildId}</span>
+        </div>
+      </GlassCard>
 
       <GlassCard className="p-6" hover={false}>
         <Eyebrow>Threshold</Eyebrow>
@@ -429,6 +508,18 @@ export function ToolsView({
       </GlassCard>
 
       <div id="about" className="scroll-mt-24 xl:col-span-2">
+        <GlassCard className="mb-4 p-5" hover={false}>
+          <Eyebrow>About</Eyebrow>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-body">
+            <span className="font-semibold text-ink">{APP_CREDIT}</span>
+            <a href={APP_REPO_URL} target="_blank" rel="noreferrer" className="ink-underline inline-flex items-center gap-1 text-[#f2efe8]">
+              Project on GitHub <ArrowUpRight className="size-3" />
+            </a>
+          </div>
+          <p className="mt-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint opacity-60">
+            Independent student project · MIT licence · not affiliated with SIT Pune
+          </p>
+        </GlassCard>
         <AboutCard />
       </div>
     </div>

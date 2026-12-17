@@ -1,3 +1,4 @@
+/* Made By Aditya Singh */
 /* IndexedDB snapshot cache: the offline vault for dead zones. */
 
 import type { MoodleSnapshot } from '../shared/types'
