@@ -2,7 +2,7 @@
 
 **Your SIT Pune Moodle semester, as an offline-first ink zine.** Real attendance from Moodle, safe-bunk planning, deadlines, calendar, notices and **real course files** saved on your phone.
 
-> Version **2.6.0** · versionCode **10** · Made By **Aditya Singh** · MIT Licence
+> Version **2.7.0** · versionCode **11** · Made By **Aditya Singh** · MIT Licence
 
 <p align="center">
   <img src="docs/screenshots/you-phone.png" alt="MORE tab on a phone: Edit profile, Settings and About cards" width="300" />
@@ -19,6 +19,17 @@ SIT Zine connects to `lms.sitpune.edu.in` with the student's own login. It reads
 
 No sample data. If a Moodle page cannot be read, the app keeps the last synced copy and shows a calm note.
 
+## New in 2.7 — Universal timetable reader
+
+- **Reads the new Even Semester master workbook** (AY 2026-27, AIML) and any sheet the student picks: class sheets SY-A, SY-B, SY-C, TY-A, TY-B, TY-C and per-teacher sheets alike.
+- **One class per entry.** A day cell with several `SUBJECT | FACULTY | ROOM` or `SUBJECT | FACULTY | BATCH | ROOM` lines gives one class per line, with its own subject, teacher, room and batch. A `\n` line break inside a cell is a real class split.
+- **Subject and faculty names.** Subject codes resolve from the sheet's own Subject table (`CV` → Computer Vision, `RL` → Reinforcement Learning, `FSD-2` → Full Stack Development-2); faculty codes resolve to full names (`RAS/KVK` → both names). Unknown codes stay as printed.
+- **Lab blocks.** A lab that repeats in two adjacent periods becomes one class from the first period's start to the second period's end, with co-teachers kept together. OE keeps all its rooms (`A501/A502/C504`); PBL, meeting and Library cells have no teacher; room `501` stays as written.
+- **Batches.** Tokens like `A1`, `1A`, `2C`, `B1` work with the batch picker and filter. Nothing is hardcoded; the student picks.
+- **Sheet picker lists every sheet** in the workbook, including per-teacher sheets. The default is a class timetable grid; any picked sheet is parsed and shown. Per-teacher sheets are read best-effort (subject code, room, batch/division tokens; `#REF!` skipped) with a clear note if no class can be read.
+- **Old odd-sem master sheet stays.** The 3-row day-block grid, open elective text and all earlier tests are unchanged.
+- Version **2.7.0**, versionCode **11**.
+
 ## New in 2.6 — Real course files, Work and More
 
 - **Real Moodle course files.** Every sync reads each enrolled course page and folder pages for downloadable files: `mod/resource` files, `mod/folder` contents, attachments in labels/intros/assign descriptions and direct `pluginfile.php` links. External links, HTML page activities and other non-file links are skipped.
@@ -31,7 +42,7 @@ No sample data. If a Moodle page cannot be read, the app keeps the last synced c
 - **Sync Moodle button fixed.** A tap during a background sync is queued instead of dropped. A tap while signed out opens the sign-in dialog. Requests have a 45-second timeout. On the server, a slow or missing database waits at most 2.5 s to read and 3 s to save attendance, so sync cannot look dead. The sync button now always gives visible feedback.
 - **Generated PDFs removed.** The three device-made PDFs (timetable, week, attendance sheet), `src/lib/pdf.ts`, `src/lib/offlineFiles.ts`, `OfflineFiles.tsx` and the `jspdf` dependency are gone. Only real files uploaded by teachers are saved now.
 - **Attendance and Bunk Planner stay.** Real Moodle attendance, missed days, 75% / 80% recovery, lab-aware matching, the Attendance route and server attendance history are unchanged.
-- Version **2.6.0**, versionCode **10**. Android package id stays `in.edu.sit.intelligence`, so the new APK installs over 2.5.
+- Version **2.7.0**, versionCode **11**. Android package id stays `in.edu.sit.intelligence`, so the new APK installs over 2.6.
 
 ## Features
 
@@ -41,7 +52,7 @@ No sample data. If a Moodle page cannot be read, the app keeps the last synced c
 | **Bunk Planner** | Read-only Moodle attendance per subject, per lab and overall. Safe bunks at the target, must-attend for 75% and 80%, threshold lines, days missed newest first, timetable matches and the cheapest day to skip. |
 | **Work** | **Deadlines** (sorted by urgency, focus room timer), **Files** (real Moodle course files, offline downloads, open/share/remove, storage used, per-course assignments and quizzes) and **Syllabus** (Moodle enrolled courses, file/task counts and timetable match). |
 | **Files** | Grouped by course then section. Type badge, size, Offline/Online tag. Download one, Download all for a course, Open, Share, Remove, Remove all. Calm errors; saved list is kept on failure. |
-| **Timetable** | Real SIT master Excel upload, batch filter, sheet picker, manual class editing, 12/24 hour display. |
+| **Timetable** | Real SIT master Excel upload (odd-sem block grid and Even Semester period grid), subject and faculty names from the sheet, batch filter, full sheet picker, manual class editing, 12/24 hour display. |
 | **Calendar** | Month view, Moodle calendar events and subscribed iCal feeds. |
 | **Notices** | Course announcements and unread markers, with a new-files/deadlines alert feed. |
 | **MORE** | Three cards: **Edit profile**, **Settings**, **About**. Settings holds Moodle hub, Timetable, Appearance (clock format, privacy blur, attendance target), Alert settings (notifications, exact reminders, class reminders), Notices and files, App and data (sync, Android app, vault key, warnings, clear offline copy, APK, sign out). About shows version, build, what's new, changelog, APK and the Made By Aditya Singh credit. |
@@ -65,7 +76,7 @@ The APK loads the live web app in a WebView. Capacitor plugins used for files: `
 | `GET /api/files/fetch?url=...&name=...` | Download one real Moodle course file through the server; cached in memory + `file_cache` |
 | `GET /api/alerts`, `POST /api/alerts`, `POST /api/alerts/read` | Alert centre (Postgres) |
 | `GET/POST /api/calendar`, `POST /api/calendar/remove` | Subscribed iCal feed |
-| `/downloads/sit-zine.apk`, `/downloads/sit-intelligence.apk` | Android APK (v2.6.0, versionCode 10) |
+| `/downloads/sit-zine.apk`, `/downloads/sit-intelligence.apk` | Android APK (v2.7.0, versionCode 11) |
 
 ## Tech stack
 
@@ -78,7 +89,7 @@ The APK loads the live web app in a WebView. Capacitor plugins used for files: `
 
 ## Deploy
 
-- **Cloudflare Workers**: `npm run build`, then deploy with `deploy.json` (`dist/sip_attendance_suite/index.js`, assets `dist/client`, SPA fallback). Check `/version.json` shows `version: "2.6.0"`.
+- **Cloudflare Workers**: `npm run build`, then deploy with `deploy.json` (`dist/sip_attendance_suite/index.js`, assets `dist/client`, SPA fallback). Check `/version.json` shows `version: "2.7.0"`.
 - **Vercel + Neon**: see `VERCEL.md`. Runs all three migrations (`001_alerts.sql`, `002_attendance.sql`, `003_files.sql`).
 
 ## Database migrations
@@ -108,7 +119,7 @@ Signing out clears the cached snapshot and saved course files on the device.
 
 ## Tests
 
-**178 tests in 15 files** cover:
+**190 tests in 15 files** cover:
 
 - Moodle parsing: dashboard courses, attendance HTML, assignments/quizzes, forums, calendar, **real file links** (resources, folders, attachments, skipping external/page links)
 - File list grouping by course and section, type badges and sizes
@@ -116,6 +127,8 @@ Signing out clears the cached snapshot and saved course files on the device.
 - Offline file store save/list/read/remove, calm errors and download through `/api/files/fetch`
 - Course-watch flag for a new semester
 - Attendance maths, Bunk Planner, lab matching, missed days, marks stripping
+- **Even Semester master workbook**: TY-A and TY-B class sheets (multi-entry cells, batch split, 2-column lab merge, OE/PBL/meeting cells, subject names, faculty names), per-teacher sheet best-effort read, every sheet listed and picked sheet honoured
+- Old odd-sem 3-row day-block sheet and its reference parse
 - Calendar/ICS, error pages, settings sections, MORE cards, version, watermark headers and brand icon files
 - Sync route and client sync checks
 
@@ -151,8 +164,8 @@ src/worker/moodle.ts           login, scrape, file parser, file byte download
 src/worker/fileStore.ts        URL validation, file cache (memory + Postgres)
 src/worker/attendanceStore.ts  server attendance history
 db/migrations/                 001 alerts, 002 attendance, 003 files
-tests/                         178 tests in 15 files
-android/                       Capacitor shell (SIT Zine 2.6.0 / 10)
+tests/                         190 tests in 15 files
+android/                       Capacitor shell (SIT Zine 2.7.0 / 11)
 ```
 
 ## Not in v2.6

@@ -18,7 +18,8 @@ import {
   emptyTimetable,
 } from '../src/lib/timetable'
 import type { TimetableClass, TimetableStore } from '../src/lib/timetable'
-import { applyFaculty, extractFacultyMap, parseBatchLabCell, resolveFacultyName, timetableSheetScore } from '../src/lib/timetable'
+import { applyFaculty, extractFacultyMap, extractSubjectMap, parseBatchLabCell, resolveFacultyName, resolveSubjectName, timetableSheetScore } from '../src/lib/timetable'
+import { EVEN_WORKBOOK_SHEETS, TEACHER_ROWS, TY_A_ROWS, TY_B_ROWS } from './fixtures/even-sheets'
 import { parseCsv, pickTimetableSheet, readXlsxSheets, readTimetableFile } from '../src/lib/sheet'
 import tyARawDump from './fixtures/ty-a-raw-dump.txt?raw'
 import tyAReference from './fixtures/ty-a-timetable.csv?raw'
@@ -805,5 +806,329 @@ describe('real SIT master timetable (sheet TY-A)', () => {
     if (!read.ok) return
     expect(read.sheetName).toBe('SY-B')
     expect(read.classes).toHaveLength(1)
+  })
+})
+
+describe('real Even Semester master workbook (AY 2026-27, AIML)', () => {
+  const short = (item: TimetableClass) => ({
+    day: item.day,
+    start: item.start,
+    end: item.end,
+    subject: item.subject,
+    teacher: item.teacher,
+    room: item.room,
+    batch: item.batch,
+  })
+
+  it('reads the TY-B class sheet from the attached rows', () => {
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.format).toBe('period-grid')
+    expect(parsed.classes).toHaveLength(61)
+    const byDay = [0, 1, 2, 3, 4].map((day) => parsed.classes.filter((item) => item.day === day).length)
+    expect(byDay).toEqual([17, 9, 12, 12, 11])
+
+    // Every batch token on the sheet shows in the picker; nothing is hardcoded.
+    const batches = batchOptions(parsed.classes)
+    expect(batches).toEqual(['1A', '1B', '1C', '2A', '2B', '2C', 'B1', 'B2', 'B3'])
+  })
+
+  it('splits one TY-B day cell into one class per " | " entry with its own batch, room and teacher', () => {
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const monday = parsed.classes.filter((item) => item.day === 0).map(short)
+    expect(monday.slice(0, 2)).toEqual([
+      { day: 0, start: '08:45', end: '09:40', subject: 'Generative Adversarial Networks', teacher: 'SSH', room: 'MtechL', batch: '2C' },
+      { day: 0, start: '08:45', end: '09:40', subject: 'Generative Adversarial Networks', teacher: 'Ms. Suman Tanvar', room: 'DSAL', batch: '2A' },
+    ])
+    // 9:40 cell holds 4 entries, each its own class.
+    expect(
+      monday
+        .filter((item) => item.start === '09:40')
+        .map((item) => `${item.subject}|${item.teacher}|${item.batch}|${item.room}`),
+    ).toEqual([
+      'Generative Adversarial Networks-1|Dr. Geetanjali Sharma||A501',
+      'Optimization Techniques for Machine Learning|Dr. Sangeeta Pant||A502',
+      'Generative Adversarial Networks|SSH|2C|MtechL',
+      'Generative Adversarial Networks|Ms. Suman Tanvar|2A|DSAL',
+    ])
+    // MON 12:30 cell has FSD-1, SS and EAI.
+    expect(monday.filter((item) => item.start === '12:30').map((item) => item.subject)).toEqual([
+      'Full Stack Development-1',
+      'Speech Systems',
+      'Embedded AI',
+    ])
+    // MON 2:25 vs 3:25 cells differ, so both stay separate.
+    expect(monday.filter((item) => item.start === '14:25')).toHaveLength(3)
+    expect(monday.filter((item) => item.start === '15:25')).toHaveLength(2)
+  })
+
+  it('filters TY-B by batch token 2A / 1C / B1', () => {
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const monday2A = filterClasses(parsed.classes, '2A')
+      .filter((item) => item.day === 0)
+      .map((item) => `${item.start}:${item.subject}:${item.batch}`)
+    expect(monday2A).toContain('08:45:Generative Adversarial Networks:2A')
+    expect(monday2A).not.toContain('08:45:Generative Adversarial Networks:2C')
+    // TUE 2:25 and 3:25 both hold CV; CV is theory, so it is not merged.
+    const tuesday2A = filterClasses(parsed.classes, '2A').filter((item) => item.day === 1)
+    expect(tuesday2A.filter((item) => item.subject === 'Computer Vision' && item.start === '14:25')).toHaveLength(1)
+    expect(tuesday2A.filter((item) => item.subject === 'Computer Vision' && item.start === '15:25')).toHaveLength(1)
+    // B1 gets its Thursday CV Lab and its Friday RL Lab.
+    const b1 = filterClasses(parsed.classes, 'B1')
+    expect(b1.filter((item) => item.subject.endsWith('Lab')).map((item) => `${item.day}:${item.subject}:${item.batch}:${item.room}`)).toContain(
+      '3:Computer Vision Lab:B1:DSAL',
+    )
+    expect(b1.filter((item) => item.day === 4 && item.subject === 'Reinforcement Learning Lab')).toHaveLength(1)
+    // No batch is hardcoded: the default is one of the sheet's own tokens.
+    expect(batchOptions(parsed.classes)).toContain(defaultBatch(parsed.classes, '', ''))
+  })
+
+  it('merges a lab that repeats in two adjacent TY-B columns into one class', () => {
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    // WED 8:45 + 9:40: two FSD batch labs, one class each, 08:45–10:35.
+    const wedLabs = parsed.classes.filter((item) => item.day === 2 && item.start === '08:45')
+    expect(wedLabs.map(short)).toEqual([
+      { day: 2, start: '08:45', end: '10:35', subject: 'Full Stack Development', teacher: 'Mrs. Pratima Joshi', room: 'DSAL', batch: '2A' },
+      { day: 2, start: '08:45', end: '10:35', subject: 'Full Stack Development', teacher: 'PRW', room: 'MDL', batch: '2B' },
+    ])
+    expect(parsed.classes.filter((item) => item.day === 2 && item.start === '09:40')).toHaveLength(0)
+    // WED 2:25 + 3:25: four batch entries, merged to 14:25–16:20.
+    const wedEvening = parsed.classes.filter((item) => item.day === 2 && item.start === '14:25')
+    expect(wedEvening).toHaveLength(4)
+    expect(wedEvening.every((item) => item.end === '16:20')).toBe(true)
+    expect(wedEvening.map((item) => item.batch)).toEqual(['1A', '1A', '1B', '2B'])
+    expect(parsed.classes.filter((item) => item.day === 2 && item.start === '15:25')).toHaveLength(0)
+    // THU 8:45 + 9:40: CV Lab / RL Lab / CV Lab merged to 08:45–10:35.
+    const thuLabs = parsed.classes.filter((item) => item.day === 3 && item.start === '08:45')
+    expect(thuLabs.map((item) => `${item.subject}|${item.batch}|${item.room}|${item.end}`)).toEqual([
+      'Computer Vision Lab|B1|DSAL|10:35',
+      'Reinforcement Learning Lab|B2|MDL|10:35',
+      'Computer Vision Lab|B3|DPAL|10:35',
+    ])
+    expect(parsed.classes.filter((item) => item.day === 3 && item.start === '09:40')).toHaveLength(0)
+    // FRI 8:45 + 9:40: co-teacher differs in the second column, still one lab, both teachers kept.
+    const friLabs = parsed.classes.filter((item) => item.day === 4 && item.start === '08:45')
+    expect(friLabs).toHaveLength(3)
+    expect(friLabs.every((item) => item.end === '10:35')).toBe(true)
+    expect(friLabs.map((item) => item.teacher)).toEqual(['Dr. Dhanashree Barbole', 'Dr. Akshay Bhosale / Dr. Kumar Mohit', 'Dr. Ananya Bhattacharjee'])
+    expect(parsed.classes.filter((item) => item.day === 4 && item.start === '09:40')).toHaveLength(0)
+  })
+
+  it('reads TY-B special cells: OE, PBL, meeting, library-style entries and room 501', () => {
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const oe = parsed.classes.filter((item) => item.subject === 'OE')
+    expect(oe).toHaveLength(3)
+    expect(oe.every((item) => item.teacher === '' && item.room === 'A501/A502/C504' && item.batch === '')).toBe(true)
+
+    const room501 = parsed.classes.find((item) => item.day === 0 && item.start === '11:35')
+    expect(room501).toMatchObject({ subject: 'Full Stack Development-2', teacher: 'Mrs. Pratima Joshi', room: '501', batch: '' })
+
+    const mentor = parsed.classes.find((item) => item.day === 2 && item.start === '13:25')
+    expect(mentor).toMatchObject({ subject: 'Project Based Learning-II', teacher: '', room: 'C505', batch: '' })
+
+    const pblMeeting = parsed.classes.find((item) => item.day === 4 && item.start === '14:25')
+    expect(pblMeeting).toMatchObject({ subject: 'Project Based Learning-II', teacher: '', room: 'MDL', batch: '' })
+    const deptMeeting = parsed.classes.find((item) => item.day === 4 && item.start === '15:25')
+    expect(deptMeeting).toMatchObject({ subject: 'Department Meeting', teacher: '', room: 'MDL', batch: '' })
+  })
+
+  it('resolves TY-B subject codes and numbered codes from its own Subject table', () => {
+    const map = extractSubjectMap(TY_B_ROWS)
+    expect(resolveSubjectName('CV', map)).toBe('Computer Vision')
+    expect(resolveSubjectName('RL', map)).toBe('Reinforcement Learning')
+    expect(resolveSubjectName('CV Lab', map)).toBe('Computer Vision Lab')
+    expect(resolveSubjectName('RL Lab', map)).toBe('Reinforcement Learning Lab')
+    expect(resolveSubjectName('FSD', map)).toBe('Full Stack Development')
+    expect(resolveSubjectName('FSD-2', map)).toBe('Full Stack Development-2')
+    expect(resolveSubjectName('GAN-1', map)).toBe('Generative Adversarial Networks-1')
+    expect(resolveSubjectName('OTML', map)).toBe('Optimization Techniques for Machine Learning')
+    expect(resolveSubjectName('PBL', map)).toBe('Project Based Learning-II')
+    expect(resolveSubjectName('OE', map)).toBe('OE')
+    expect(resolveSubjectName('Unknown Code', map)).toBe('Unknown Code')
+
+    const parsed = parseTimetableRows(TY_B_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const subjects = new Set(parsed.classes.map((item) => item.subject))
+    expect(subjects.has('Computer Vision')).toBe(true)
+    expect(subjects.has('CV')).toBe(false)
+  })
+
+  it('reads the TY-A class sheet (Aditya\'s sheet) and resolves subject and faculty names', () => {
+    const parsed = parseTimetableRows(TY_A_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.format).toBe('period-grid')
+    expect(parsed.classes).toHaveLength(60)
+    const byDay = [0, 1, 2, 3, 4].map((day) => parsed.classes.filter((item) => item.day === day).length)
+    expect(byDay).toEqual([17, 11, 12, 11, 9])
+    expect(batchOptions(parsed.classes)).toEqual(['1A', '1B', '1C', '2A', '2B', '2C', 'A1', 'A2', 'A3'])
+
+    // TUE 8:45 + 9:40: CV Lab / RL Lab / CV Lab merged, full subject names, full faculty names.
+    const tueLabs = parsed.classes.filter((item) => item.day === 1 && item.start === '08:45')
+    expect(tueLabs.map((item) => `${item.subject}|${item.teacher}|${item.batch}|${item.room}|${item.end}`)).toEqual([
+      'Computer Vision Lab|Dr. Shivali Wagle|A1|MTechL|10:35',
+      'Reinforcement Learning Lab|Dr. Rashmi Ashtagi|A2|CVL|10:35',
+      'Computer Vision Lab|Dr. Amar Choudhary|A3|DSAL|10:35',
+    ])
+    expect(parsed.classes.filter((item) => item.day === 1 && item.start === '09:40')).toHaveLength(0)
+
+    // RL | RAS/KVK | A501 resolves both faculty codes.
+    const rl = parsed.classes.find((item) => item.day === 1 && item.subject === 'Reinforcement Learning' && item.start === '13:25')
+    expect(rl).toMatchObject({ teacher: 'Dr. Rashmi Ashtagi / Dr. Ketan Kotecha', room: 'A501' })
+
+    // THU 2:25 + 3:25: four entries merged to 14:25–16:20.
+    const thuLate = parsed.classes.filter((item) => item.day === 3 && item.start === '14:25')
+    expect(thuLate).toHaveLength(4)
+    expect(thuLate.every((item) => item.end === '16:20')).toBe(true)
+    expect(parsed.classes.filter((item) => item.day === 3 && item.start === '15:25')).toHaveLength(0)
+
+    // FRI 2:25 + 3:25: OB + Department Meeting, one class each, no teacher on the meeting.
+    const friLate = parsed.classes.filter((item) => item.day === 4 && item.start === '14:25')
+    expect(friLate.map(short)).toEqual([
+      { day: 4, start: '14:25', end: '16:20', subject: 'Organizational Behaviour', teacher: 'Dr. Prakash Pise', room: 'A501', batch: '' },
+      { day: 4, start: '14:25', end: '16:20', subject: 'Department Meeting', teacher: '', room: 'MDL', batch: '' },
+    ])
+
+    // PBL | Mentor meeting | A501 and Library-style cells have no teacher.
+    const pbl = parsed.classes.find((item) => item.day === 3 && item.start === '08:45')
+    expect(pbl).toMatchObject({ subject: 'Project Based Learning-II', teacher: '', room: 'A501' })
+    const pblFri = parsed.classes.filter((item) => item.day === 4 && item.start === '08:45')
+    expect(pblFri).toHaveLength(1)
+    expect(pblFri[0]).toMatchObject({ subject: 'Project Based Learning-II', teacher: '', room: 'DPAL', end: '10:35' })
+
+    // OE cell keeps its three rooms.
+    const oe = parsed.classes.filter((item) => item.subject === 'OE')
+    expect(oe).toHaveLength(3)
+    expect(oe.every((item) => item.teacher === '' && item.room === 'A501/A502/C504')).toBe(true)
+  })
+
+  it('filters TY-A batches A1/A2/A3 and 1A/2C without mixing labs', () => {
+    const parsed = parseTimetableRows(TY_A_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const tueA1 = filterClasses(parsed.classes, 'A1').filter((item) => item.day === 1 && item.subject.endsWith('Lab'))
+    expect(tueA1.map((item) => `${item.subject}:${item.batch}:${item.start}-${item.end}`)).toEqual([
+      'Computer Vision Lab:A1:08:45-10:35',
+      'Reinforcement Learning Lab:A1:14:25-16:20',
+    ])
+    const tueA2 = filterClasses(parsed.classes, 'A2').filter((item) => item.day === 1 && item.subject.endsWith('Lab'))
+    expect(tueA2.map((item) => `${item.subject}:${item.batch}`)).toEqual([
+      'Reinforcement Learning Lab:A2',
+      'Computer Vision Lab:A2',
+    ])
+    const wed1A = filterClasses(parsed.classes, '1A').filter((item) => item.day === 2 && item.batch !== '')
+    expect(wed1A.map((item) => item.batch)).toEqual(['1A', '1A'])
+    expect(filterClasses(parsed.classes, '2C').some((item) => item.batch === '2C')).toBe(true)
+    expect(batchOptions(parsed.classes)).toContain(defaultBatch(parsed.classes, '', ''))
+  })
+
+  it('reads the per-teacher sheet best-effort and skips #REF! junk', () => {
+    const parsed = parseTimetableRows(TEACHER_ROWS)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.format).toBe('period-grid')
+    expect(parsed.classes).toHaveLength(6)
+    expect(parsed.classes.every((item) => item.teacher === 'Ms. Suman Tanvar')).toBe(true)
+    const monday = parsed.classes.filter((item) => item.day === 0)
+    expect(monday).toHaveLength(3)
+    expect(monday[0]).toMatchObject({ subject: 'GAN', room: 'DSAL', batch: '2A', start: '08:45', end: '09:40' })
+    expect(monday[2]).toMatchObject({ subject: 'GAN', room: 'DSAL', batch: '1C', start: '15:25', end: '16:20' })
+    const wed = parsed.classes.filter((item) => item.day === 2)
+    expect(wed.map((item) => `${item.subject}|${item.room}|${item.batch}`)).toEqual(['ASD-OE-A|C505|SYA', 'GAN|DSAL|1B'])
+    const fri = parsed.classes.filter((item) => item.day === 4)
+    expect(fri).toHaveLength(1)
+    expect(fri[0]).toMatchObject({ subject: 'ASD-OE-A', room: 'C505', batch: 'SYA,SYB,SYC' })
+    expect(batchOptions(parsed.classes)).toEqual(['1B', '1C', '2A', 'SYA', 'SYB', 'SYC'])
+    expect(parsed.classes.some((item) => /#REF/i.test(item.subject))).toBe(false)
+  })
+
+  it('returns a clear message for a teacher sheet with no readable classes', () => {
+    const junk = [
+      ['', 'Mr. Test Teacher'],
+      ['PERIOD →', '1', '2'],
+      ['TIME', '8:45 - 9:40', '9:40 - 10:35'],
+      ['MON', '#REF!', '#REF!'],
+      ['TUE', '#REF!', ''],
+    ]
+    const parsed = parseTimetableRows(junk)
+    expect(parsed.ok).toBe(false)
+    if (parsed.ok) return
+    expect(parsed.errors[0]).toMatch(/No readable classes were found on this sheet/i)
+  })
+
+  it('prefers a class timetable grid over a teacher sheet, but a sheet pick always wins', async () => {
+    expect(timetableSheetScore(TY_B_ROWS)).toBeGreaterThan(timetableSheetScore(TY_A_ROWS))
+    expect(timetableSheetScore(TY_A_ROWS)).toBeGreaterThan(timetableSheetScore(TEACHER_ROWS))
+    expect(timetableSheetScore(TEACHER_ROWS)).toBeGreaterThan(0)
+
+    const sheets = EVEN_WORKBOOK_SHEETS.map((sheet) => ({ name: sheet.name, rows: sheet.rows }))
+    expect(sheets.map((sheet) => sheet.name)).toEqual(['Ms. Suman Tanvar', 'TY-A', 'TY-B'])
+    // Teacher sheet sits first on purpose: the default still picks a class grid.
+    expect(pickTimetableSheet(sheets)?.name).toBe('TY-B')
+    expect(pickTimetableSheet(sheets, 'TY-A')?.name).toBe('TY-A')
+    expect(pickTimetableSheet(sheets, 'Ms. Suman Tanvar')?.name).toBe('Ms. Suman Tanvar')
+    expect(pickTimetableSheet([{ name: 'Ms. Suman Tanvar', rows: TEACHER_ROWS }])?.name).toBe('Ms. Suman Tanvar')
+  })
+
+  async function buildEvenWorkbook(order = EVEN_WORKBOOK_SHEETS): Promise<ArrayBuffer> {
+    const book = XLSX.utils.book_new()
+    for (const sheet of order) {
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(sheet.rows), sheet.name)
+    }
+    return XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+  }
+
+  it('reads the whole Even Semester workbook, lists every sheet and honours the picked sheet', async () => {
+    const buffer = await buildEvenWorkbook()
+    const allSheets = await readXlsxSheets(buffer)
+    // Every sheet is listed, including the per-teacher sheet, in workbook order.
+    expect(allSheets.map((sheet) => sheet.name)).toEqual(['Ms. Suman Tanvar', 'TY-A', 'TY-B'])
+
+    const auto = await readTimetableFile({ name: 'Master TimeTable_AIML_26_27_EvenSem_checked.xlsx', arrayBuffer: async () => buffer })
+    expect(auto.ok).toBe(true)
+    if (!auto.ok) return
+    expect(auto.sheetName).toBe('TY-B')
+    expect(auto.sheets).toEqual(['Ms. Suman Tanvar', 'TY-A', 'TY-B'])
+    expect(auto.classes).toHaveLength(61)
+    // Faculty names come from the whole workbook: SSH is named on the TY-A table.
+    const tv = auto.classes.find((item) => item.day === 0 && item.batch === '2C')
+    expect(tv).toMatchObject({ subject: 'Generative Adversarial Networks', teacher: 'Mr. Sohail Shaikh' })
+    expect(auto.classes.find((item) => item.subject === 'Organizational Behaviour')?.teacher).toBe('Dr. Prakash Pise')
+
+    const tya = await readTimetableFile({ name: 'Master TimeTable_AIML_26_27_EvenSem_checked.xlsx', arrayBuffer: async () => buffer }, { sheetName: 'TY-A' })
+    expect(tya.ok).toBe(true)
+    if (!tya.ok) return
+    expect(tya.sheetName).toBe('TY-A')
+    expect(tya.sheets).toEqual(['Ms. Suman Tanvar', 'TY-A', 'TY-B'])
+    expect(tya.classes).toHaveLength(60)
+
+    // A picked teacher sheet is parsed and shown with best-effort rows and shared names.
+    const teacher = await readTimetableFile(
+      { name: 'Master TimeTable_AIML_26_27_EvenSem_checked.xlsx', arrayBuffer: async () => buffer },
+      { sheetName: 'Ms. Suman Tanvar' },
+    )
+    expect(teacher.ok).toBe(true)
+    if (!teacher.ok) return
+    expect(teacher.sheetName).toBe('Ms. Suman Tanvar')
+    expect(teacher.sheets).toEqual(['Ms. Suman Tanvar', 'TY-A', 'TY-B'])
+    expect(teacher.classes).toHaveLength(6)
+    expect(teacher.classes[0]).toMatchObject({
+      subject: 'Generative Adversarial Networks',
+      teacher: 'Ms. Suman Tanvar',
+      room: 'DSAL',
+      batch: '2A',
+      start: '08:45',
+      end: '09:40',
+    })
   })
 })

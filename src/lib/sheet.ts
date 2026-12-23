@@ -11,7 +11,7 @@
    the timetable sheet automatically; the upload card also lets the student
    pick another sheet. */
 
-import { applyFaculty, extractFacultyMap, parseTimetableRows, timetableSheetScore } from './timetable'
+import { applyFaculty, applySubjects, extractFacultyMap, extractSubjectMap, parseTimetableRows, timetableSheetScore } from './timetable'
 import type { ParseResult } from './timetable'
 
 export interface SheetFile {
@@ -130,8 +130,10 @@ export function pickTimetableSheet(sheets: WorkbookSheet[], requested?: string):
     const named = sheets.find((sheet) => sheet.name === requested)
     if (named) return named
   }
-  let best: WorkbookSheet = sheets[0]
-  let bestScore = -1
+  // Default: the best class timetable grid; on a tie the first non-empty sheet.
+  const hasContent = (sheet: WorkbookSheet) => sheet.rows.some((row) => row.some((cell) => String(cell ?? '').trim().length > 0))
+  let best: WorkbookSheet = sheets.find(hasContent) ?? sheets[0]
+  let bestScore = 0
   for (const sheet of sheets) {
     const score = timetableSheetScore(sheet.rows)
     if (score > bestScore) {
@@ -157,20 +159,25 @@ export async function readTimetableFile(file: SheetFile, options: { sheetName?: 
   let sheets: string[] | undefined
   let sheetName: string | undefined
   let faculty: Record<string, string> = {}
+  let subjectMap: Record<string, string> = {}
   try {
     const buffer = await file.arrayBuffer()
     if (ext === 'xlsx') {
       const all = await readXlsxSheets(buffer)
       sheets = all.map((sheet) => sheet.name)
-      // Faculty names can sit in the picked sheet's Subject/Faculty table or on
-      // another sheet of the master workbook. Collect names from every sheet.
-      for (const sheet of all) Object.assign(faculty, extractFacultyMap(sheet.rows))
+      // Faculty and subject names can sit in the picked sheet's Subject/Faculty
+      // table or on another sheet of the master workbook. Collect from every sheet.
+      for (const sheet of all) {
+        Object.assign(faculty, extractFacultyMap(sheet.rows))
+        Object.assign(subjectMap, extractSubjectMap(sheet.rows))
+      }
       const picked = pickTimetableSheet(all, options.sheetName)
       sheetName = picked?.name
       rows = picked?.rows ?? []
     } else {
       rows = parseCsv(new TextDecoder('utf-8').decode(buffer))
       faculty = extractFacultyMap(rows)
+      subjectMap = extractSubjectMap(rows)
     }
   } catch {
     return {
@@ -184,7 +191,14 @@ export async function readTimetableFile(file: SheetFile, options: { sheetName?: 
     }
   }
   const parsed = parseTimetableRows(rows)
-  const result = parsed.ok ? { ...parsed, classes: applyFaculty(parsed.classes, faculty) } : parsed
+  const result = parsed.ok
+    ? {
+        ...parsed,
+        // Subject names apply to period-grid sheets (class and teacher sheets).
+        // The old odd-sem block grid keeps its printed codes.
+        classes: applyFaculty(parsed.format === 'period-grid' ? applySubjects(parsed.classes, subjectMap) : parsed.classes, faculty),
+      }
+    : parsed
   if (sheets && sheets.length > 1) {
     if (!result.ok) {
       // Give the sheet list back so the student can try another sheet.

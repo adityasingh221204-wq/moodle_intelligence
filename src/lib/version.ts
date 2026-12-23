@@ -4,9 +4,9 @@
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "More" read from here.
 */
-export const APP_VERSION = '2.6.0'
-export const APP_VERSION_LABEL = 'v2.6'
-export const APP_VERSION_CODE = 10
+export const APP_VERSION = '2.7.0'
+export const APP_VERSION_LABEL = 'v2.7'
+export const APP_VERSION_CODE = 11
 
 export interface ReleaseNote {
   version: string
@@ -77,18 +77,23 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Real course files, Work and More',
     line: 'Real Moodle files saved offline in Work with syllabus and deadlines, three-card More tab and fixed Sync.',
   },
+  {
+    version: '2.7.0',
+    label: 'v2.7',
+    title: 'Universal timetable reader',
+    line: 'Reads every Even Semester class sheet, splits multi-class slots, merges labs and resolves subject names.',
+  },
 ]
 
 /* "What's new" for the current release, shown in More > About. */
 export const WHATS_NEW: string[] = [
-  'Real Moodle course files: notes, slides, syllabus, evaluation plans, question papers and any uploaded format are listed from every enrolled course.',
-  'Save a single file or a whole course on the phone. Saved files show Offline and open with no internet; a server file cache means a second open does not hit Moodle again.',
-  'New Work section holds every course thing in one place: deadlines, Files (grouped by course and section, with open, share, storage used and remove) and Syllabus.',
-  'Course list refreshes from Moodle enrolment every sync. When a new semester appears (for example Sem 6), the app flags the timetable for re-upload.',
-  'The three generated timetable PDFs are gone, along with jsPDF. Only real files uploaded by teachers are saved now.',
-  'The settings tab is now MORE: only three cards — Edit profile, Settings and About. Settings opens a panel with Moodle hub, timetable, appearance, alert settings, notices and files, blur, sync and data.',
-  'Fixed the Sync Moodle button: a manual tap during a background sync is queued, a signed-out tap opens sign-in, timeouts are bounded and a slow database can no longer make sync look dead.',
-  'Version 2.6.0, versionCode 10. SIT Zine keeps its name, real Moodle attendance, alerts, 12 hour clock, Made By Aditya Singh credit and both deploys.',
+  'Universal timetable reader: the new Even Semester master workbook (AY 2026-27, AIML) now reads class sheets such as SY-A, TY-A, TY-B and TY-C, and every per-teacher sheet too.',
+  'One day cell with several classes now gives one class per entry, each with its own subject, teacher name, room and batch (1A, 2C, B1 and more).',
+  'Subject codes resolve to full names from the sheet Subject table (CV to Computer Vision, RL to Reinforcement Learning, and more); unknown codes stay as printed.',
+  'A lab that repeats in two adjacent columns becomes one class that covers both periods. OE cells keep all their rooms, and PBL, meeting and Library cells have no teacher.',
+  'The sheet picker lists every sheet in the workbook. It defaults to a class timetable grid, and any sheet you pick is parsed and shown with best-effort rows for teacher sheets.',
+  'Real Moodle course files, Work hub, MORE tab, fixed Sync Moodle button, real Moodle attendance, alerts and 12 hour clock all stay.',
+  'Version 2.7.0, versionCode 11. SIT Zine keeps its name and the Made By Aditya Singh credit, with both deploys and the new APK.',
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */

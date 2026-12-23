@@ -262,6 +262,17 @@ export function extractFacultyMap(rawRows: string[][]): Record<string, string> {
 export function resolveFacultyName(teacher: string, map: Record<string, string> = {}): string {
   const raw = tidyName(teacher)
   if (!raw) return ''
+  if (raw.includes('/')) {
+    const parts = raw.split('/').map((part) => part.trim()).filter(Boolean)
+    if (parts.length > 1) {
+      return parts
+        .map((part) => {
+          const code = part.toUpperCase()
+          return map[code] ?? KNOWN_FACULTY[code] ?? part
+        })
+        .join(' / ')
+    }
+  }
   const code = raw.toUpperCase()
   return map[code] ?? KNOWN_FACULTY[code] ?? raw
 }
@@ -271,6 +282,107 @@ export function applyFaculty(classes: TimetableClass[], map: Record<string, stri
   return classes.map((item) => {
     const teacher = resolveFacultyName(item.teacher, map)
     return teacher === item.teacher ? item : { ...item, teacher }
+  })
+}
+
+/* --------------------------- subject names ------------------------------ */
+
+const MINOR_NAME_WORDS = new Set(['a', 'an', 'and', 'for', 'of', 'in', 'on', 'the', 'to', 'with'])
+const ROMAN_NUMBER = /^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i
+
+function subjectKey(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+/** Short codes for a full subject name: "Computer Vision" → CV, "Computer Vision Lab" → CVL, CVLAB. */
+function subjectNameVariants(name: string): string[] {
+  const cleaned = name.replace(/\(.*?\)/g, ' ').replace(/[^A-Za-z0-9\s-]/g, ' ').trim()
+  const words = cleaned
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .filter((word) => !MINOR_NAME_WORDS.has(word.toLowerCase()) && !ROMAN_NUMBER.test(word))
+  if (words.length === 0) return []
+  const initial = (word: string) => (/^[A-Z]{2,4}$/.test(word) ? word : word[0])
+  const variants = new Set<string>()
+  variants.add(words.map(initial).join('').toUpperCase())
+  if (words.length >= 2 && /^lab$/i.test(words[words.length - 1])) {
+    variants.add((words.slice(0, -1).map(initial).join('') + 'Lab').toUpperCase())
+  }
+  return [...variants].filter(Boolean)
+}
+
+/**
+ * Read subject codes and full names from a sheet's Subject / Faculty / Credits
+ * table. Handles both "Computer Vision (CV)" and plain names like "Computer Vision".
+ */
+export function extractSubjectMap(rawRows: string[][]): Record<string, string> {
+  const rows = rawRows.map((row) => (Array.isArray(row) ? row.map((cell) => tidyName(String(cell ?? ''))) : []))
+  const map: Record<string, string> = {}
+  const add = (code: string, name: string) => {
+    const key = subjectKey(code)
+    if (key && name && !map[key]) map[key] = name
+  }
+  let headerIndex = -1
+  const subjectCols = new Set<number>()
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index] ?? []
+    let found = false
+    row.forEach((cell, col) => {
+      if (fieldForHeader(cell) === 'subject') {
+        subjectCols.add(col)
+        found = true
+      }
+    })
+    if (found) {
+      headerIndex = index
+      break
+    }
+  }
+  if (headerIndex < 0 || subjectCols.size === 0) return map
+  for (let index = headerIndex + 1; index < rows.length; index += 1) {
+    const row = rows[index] ?? []
+    const values = [...new Set([...subjectCols].map((col) => row[col] ?? '').filter(Boolean))]
+    if (values.length === 0) continue
+    let stop = false
+    for (const value of values) {
+      if (/^(?:lab and classroom|lab code|classroom|departmental timetable|institute timetable|hod|deputy director)\b/i.test(value)) {
+        stop = true
+        break
+      }
+      const paren = /^(.+?)\s*\(([A-Za-z][A-Za-z0-9 .-]{0,15})\)\s*$/.exec(value)
+      if (paren && !/^(?:Mr|Mrs|Ms|Dr|Prof)\.?\s/i.test(paren[1])) {
+        const name = tidyName(paren[1])
+        const code = tidyName(paren[2])
+        add(code, name)
+        for (const variant of subjectNameVariants(name)) add(variant, name)
+      } else {
+        for (const variant of subjectNameVariants(value)) add(variant, value)
+      }
+    }
+    if (stop) break
+  }
+  return map
+}
+
+/** Turn a subject code into the sheet's full name when the table has it. A numbered code keeps its number. */
+export function resolveSubjectName(subject: string, map: Record<string, string> = {}): string {
+  const raw = tidyName(subject)
+  if (!raw) return ''
+  const direct = map[subjectKey(raw)]
+  if (direct) return direct
+  const numbered = /^(.+?)[\s-]+(\d{1,2})$/.exec(raw)
+  if (numbered) {
+    const full = map[subjectKey(numbered[1])]
+    if (full) return `${full}-${numbered[2]}`
+  }
+  return raw
+}
+
+/** Apply a subject map to parsed classes. */
+export function applySubjects(classes: TimetableClass[], map: Record<string, string> = {}): TimetableClass[] {
+  return classes.map((item) => {
+    const subject = resolveSubjectName(item.subject, map).slice(0, 120)
+    return subject === item.subject ? item : { ...item, subject }
   })
 }
 
@@ -681,7 +793,12 @@ function detectHeader(rows: string[][]): { ok: true; info: HeaderInfo } | { ok: 
     }
 
     // A grid whose columns are periods, with days down the first column.
-    const dayHeaderCol = columns.day
+    let dayHeaderCol = columns.day
+    if (dayHeaderCol === undefined) {
+      // Master sheets often label the corner "PERIOD → DAYS ↓" instead of "Day".
+      const firstFilled = row.findIndex((cell) => cell.length > 0)
+      if (firstFilled >= 0 && /\b(?:day|days|weekday|weekdays)\b/i.test(row[firstFilled])) dayHeaderCol = firstFilled
+    }
     if (dayHeaderCol !== undefined) {
       const periodCols: { col: number; header: string }[] = []
       row.forEach((cell, col) => {
@@ -869,7 +986,11 @@ export function timetableSheetScore(rawRows: string[][]): number {
   const rows = rawRows.map((row) => (Array.isArray(row) ? row.map((cell) => cleanCell(String(cell ?? ''))) : []))
   if (rows.filter((row) => row.some(Boolean)).length === 0) return 0
   const header = detectHeader(rows.slice(0, 25))
-  if (!header.ok) return 0
+  if (!header.ok) {
+    const teacher = parseTeacherSheet(rows, {})
+    if (teacher && teacher.ok) return 10 + Math.min(teacher.classes.length, 20)
+    return 0
+  }
   const limit = header.info.index + 1 + 900
   const trimmed = rows.length > limit ? rows.slice(0, limit) : rows
   const parsed = parseTimetableRows(trimmed)
@@ -888,18 +1009,24 @@ export function parseTimetableRows(rawRows: string[][]): ParseResult {
   }
 
   const header = detectHeader(rows)
-  if (!header.ok) return { ok: false, errors: [header.error] }
-  const info = header.info
-  const dataRows = rows.slice(info.index + 1)
-  if (dataRows.filter((row) => row.some(Boolean)).length === 0) {
-    return { ok: false, errors: ['The header row was found, but there are no class rows under it.'] }
-  }
-
   let result: ParseResult
-  if (info.kind === 'day-grid') result = parseDayGrid(info, dataRows)
-  else if (info.kind === 'period-grid') result = parsePeriodGrid(info, dataRows)
-  else if (info.kind === 'block-grid') result = parseBlockGrid(info, dataRows)
-  else result = parseList(info, dataRows)
+  if (header.ok) {
+    const info = header.info
+    const dataRows = rows.slice(info.index + 1)
+    if (dataRows.filter((row) => row.some(Boolean)).length === 0) {
+      return { ok: false, errors: ['The header row was found, but there are no class rows under it.'] }
+    }
+    const subjectMap = extractSubjectMap(rows)
+    if (info.kind === 'day-grid') result = parseDayGrid(info, dataRows)
+    else if (info.kind === 'period-grid') result = parsePeriodGrid(info, dataRows, subjectMap)
+    else if (info.kind === 'block-grid') result = parseBlockGrid(info, dataRows)
+    else result = parseList(info, dataRows)
+  } else {
+    // Per-teacher sheets have no day/period header row: read them best-effort.
+    const teacher = parseTeacherSheet(rows, extractSubjectMap(rows))
+    if (!teacher) return { ok: false, errors: [header.error] }
+    result = teacher
+  }
   if (!result.ok) return result
   const faculty = extractFacultyMap(rows)
   return { ...result, classes: applyFaculty(result.classes, faculty) }
@@ -1143,7 +1270,138 @@ function parseDayGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
   return finish(withBatch, sheetBatch, 'day-grid', warnings, errors)
 }
 
-function parsePeriodGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
+/* ---------------------- period grid (master sheets) --------------------- */
+
+interface CellEntry {
+  subject: string
+  teacher: string
+  room: string
+  batch: string
+}
+
+/** Lab and classroom codes that mark a slot as a lab block. */
+const LAB_ROOMS = new Set(['DSAL', 'MDL', 'MSAL', 'DPAL', 'DSL', 'AIL', 'CVL', 'CCL', 'NLP', 'DVL', 'MTECHL'])
+
+/** Batch tokens from SIT sheets: A1, 1A, 2C, B1 … (not room numbers like 501 or A501). */
+function isBatchToken(token: string): boolean {
+  const value = token.trim()
+  if (!value || /^\d+$/.test(value)) return false
+  return /^(?:[A-Z]{1,2}\d{1,2}[A-Z]?|\d{1,2}[A-Z]{1,2})$/.test(value)
+}
+
+/** A faculty code (PRJ, RAS/KVK) or a titled name (Dr. Rao) is a teacher; a meeting label is not. */
+function isFacultyLike(token: string): boolean {
+  const value = token.trim()
+  if (!value) return false
+  if (/^[A-Z]{2,8}(?:\/[A-Z]{2,8})*$/.test(value)) return true
+  return /\b(?:Mr|Mrs|Ms|Dr|Prof)\.?\s/i.test(value)
+}
+
+/** "2a" → "2A"; "SY-A, SY-B" → "SYA,SYB". */
+function normalizeBatchValue(value: string): string {
+  return value
+    .split(/[,/]+/)
+    .map((part) => cleanToken(part))
+    .filter(Boolean)
+    .join(',')
+}
+
+/** One " | " entry: "SUBJECT | FACULTY | ROOM" or "SUBJECT | FACULTY | BATCH | ROOM/LAB". */
+function parsePipeEntry(raw: string): CellEntry {
+  const tokens = raw
+    .split('|')
+    .map((token) => token.trim())
+    .filter(Boolean)
+  const subject = tokens[0] ?? ''
+  const rest = tokens.slice(1)
+  let teacher = ''
+  let room = ''
+  let batch = ''
+  if (rest.length >= 3) {
+    room = rest[rest.length - 1]
+    for (const token of rest.slice(0, -1)) {
+      if (isBatchToken(token) && !batch) batch = normalizeBatchValue(token)
+      else if (!teacher && isFacultyLike(token)) teacher = token
+    }
+  } else if (rest.length === 2) {
+    const [middle, last] = rest
+    if (isBatchToken(last) && isFacultyLike(middle)) {
+      teacher = middle
+      batch = normalizeBatchValue(last)
+    } else {
+      if (isBatchToken(middle)) batch = normalizeBatchValue(middle)
+      else if (isFacultyLike(middle)) teacher = middle
+      room = last
+    }
+  } else if (rest.length === 1) {
+    const only = rest[0]
+    if (isBatchToken(only)) batch = normalizeBatchValue(only)
+    else room = only
+  }
+  return { subject, teacher, room, batch }
+}
+
+/** One line inside a period-grid cell. */
+function parsePeriodEntry(raw: string): CellEntry | null {
+  const line = raw.trim()
+  if (!line) return null
+  if (line.includes('|')) return parsePipeEntry(line)
+  const elective = /^OE\b\s*(.*)$/i.exec(line)
+  if (elective) return { subject: 'OE', teacher: '', room: elective[1].trim(), batch: '' }
+  const parts = parseCellParts(line)
+  if (!parts.subject) return null
+  return { subject: parts.subject, teacher: parts.teacher, room: parts.room, batch: '' }
+}
+
+/** Line signature without the faculty code, so co-teachers still line up as the same lab. */
+function pipeLineKey(line: string): string {
+  const tokens = line
+    .split('|')
+    .map((token) => token.trim())
+    .filter(Boolean)
+  if (tokens.length < 2) return line.trim().toUpperCase()
+  let dropped = false
+  const kept = tokens.slice(1).filter((token) => {
+    if (!dropped && isFacultyLike(token)) {
+      dropped = true
+      return false
+    }
+    return true
+  })
+  return `${tokens[0].toUpperCase()}|${kept.join('|').toUpperCase()}`
+}
+
+function entryKey(line: string): string {
+  return line.includes('|') ? pipeLineKey(line) : line.trim().toUpperCase()
+}
+
+function cellBlockKey(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(entryKey)
+    .join('\n')
+}
+
+/** Does this cell hold a lab or batch-practical block that can span two periods? */
+function isLabBlockText(text: string): boolean {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return lines.some((line) => {
+    if (/\blab\b/i.test(line)) return true
+    if (!line.includes('|')) return false
+    const tokens = line
+      .split('|')
+      .map((token) => token.trim())
+      .slice(1)
+    return tokens.some((token) => isBatchToken(token) || LAB_ROOMS.has(token.toUpperCase()))
+  })
+}
+
+function parsePeriodGrid(info: HeaderInfo, dataRows: string[][], subjectMap: Record<string, string> = {}): ParseResult {
   const dayCol = info.labelCol as number
   const errors: string[] = []
   const classes: TimetableClass[] = []
@@ -1164,10 +1422,13 @@ function parsePeriodGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
     }
   })
 
+  let seenDays = 0
+  let finished = false
   dataRows.forEach((row, offset) => {
+    if (finished) return
     const rowNumber = info.index + 2 + offset
     if (!row.some(Boolean)) return
-    const dayRaw = (row[dayCol] ?? '').trim()
+    const dayRaw = cleanCell(row[dayCol] ?? '')
     if (/^(batch|section|group|division|div)\b/i.test(dayRaw)) {
       const value = row.slice(dayCol + 1).find(Boolean)
       if (value) sheetBatch = value
@@ -1176,32 +1437,227 @@ function parsePeriodGrid(info: HeaderInfo, dataRows: string[][]): ParseResult {
     if (/^(lunch|break|recess|note|notes|remark|remarks)\b/i.test(dayRaw)) return
     const day = dayIndex(dayRaw, true)
     if (day === null) {
+      // The credit table, lab list and sign-off rows sit after the day grid.
+      if (seenDays > 0) {
+        finished = true
+        return
+      }
       errors.push(`Row ${rowNumber}, column ${columnLetter(dayCol)} (${info.row[dayCol] || 'Day'}): "${dayRaw}" is not a day. Use Mon, Tue, Wed, Thu, Fri, Sat or Sun.`)
       return
     }
-    const rowBatch = batchCol !== undefined ? (row[batchCol] ?? '').trim() : ''
-    for (const period of periodCols) {
-      const text = (row[period.col] ?? '').trim()
-      if (!text || isPlaceholder(text)) continue
-      const parts = parseCellParts(text)
-      if (!parts.subject) continue
-      classes.push({
-        id: `sheet-${rowNumber}-${period.col}`,
-        day,
-        start: period.start,
-        end: period.end,
-        period: period.period,
-        subject: parts.subject.slice(0, 120),
-        teacher: parts.teacher.slice(0, 80),
-        room: parts.room.slice(0, 80),
-        batch: (rowBatch || sheetBatch).slice(0, 40),
-        source: 'sheet',
+    seenDays += 1
+    const rowBatch = batchCol !== undefined ? cleanCell(row[batchCol] ?? '') : ''
+    const batchForRow = rowBatch || sheetBatch
+
+    const cells = periodCols.map((period) => ({ period, text: cleanCell(row[period.col] ?? '') }))
+    let index = 0
+    while (index < cells.length) {
+      const current = cells[index]
+      if (!current.text || isPlaceholder(current.text)) {
+        index += 1
+        continue
+      }
+      // A lab or batch-practical slot fills two periods: identical text in the next
+      // column becomes one class from this period's start to the next period's end.
+      let runEnd = index
+      const currentKey = cellBlockKey(current.text)
+      if (isLabBlockText(current.text)) {
+        while (runEnd + 1 < cells.length && cellBlockKey(cells[runEnd + 1].text) === currentKey) runEnd += 1
+      }
+      const start = current.period.start
+      const end = runEnd > index ? cells[runEnd].period.end : current.period.end
+      const runCells = cells.slice(index, runEnd + 1)
+      // Co-teachers in the two columns of one lab are kept together: "ASB / KUM".
+      const teacherByLine = new Map<string, string[]>()
+      for (const cell of runCells) {
+        for (const line of cell.text.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)) {
+          const entry = parsePeriodEntry(line)
+          if (!entry || !entry.teacher) continue
+          const key = entryKey(line)
+          const list = teacherByLine.get(key) ?? []
+          for (const part of entry.teacher.split('/').map((item) => item.trim()).filter(Boolean)) {
+            if (!list.includes(part)) list.push(part)
+          }
+          teacherByLine.set(key, list)
+        }
+      }
+      const lines = current.text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+      lines.forEach((line, lineIndex) => {
+        const entry = parsePeriodEntry(line)
+        if (!entry || !entry.subject) return
+        const teacher = entry.teacher ? (teacherByLine.get(entryKey(line)) ?? []).join('/') || entry.teacher : ''
+        const suffix = `${runEnd > index ? `-${cells[runEnd].period.col}` : ''}${lineIndex > 0 ? `-${lineIndex}` : ''}`
+        classes.push({
+          id: `sheet-${rowNumber}-${current.period.col}${suffix}`,
+          day,
+          start,
+          end: end || current.period.end,
+          period: current.period.period,
+          subject: resolveSubjectName(entry.subject, subjectMap).slice(0, 120),
+          teacher: teacher.slice(0, 80),
+          room: normalizeRoom(entry.room).slice(0, 80),
+          batch: (entry.batch || batchForRow).slice(0, 40),
+          source: 'sheet',
+        })
       })
+      index = runEnd + 1
     }
   })
 
   const format: SheetFormat = 'period-grid'
   return finish(classes, sheetBatch, format, [], errors)
+}
+
+/* ------------------------ per-teacher sheets --------------------------- */
+
+const ROOM_CODE = /^[A-Za-z]{1,4}\d{3}$/
+const DIVISION_TOKEN = /^[A-Z]{2,3}-[A-Z](?:,[A-Z]{2,3}-[A-Z])*$/i
+
+function isTeacherRoomToken(token: string): boolean {
+  const value = token.trim()
+  return ROOM_CODE.test(value) || LAB_ROOMS.has(value.toUpperCase()) || /lab$/i.test(value)
+}
+
+/** Best-effort read of one messy per-teacher cell: "GAN DSAL 2A", "DE C504 SY-B", "AIML A1: DPL ASM :(CCL)". */
+function parseTeacherLine(line: string): CellEntry | null {
+  const text = line.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!text || isPlaceholder(text)) return null
+  const segments = text
+    .split(':')
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+  const leftovers: string[][] = segments.map(() => [])
+  let room = ''
+  let batch = ''
+  segments.forEach((segment, index) => {
+    for (const rawToken of segment.split(' ')) {
+      const token = rawToken.replace(/^[,;.]+|[,;.]+$/g, '')
+      if (!token || /^#/.test(token)) continue
+      if (DIVISION_TOKEN.test(token)) {
+        if (!batch) batch = normalizeBatchValue(token)
+        continue
+      }
+      if (isBatchToken(token)) {
+        if (!batch) batch = normalizeBatchValue(token)
+        continue
+      }
+      if (isTeacherRoomToken(token)) {
+        if (!room) room = token
+        continue
+      }
+      leftovers[index].push(token)
+    }
+  })
+  const subjectWords = segments.length >= 2 && leftovers[1] && leftovers[1].length > 0 ? leftovers[1] : leftovers.flat()
+  const subject = subjectWords.join(' ').trim()
+  if (!subject) return null
+  return { subject, teacher: '', room, batch }
+}
+
+/**
+ * Read a per-teacher sheet (no day/period header): days run down one column
+ * under a time row, and cells hold loose subject/room/batch text. Returns null
+ * when the sheet has no day rows at all, so the normal "no header" error stays.
+ */
+function parseTeacherSheet(rows: string[][], subjectMap: Record<string, string> = {}): ParseResult | null {
+  let dayCol = 0
+  let firstDay = -1
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index] ?? []
+    const col = row.findIndex((cell) => dayIndex(cleanCell(cell ?? '')) !== null)
+    if (col >= 0) {
+      dayCol = col
+      firstDay = index
+      break
+    }
+  }
+  if (firstDay < 0) return null
+
+  // Teacher name or code sits above the grid (row 1 or 2 on SIT sheets).
+  let teacher = ''
+  for (let index = 0; index < firstDay && !teacher; index += 1) {
+    for (const cell of rows[index] ?? []) {
+      const value = cleanCell(cell ?? '')
+      if (/^(?:Mr|Mrs|Ms|Dr|Prof)\.?\s+[A-Za-z]/.test(value)) {
+        teacher = value
+        break
+      }
+    }
+  }
+  if (!teacher) {
+    for (let index = 0; index < firstDay && !teacher; index += 1) {
+      const value = cleanCell((rows[index] ?? [])[1] ?? '')
+      if (/^[A-Z]{2,6}$/.test(value)) teacher = value
+    }
+  }
+
+  // The time row above the days holds the period columns.
+  let periodCols: { col: number; start: string; end: string }[] = []
+  for (let index = firstDay - 1; index >= 0; index -= 1) {
+    const row = rows[index] ?? []
+    const cols: { col: number; start: string; end: string }[] = []
+    row.forEach((cell, col) => {
+      if (col === dayCol) return
+      const range = parseTimeRange(cleanCell(cell ?? ''))
+      if (range) cols.push({ col, start: range.start, end: range.end })
+    })
+    if (cols.length >= 2) {
+      periodCols = cols
+      break
+    }
+  }
+
+  const classes: TimetableClass[] = []
+  rows.slice(firstDay).forEach((row, offset) => {
+    const rowIndex = firstDay + offset
+    if (!row.some(Boolean)) return
+    const day = dayIndex(cleanCell(row[dayCol] ?? ''))
+    if (day === null) return
+    const columns =
+      periodCols.length > 0
+        ? periodCols
+        : row
+            .map((_, col) => col)
+            .filter((col) => col !== dayCol && cleanCell(row[col] ?? '') !== '')
+            .map((col) => ({ col, start: '', end: '' }))
+    columns.forEach((column) => {
+      const text = cleanCell(row[column.col] ?? '')
+      if (!text || isPlaceholder(text)) return
+      const lines = text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+      lines.forEach((line, lineIndex) => {
+        const entry = parseTeacherLine(line)
+        if (!entry) return
+        classes.push({
+          id: `sheet-t${rowIndex}-${column.col}${lineIndex > 0 ? `-${lineIndex}` : ''}`,
+          day,
+          start: column.start,
+          end: column.end,
+          period: '',
+          subject: resolveSubjectName(entry.subject, subjectMap).slice(0, 120),
+          teacher: (teacher || entry.teacher).slice(0, 80),
+          room: entry.room.slice(0, 80),
+          batch: entry.batch.slice(0, 40),
+          source: 'sheet',
+        })
+      })
+    })
+  })
+
+  if (classes.length === 0) {
+    return {
+      ok: false,
+      errors: [
+        'No readable classes were found on this sheet. If it is a per-teacher sheet, pick a class sheet such as TY-A or SY-A from the sheet list.',
+      ],
+    }
+  }
+  return finish(classes, '', 'period-grid', [], [])
 }
 
 /* ------------------------- 3-row day-block grid ------------------------- */

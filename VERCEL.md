@@ -171,7 +171,7 @@ curl -s https://sit-zine.vercel.app/api/sync
 curl -s -o /dev/null -w "%{http_code}\n" https://sit-zine.vercel.app/version.json
 # 200
 curl -s https://sit-zine.vercel.app/version.json
-# {"version":"2.6.0","build":"...","date":"...","environment":"production"}
+# {"version":"2.7.0","build":"...","date":"...","environment":"production"}
 
 curl -sIL https://sit-zine.vercel.app/downloads/sit-zine.apk | grep -iE '^HTTP|content-length'
 curl -sIL https://sit-zine.vercel.app/downloads/sit-intelligence.apk | grep -iE '^HTTP|content-length'
