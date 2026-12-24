@@ -181,7 +181,7 @@ This is the only verified live URL. There is **no demo account and no sample dat
 - **1.1.0 — Alerts that reach you.** Realtime alerts: notices, new files, deadlines and attendance marks.
 - **1.0.0 — The first deck.** Attendance, deadlines and a calendar for SIT Moodle in one quiet page.
 
-Generated PDFs were removed in 2.6.0. Only real files uploaded by teachers are saved now. Full notes and release dates for the newest build are in [`src/lib/version.ts`](src/lib/version.ts) and in the app under **More → About**.
+Generated PDFs were removed in 2.6.0. Only real files uploaded by teachers are saved now. Full notes are in [`src/lib/version.ts`](src/lib/version.ts), and the current version and build are shown in the app under **More → About**.
 
 </details>
 
@@ -421,7 +421,7 @@ flowchart TB
 ### Frontend — React 19 single-page app
 
 - **React 19.2**, **Vite 8.3**, **TypeScript 5.9**, **Tailwind CSS 4.3**.
-- Three routes in a tiny History router ([`src/lib/router.tsx`](src/lib/router.tsx)): `/` landing page, `/app` desktop deck, `/m` phone deck. Unknown paths fall into the SPA fallback to the landing page.
+- Three routes in a tiny History router ([`src/lib/router.tsx`](src/lib/router.tsx)): `/` landing page, `/app` desktop deck, `/m` phone deck. The Worker serves `index.html` for deep links; any other app path shows the built-in 404 error page.
 - Landing hero uses `motion`, `lenis` and `three` / `@react-three/fiber` / `@react-three/drei`; the app UI uses `lucide-react` icons and Tailwind tokens.
 - All API calls are relative (`/api/...`) with `credentials: 'same-origin'`, so the same build runs on Cloudflare, Vercel or a custom domain.
 - The timetable Excel reader (`xlsx` 0.18.5, SheetJS) is loaded lazily only when an `.xlsx` file is picked.
