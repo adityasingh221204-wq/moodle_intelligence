@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site"><img src="public/icon-512.png" alt="SIT Zine logo" width="96" /></a>
+  <a href="https://sit-zine.vercel.app"><img src="public/icon-512.png" alt="SIT Zine logo" width="96" /></a>
 </p>
 
 <h1 align="center">SIT Zine</h1>
@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site"><img src="https://img.shields.io/badge/VISIT%20LIVE%20WEBSITE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Visit live website" /></a>
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
+  <a href="https://sit-zine.vercel.app"><img src="https://img.shields.io/badge/VISIT%20LIVE%20WEBSITE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Visit live website" /></a>
+  <a href="https://sit-zine.vercel.app/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
 </p>
 <p align="center">
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence"><img src="https://img.shields.io/badge/EXPLORE%20SOURCE%20CODE-F2EFE8?style=for-the-badge&logo=github&logoColor=0A0A0A" alt="Explore source code" /></a>
@@ -41,11 +41,11 @@
 </p>
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site"><img src="docs/screenshots/landing-desktop-v27.jpg" alt="SIT Zine landing page in the ink zine style, live version 2.7" width="100%" /></a>
+  <a href="https://sit-zine.vercel.app"><img src="docs/screenshots/landing-desktop-v27.jpg" alt="SIT Zine landing page in the ink zine style, live version 2.7" width="100%" /></a>
 </p>
 
 <p align="center">
-  <sub>The live landing page at <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site">moodle-tracker-y6bl0m-preview.freebuff.site</a>. Ink black <code>#0A0A0A</code>, warm ivory <code>#F2EFE8</code>, one red accent <code>#E03131</code>.</sub>
+  <sub>The live landing page at <a href="https://sit-zine.vercel.app">sit-zine.vercel.app</a>. Ink black <code>#0A0A0A</code>, warm ivory <code>#F2EFE8</code>, one red accent <code>#E03131</code>.</sub>
 </p>
 
 ---
@@ -95,33 +95,36 @@ Version **2.7.0**, versionCode **11**. SIT Zine is an independent student projec
 ## 2 Live Demo
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site"><img src="https://img.shields.io/badge/OPEN%20SIT%20ZINE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Open SIT Zine" /></a>
+  <a href="https://sit-zine.vercel.app"><img src="https://img.shields.io/badge/OPEN%20SIT%20ZINE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Open SIT Zine" /></a>
 </p>
 
-**Live site:** <https://moodle-tracker-y6bl0m-preview.freebuff.site>
+**Live site:** <https://sit-zine.vercel.app>
 
 | Check | Result |
 | --- | --- |
 | Site | HTTP 200 |
-| `/version.json` | `version: "2.7.0"`, `build: "1798028067453"`, environment `production` |
-| `/api/health` | `{"ok":true}` |
-| Phone layout | `/m` (also `/m?tab=timetable`, `/m?tab=work`, `/m?tab=calendar`, `/m?tab=more`, `/m?tab=planner`) |
-| Desktop layout | `/app` (also `/app?tab=tools`, `/app?tab=work`, `/app?tab=calendar`, `/app?tab=planner`) |
-| APK | `/downloads/sit-zine.apk` — HTTP 200, 5,375,266 bytes |
+| `/version.json` | `version: "2.7.0"`, environment `production` (the build id changes on each deploy) |
+| `/app`, `/m` | HTTP 200 |
+| APK | `/downloads/sit-zine.apk` — HTTP 200, 5,375,266 bytes, SHA-256 `eacd94474489cff589f9d32e3524cf1c46d3cd9ae791f9e37df19701b922c488` |
+| Phone layouts | `/m?tab=timetable`, `/m?tab=work`, `/m?tab=calendar`, `/m?tab=more`, `/m?tab=planner` |
+| Desktop layouts | `/app?tab=tools`, `/app?tab=work`, `/app?tab=calendar`, `/app?tab=planner` |
+| API on this URL | Not configured yet: `/api/*` answers 500 until the Vercel environment variables are set. See the backend status note below. |
 
-This is the only verified live URL. There is **no demo account and no sample data**: sign in with your own SIT Pune Moodle username and password to see your real semester. Signed out, the app shows its honest empty state; the phone tabs (Timetable, Bunk Planner, Calendar, Work, More) are still browsable, and the timetable reader works on any workbook you upload on your own device.
+There is **no demo account and no sample data**: sign in with your own SIT Pune Moodle username and password to see your real semester. Signed out, the app shows its honest empty state; the phone tabs (Timetable, Bunk Planner, Calendar, Work, More) are still browsable, and the timetable reader works on any workbook you upload on your own device.
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/app"><img src="docs/screenshots/app-signed-out.jpg" alt="SIT Zine desktop app signed out: your deck is empty until you connect" width="100%" /></a>
+  <a href="https://sit-zine.vercel.app/app"><img src="docs/screenshots/app-signed-out.jpg" alt="SIT Zine desktop app signed out: your deck is empty until you connect" width="100%" /></a>
 </p>
+
+> **Backend status:** The Vercel deployment is live for the site and APK. Moodle login and sync on it need the server environment variables (`MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL`); the Cloudflare deployment at <https://moodle-tracker-y6bl0m-preview.freebuff.site> is the fully working one meanwhile.
 
 ---
 
 ## 3 Downloads
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site"><img src="https://img.shields.io/badge/OPEN%20SIT%20ZINE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Open SIT Zine" /></a>
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
+  <a href="https://sit-zine.vercel.app"><img src="https://img.shields.io/badge/OPEN%20SIT%20ZINE-E03131?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Open SIT Zine" /></a>
+  <a href="https://sit-zine.vercel.app/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
 </p>
 <p align="center">
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence"><img src="https://img.shields.io/badge/EXPLORE%20SOURCE%20CODE-F2EFE8?style=for-the-badge&logo=github&logoColor=0A0A0A" alt="Explore source code" /></a>
@@ -132,24 +135,24 @@ This is the only verified live URL. There is **no demo account and no sample dat
 
 | Item | Detail |
 | --- | --- |
-| Live URL | <https://moodle-tracker-y6bl0m-preview.freebuff.site> |
-| Phone URL | <https://moodle-tracker-y6bl0m-preview.freebuff.site/m> |
-| Desktop URL | <https://moodle-tracker-y6bl0m-preview.freebuff.site/app> |
+| Live URL | <https://sit-zine.vercel.app> |
+| Phone URL | <https://sit-zine.vercel.app/m> |
+| Desktop URL | <https://sit-zine.vercel.app/app> |
 | Installable PWA | Yes. `public/manifest.webmanifest` declares name **SIT Zine**, `start_url: /app`, `display: standalone`, ink theme colours and 192/512 icons. A service worker (`public/sw.js`) caches the app shell. |
 | Browsers | Current Chrome, Edge, Firefox and Safari. The app follows the browser on where features are available: file saving uses IndexedDB in the browser and native storage inside the Android app. |
 | Add to Home Screen (Android, Chrome) | Menu **⋮** → **Add to Home screen** (or **Install app** when offered). |
 | Add to Home Screen (iPhone, Safari) | **Share** → **Add to Home Screen**. The app has no native iOS build. |
-| Sign-in | Your own SIT Pune Moodle username and password. Nothing is stored in plain text. |
+| Sign-in | Your own SIT Pune Moodle username and password. Nothing is stored in plain text. Sign-in works once the deployment has its server environment variables set. |
 
 ### Android
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
+  <a href="https://sit-zine.vercel.app/downloads/sit-zine.apk"><img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-E03131?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Download Android APK" /></a>
 </p>
 
 | Item | Detail |
 | --- | --- |
-| Download | <https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk> |
+| Download | <https://sit-zine.vercel.app/downloads/sit-zine.apk> |
 | Mirror in the repo | <https://github.com/adityasingh221204-wq/moodle_intelligence/raw/main/public/downloads/sit-zine.apk> (same file) |
 | Version | **2.7.0**, versionCode **11** |
 | Package id | `in.edu.sit.intelligence` (unchanged since v1, so the new APK installs over older versions) |
@@ -204,35 +207,35 @@ Generated PDFs were removed in 2.6.0. Only real files uploaded by teachers are s
 All screenshots below were captured from the live **v2.7.0** build on 24 December 2026. Where a view needs a signed-in Moodle account, the signed-out state is shown and labelled. Nothing is mocked up, and no sample data is drawn into the UI. Click any image to open the matching live view in full size.
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/"><img src="docs/screenshots/landing-desktop-v27.jpg" alt="SIT Zine landing page on desktop" width="100%" /></a><br/>
+  <a href="https://sit-zine.vercel.app/"><img src="docs/screenshots/landing-desktop-v27.jpg" alt="SIT Zine landing page on desktop" width="100%" /></a><br/>
   <sub><b>Landing page</b> — desktop, live</sub>
 </p>
 
 <table align="center">
   <tr>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=timetable"><img src="docs/screenshots/m-timetable-sheet.jpg" alt="Timetable upload with the full sheet picker and batch chips after uploading the Even Semester workbook" width="200" /></a><br/><sub><b>Timetable + sheet picker</b><br/>TY-B sheet, batch 1B, real Even Semester data</sub></td>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=timetable"><img src="docs/screenshots/m-timetable-classes.jpg" alt="Parsed Even Semester classes with full subject and faculty names" width="200" /></a><br/><sub><b>Parsed classes</b><br/>61 classes, full subject and faculty names</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=timetable"><img src="docs/screenshots/m-timetable-sheet.jpg" alt="Timetable upload with the full sheet picker and batch chips after uploading the Even Semester workbook" width="200" /></a><br/><sub><b>Timetable + sheet picker</b><br/>TY-B sheet, batch 1B, real Even Semester data</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=timetable"><img src="docs/screenshots/m-timetable-classes.jpg" alt="Parsed Even Semester classes with full subject and faculty names" width="200" /></a><br/><sub><b>Parsed classes</b><br/>61 classes, full subject and faculty names</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m"><img src="docs/screenshots/m-home.jpg" alt="SIT Zine phone Today view signed out" width="200" /></a><br/><sub><b>Today</b> — phone, signed out</sub></td>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=planner"><img src="docs/screenshots/m-planner.jpg" alt="Bunk Planner on the phone, signed out" width="200" /></a><br/><sub><b>Bunk Planner</b> — phone, signed out</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m"><img src="docs/screenshots/m-home.jpg" alt="SIT Zine phone Today view signed out" width="200" /></a><br/><sub><b>Today</b> — phone, signed out</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=planner"><img src="docs/screenshots/m-planner.jpg" alt="Bunk Planner on the phone, signed out" width="200" /></a><br/><sub><b>Bunk Planner</b> — phone, signed out</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=work"><img src="docs/screenshots/m-work.jpg" alt="Work hub with Deadlines, Files and Syllabus tabs" width="200" /></a><br/><sub><b>Work hub</b> — Deadlines, Files, Syllabus</sub></td>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=calendar"><img src="docs/screenshots/m-calendar.jpg" alt="Calendar month view on the phone" width="200" /></a><br/><sub><b>Calendar</b> — month view and events</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=work"><img src="docs/screenshots/m-work.jpg" alt="Work hub with Deadlines, Files and Syllabus tabs" width="200" /></a><br/><sub><b>Work hub</b> — Deadlines, Files, Syllabus</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=calendar"><img src="docs/screenshots/m-calendar.jpg" alt="Calendar month view on the phone" width="200" /></a><br/><sub><b>Calendar</b> — month view and events</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=updates"><img src="docs/screenshots/m-updates.jpg" alt="Updates screen with Notices and Files tabs" width="200" /></a><br/><sub><b>Updates</b> — notices and files feed</sub></td>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=more"><img src="docs/screenshots/m-more.jpg" alt="More tab with Edit profile, Settings and About cards" width="200" /></a><br/><sub><b>More</b> — Edit profile, Settings, About</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=updates"><img src="docs/screenshots/m-updates.jpg" alt="Updates screen with Notices and Files tabs" width="200" /></a><br/><sub><b>Updates</b> — notices and files feed</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=more"><img src="docs/screenshots/m-more.jpg" alt="More tab with Edit profile, Settings and About cards" width="200" /></a><br/><sub><b>More</b> — Edit profile, Settings, About</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=more"><img src="docs/screenshots/m-settings.jpg" alt="Settings panel with Moodle hub cards" width="200" /></a><br/><sub><b>Settings</b> — Moodle hub and sections</sub></td>
-    <td align="center"><a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/m?tab=more"><img src="docs/screenshots/m-about.jpg" alt="About panel showing version 2.7.0, build and what's new" width="200" /></a><br/><sub><b>About</b> — version, build, what's new</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=more"><img src="docs/screenshots/m-settings.jpg" alt="Settings panel with Moodle hub cards" width="200" /></a><br/><sub><b>Settings</b> — Moodle hub and sections</sub></td>
+    <td align="center"><a href="https://sit-zine.vercel.app/m?tab=more"><img src="docs/screenshots/m-about.jpg" alt="About panel showing version 2.7.0, build and what's new" width="200" /></a><br/><sub><b>About</b> — version, build, what's new</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site/"><img src="docs/screenshots/landing-phone-v27.jpg" alt="SIT Zine landing page on a phone" width="260" /></a><br/>
+  <a href="https://sit-zine.vercel.app/"><img src="docs/screenshots/landing-phone-v27.jpg" alt="SIT Zine landing page on a phone" width="260" /></a><br/>
   <sub><b>Landing page</b> — phone, live</sub>
 </p>
 
@@ -487,7 +490,7 @@ TLS is enabled automatically for `*.neon.tech` hosts and `sslmode=require` URLs.
 
 ### Android shell and notifications
 
-- **Capacitor 7** (`android/`, config in [`capacitor.config.ts`](capacitor.config.ts)) loads the live phone app from `SIT_APP_URL` (default `https://moodle-tracker-y6bl0m-preview.freebuff.site/m`) in a WebView. `allowNavigation: []` stops foreign pages from loading in the WebView; every other host opens in the system browser.
+- **Capacitor 7** (`android/`, config in [`capacitor.config.ts`](capacitor.config.ts)) loads the live phone app from `SIT_APP_URL` in a WebView; the committed default points at the Cloudflare deployment's `/m`. `allowNavigation: []` stops foreign pages from loading in the WebView; every other host opens in the system browser.
 - Plugins: `@capacitor/filesystem` (private app storage), `@capacitor/share` (open-with / share sheet), `@capacitor/browser`, `@capacitor/local-notifications` (fallback reminder schedule).
 - Native alert bridge in `MainActivity` (`window.AndroidAlerts`): asks for notification permission, schedules weekly class reminders with `AlarmManager`, shows alerts, and handles exact-alarm settings. `ClassReminderReceiver` and `BootReceiver` rebook reminders at class time and after a reboot. The app schedules reminders for the first time and again whenever timetable, batch or permission changes.
 - Permissions in the manifest: `INTERNET`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`.
@@ -495,8 +498,8 @@ TLS is enabled automatically for `*.neon.tech` hosts and `sslmode=require` URLs.
 
 ### Deployment and release flow
 
-- **Live now:** Cloudflare Workers. `npm run build` produces `dist/sip_attendance_suite/index.js`, `dist/client` and `dist/client/version.json`; `deploy.json` sets the entrypoint, assets directory and SPA fallback.
-- **Prepared, not live:** Vercel + Neon (**[VERCEL.md](VERCEL.md)**). The Vercel project target `sit-zine.vercel.app` returned `404 DEPLOYMENT_NOT_FOUND` when checked on 24 December 2026, so it is documented as a target, not a live link.
+- **Live now:** Vercel serves the static site and APK at `sit-zine.vercel.app`; its API routes need the Vercel environment variables. The Cloudflare Workers deployment at the URL in the [Live Demo](#2-live-demo) backend note has the fully working API meanwhile.
+- **Builds:** `npm run build` produces the Worker bundle (`dist/sip_attendance_suite/index.js`), `dist/client` and `dist/client/version.json`; `deploy.json` sets the Worker entrypoint, assets directory and SPA fallback. `npm run build:vercel` produces `dist/client` for Vercel; [`vercel.json`](vercel.json) sets the build, rewrites and headers, and [`VERCEL.md`](VERCEL.md) covers Neon and the environment variables.
 - **CI:** `.github/workflows/ci.yml` runs on Node 22 for pushes and pull requests to `main`: `npm ci`, typecheck, tests, build.
 - **APK:** built manually, then committed to `public/downloads/sit-zine.apk` and `public/downloads/sit-intelligence.apk`. CI does not build or publish APKs, and there is no release workflow.
 - Every build embeds a build id from `__BUILD_ID__`; `/version.json` reports it (`version`, `build`, `date`, `environment`). Open pages poll it every 5 minutes and reload on a change.
@@ -573,7 +576,7 @@ public/downloads/                sit-zine.apk and legacy sit-intelligence.apk
 - **Node.js 22** (the version used in CI; Node 24 also builds the project) and **npm**.
 - For a full local run with alerts and server attendance: a **Postgres** database (Neon free tier works; see [VERCEL.md](VERCEL.md)).
 - Optional, only for the APK: **JDK 17+** and the **Android SDK** (Android Studio), with `JAVA_HOME` and `ANDROID_HOME` set.
-- Optional, only for deploy: a Cloudflare account (current live target) or a Vercel account (prepared target, see [VERCEL.md](VERCEL.md)).
+- Optional, only for deploy: a Vercel account (static site and APK) and/or a Cloudflare account (fully working backend), with Postgres for the API; see [Deployment](#11-deployment) and [VERCEL.md](VERCEL.md).
 
 ### Clone and install
 
@@ -641,7 +644,7 @@ All names come from the code and the example files. Values below are **names and
 | `VAPID_PRIVATE_KEY` | Placeholder | Present in `.env.example` and `.dev.vars.example`, but **no current worker route reads it**. | `.env` only if you keep it |
 | `ENVIRONMENT` | Optional | Read as a Worker binding for labelling; `/version.json` uses `SIT_ENV` at build time with the same idea. | Worker var; Vercel env |
 | `SIT_ENV` | Optional, build time | Labels `/version.json` (`production` by default; `development` under Vite dev). | Shell env before `npm run build` / `build:vercel` |
-| `SIT_APP_URL` | Optional, build time | Domain a **new** Android build should open (`https://…`, no trailing slash). Defaults to `https://moodle-tracker-y6bl0m-preview.freebuff.site`. Existing APKs keep the URL they were built with. | Shell env before `npm run build` and `npm run android:sync` |
+| `SIT_APP_URL` | Optional, build time | Domain a **new** Android build should open (`https://…`, no trailing slash). Defaults to the Cloudflare deployment URL in `capacitor.config.ts`. Existing APKs keep the URL they were built with. | Shell env before `npm run build` and `npm run android:sync` |
 
 Generate a vault key:
 
@@ -668,9 +671,20 @@ Notes:
 
 ## 11 Deployment
 
-### Current live target — Cloudflare Workers
+### Live — Vercel, static site and APK (API needs env vars)
 
-The verified live site is <https://moodle-tracker-y6bl0m-preview.freebuff.site>.
+The site and APK are live at <https://sit-zine.vercel.app>. `/version.json`, `/app`, `/m` and `/downloads/sit-zine.apk` answer. The API routes (`/api/*`) return `500 FUNCTION_INVOCATION_FAILED` until the Vercel project has its environment variables set. [`VERCEL.md`](VERCEL.md) is the full step-by-step guide.
+
+1. Import the repo on Vercel (Framework Preset **Other**, Build Command `npm run build:vercel`, Output Directory `dist/client`, Install Command `npm ci`; also set in [`vercel.json`](vercel.json)).
+2. In Project → Settings → Environment Variables, add `MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL` and optional `VAPID_PUBLIC_KEY`. Leave all environments ticked.
+3. Run the three migrations against Neon: `npm run db:migrate` with `DATABASE_URL` in `.env`, or paste [`db/migrations/001_alerts.sql`](db/migrations/001_alerts.sql), [`002_attendance.sql`](db/migrations/002_attendance.sql) and [`003_files.sql`](db/migrations/003_files.sql) into the Neon SQL editor in order.
+4. Redeploy so the new variables take effect. Verify `/api/health` returns `{"ok":true}`, `/api/session` reports `"vault":"secret"`, and `/version.json` shows `"version":"2.7.0"`.
+
+`api/index.ts` serves every `/api/*` route through the same Hono app, with a 60-second function limit. To point a new APK at another domain, build with `SIT_APP_URL=https://your-domain` before `npm run android:sync`. The published APK was built with the defaults in `capacitor.config.ts`, so it still opens the Cloudflare deployment; build a new APK with `SIT_APP_URL=https://sit-zine.vercel.app` to move the app to Vercel.
+
+### Cloudflare Workers — fully working backend meanwhile
+
+The Cloudflare Workers deployment is still fully operational (`/api/health` and `/api/session` answer 200) and stays the reference deployment until the Vercel environment variables are set. Its URL is in the backend status note in [Live Demo](#2-live-demo).
 
 1. Set the secrets/vars: `MOODLE_BASE_URL`, `VAULT_KEY`, optional `DATABASE_URL`, optional `VAPID_PUBLIC_KEY`, optional `ENVIRONMENT`. For Wrangler, `DATABASE_URL` is set with `npx wrangler secret put DATABASE_URL`.
 2. Run `npm run build`. This writes the Worker bundle to `dist/sip_attendance_suite/index.js`, static assets to `dist/client`, and `dist/client/version.json`.
@@ -680,12 +694,6 @@ The verified live site is <https://moodle-tracker-y6bl0m-preview.freebuff.site>.
    - `/version.json` shows `"version":"2.7.0"` and a new `build`.
    - `/downloads/sit-zine.apk` returns the APK bytes, not `index.html`.
    - `/app` and `/m` return the app.
-
-### Prepared target — Vercel + Neon (not live yet)
-
-[`VERCEL.md`](VERCEL.md) is the full step-by-step guide. The `sit-zine.vercel.app` address returned `404 DEPLOYMENT_NOT_FOUND` on 24 December 2026, so treat Vercel as a prepared, not-yet-live deploy option. Nothing in the README links it as live.
-
-Summary: import the repo on Vercel (Framework Preset **Other**), use Build Command `npm run build:vercel`, Output Directory `dist/client`, Install Command `npm ci` (also set in [`vercel.json`](vercel.json)), and add `MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL` and optional `VAPID_PUBLIC_KEY` in Project → Settings → Environment Variables. Run the three migrations against Neon (`npm run db:migrate` or the Neon SQL editor). `api/index.ts` serves every `/api/*` route through the same Hono app, with a 60-second function limit. To point a new APK at another domain, build with `SIT_APP_URL=https://your-domain` before `npm run android:sync`.
 
 ### Continuous integration
 
@@ -711,7 +719,7 @@ The Android app is a Capacitor 7 shell around the live phone site. It exists so 
 | Minimum Android | 6.0 (API 23) |
 | Target / compile SDK | 35 |
 | APK | 5,375,266 bytes, SHA-256 `eacd94474489cff589f9d32e3524cf1c46d3cd9ae791f9e37df19701b922c488` |
-| Loaded URL | `SIT_APP_URL/m`, default `https://moodle-tracker-y6bl0m-preview.freebuff.site/m` |
+| Loaded URL | `SIT_APP_URL/m`. The committed default is the Cloudflare deployment; the published APK was built with that default. |
 | Permissions | Internet, notifications, exact alarms, receive boot completed |
 
 ### Build the APK by hand
@@ -751,7 +759,7 @@ Then commit them and deploy. Keep both paths: `/downloads/sit-intelligence.apk` 
 
 ### Releases
 
-The GitHub repository has **no releases yet**. The verified APK URL is <https://moodle-tracker-y6bl0m-preview.freebuff.site/downloads/sit-zine.apk> and the same file is committed at [`public/downloads/sit-zine.apk`](public/downloads/sit-zine.apk). No APK release workflow exists.
+The GitHub repository has **no releases yet**. The verified APK URL is <https://sit-zine.vercel.app/downloads/sit-zine.apk> and the same file is committed at [`public/downloads/sit-zine.apk`](public/downloads/sit-zine.apk). No APK release workflow exists.
 
 ---
 
@@ -794,7 +802,7 @@ Only what a normal read-only visit sends: the student's login form submission an
 - **No self-serve account deletion.** Signing out deletes the session cookie and clears the on-device snapshot and saved files. Server rows (`attendance_cache`, `file_cache`) and shared `alerts` rows are removed manually with SQL by the operator.
 - **Android backup is allowed.** The manifest sets `android:allowBackup="true"`, so app data saved on the phone can be included in the device's Android backup if the student has backup enabled. The vault cookie itself is HttpOnly and encrypted.
 - **No server push subscription yet.** `/api/push/key` exposes `VAPID_PUBLIC_KEY` when set and the service worker has a `push` handler, but the client does not register a Web Push subscription. Current alerts are in-app, plus Android system notifications and alarms.
-- **Third parties:** the live site is served from the Freebuff preview domain; Moodle is `lms.sitpune.edu.in`; Postgres can be Neon. Nothing else receives student data from the app.
+- **Third parties:** the main site is served from Vercel; the Cloudflare deployment serves the same app for the fully working backend; Moodle is `lms.sitpune.edu.in`; Postgres can be Neon. Nothing else receives student data from the app.
 - **Not affiliated:** SIT Zine is an independent student project and is not affiliated with or endorsed by SIT Pune. Use only your own Moodle account.
 
 ---
@@ -840,7 +848,7 @@ What the suite covers:
 ### Current improvements
 
 - Live verification with a real signed-in Moodle account and Aditya's actual AY 2026-27 workbook on a phone (no credentials were available in the build environment; the parser is tested against the attached sheet rows).
-- Vercel cutover with Neon migrations: prepared and documented in [VERCEL.md](VERCEL.md), not live yet.
+- Vercel cutover: the static site and APK are live at `sit-zine.vercel.app`. The API waits for the Vercel environment variables and the Neon migrations in [VERCEL.md](VERCEL.md), then a live check of Moodle login and sync.
 - GitHub Releases page with the real APK attached: no releases exist yet.
 
 ### Planned (not shipped)
@@ -930,7 +938,7 @@ The server has no `VAULT_KEY` (or it is shorter than 16 characters) and is using
 Every number in SIT Zine must be real. Sign in with your own Moodle account to see your semester.
 
 **What about the Vercel link?**
-Vercel + Neon is documented as a prepared deploy option in [VERCEL.md](VERCEL.md). It is not live; `sit-zine.vercel.app` returned `404 DEPLOYMENT_NOT_FOUND` when checked. Use the live Cloudflare URL above.
+The Vercel deployment is live for the site and APK. The API needs `MOODLE_BASE_URL`, `VAULT_KEY` and `DATABASE_URL` set in the Vercel project (see [VERCEL.md](VERCEL.md)); the Cloudflare deployment is the fully working backend meanwhile (see [Live Demo](#2-live-demo)).
 
 **Is there a GitHub release or an automated APK?**
 Not yet. The repository has no releases, and CI only runs typecheck, tests and build. The verified APK is at the live download URL and is committed in `public/downloads/`.
@@ -945,7 +953,7 @@ Not yet. The repository has no releases, and CI only runs typecheck, tests and b
 - **Credit:** Made By Aditya Singh
 - **Licence:** [MIT License](LICENSE) — Copyright (c) 2026 Aditya Singh
 - **Repository:** <https://github.com/adityasingh221204-wq/moodle_intelligence>
-- **Live site:** <https://moodle-tracker-y6bl0m-preview.freebuff.site>
+- **Live site:** <https://sit-zine.vercel.app>
 - **Builds on:** React, Vite, TypeScript, Tailwind CSS, Hono, Cloudflare Workers, Cheerio, Postgres (Neon), Capacitor, SheetJS, Vitest and Shields.io badges.
 - **Disclaimer:** SIT Zine is an independent student project and is not affiliated with SIT Pune.
 
@@ -962,7 +970,7 @@ Not yet. The repository has no releases, and CI only runs typecheck, tests and b
 </p>
 
 <p align="center">
-  <a href="https://moodle-tracker-y6bl0m-preview.freebuff.site">Live app</a> ·
+  <a href="https://sit-zine.vercel.app">Live app</a> ·
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence">Repository</a> ·
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence/releases">Releases</a> ·
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence/issues">Issues</a>
