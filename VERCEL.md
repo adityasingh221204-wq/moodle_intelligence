@@ -7,14 +7,19 @@ project, with a free Neon Postgres database for alerts. No feature is removed:
 from `api/index.ts` through the exact same Hono app the Cloudflare Worker uses
 (`src/worker/index.ts`). There is no second copy of any route.
 
+The build bundles `api/index.ts` and everything it imports into one
+self-contained file with esbuild (`scripts/vercel-output.mjs`). Vercel deploys
+that bundle as a Node 22 function, so Node never has to resolve
+`../src/worker/index` at runtime.
+
 **The Cloudflare deploy and the APK links stay as they are.** Do not delete
 them until you have tested the Vercel URL.
 
 ```
 Browser / Android WebView
    │
-   ├── /, /app, /m, /downloads/*.apk, /version.json  →  Vercel static files (dist/client)
-   └── /api/*                                         →  api/index.ts (Node.js function)
+   ├── /, /app, /m, /downloads/*.apk, /version.json  →  Vercel static files (.vercel/output/static)
+   └── /api/*                                         →  api/index.ts bundled to one Node.js function
                                                               │
                                                               ├── Moodle (lms.sitpune.edu.in)
                                                               └── Neon Postgres (alerts)
@@ -131,9 +136,11 @@ paste the whole contents of `db/migrations/001_alerts.sql`, then `002_attendance
    - **Root Directory**: `./` (leave as is).
    - **Build and Output Settings** → open it and set:
      - **Build Command**: `npm run build:vercel`
-     - **Output Directory**: `dist/client`
+     - **Output Directory**: leave empty or default. The build writes
+       `.vercel/output` (Build Output API), which Vercel deploys directly; this
+       field is not used.
      - **Install Command**: `npm ci`
-   - `vercel.json` also sets these values, so they stay correct for later
+   - `vercel.json` sets the build command and install command for later
      automatic deploys.
 5. Open **Environment Variables** and add the four rows from the table above:
    `MOODLE_BASE_URL`, `VAULT_KEY`, `VAPID_PUBLIC_KEY`, `DATABASE_URL`. Leave
@@ -142,7 +149,10 @@ paste the whole contents of `db/migrations/001_alerts.sql`, then `002_attendance
    `vite build --config vite.vercel.config.ts` (plain React + Vite, no
    Cloudflare plugin), then `scripts/postbuild.mjs` copies the public assets and
    both APK files into `dist/client` and writes `dist/client/version.json`.
-   Vercel compiles `api/index.ts` as a Node.js function with 60 s max duration.
+   Then `scripts/vercel-output.mjs` bundles `api/index.ts` with esbuild into
+   `.vercel/output/functions/api/index.func/index.mjs` and copies the site to
+   `.vercel/output/static`. Vercel deploys that tree: one Node 22 function with
+   a 60 s max duration plus the static files.
 7. Wait for the confetti / **Ready** screen. Click **Visit** or open the URL
    shown, for example `https://sit-zine.vercel.app`.
 
@@ -314,7 +324,9 @@ Check current numbers any time at
 
 | Symptom | Fix |
 | --- | --- |
-| Vercel build says `vite.vercel.config.ts` or `npm run build:vercel` not found | Make sure you imported `adityasingh221204-wq/moodle_intelligence` on `main` and the Build Command is `npm run build:vercel`, Output Directory `dist/client`, Framework Preset **Other**. |
+| Vercel build says `vite.vercel.config.ts` or `npm run build:vercel` not found | Make sure you imported `adityasingh221204-wq/moodle_intelligence` on `main` and the Build Command is `npm run build:vercel`, Framework Preset **Other**. |
+| Function log says `ERR_MODULE_NOT_FOUND: Cannot find module '/var/task/src/worker/index'` | The deployment used the old uncompiled `api/index.ts` entry. Make sure `scripts/vercel-output.mjs` and the `build:vercel` script are on `main`, then **Redeploy**. The function must be the bundled `index.mjs`. |
+| Vercel build says the output directory is missing | Clear the **Output Directory** field in Project Settings → Build and Deployment. The build writes `.vercel/output` and Vercel reads that instead. |
 | `/api/health` works, `/api/alerts` returns 503 | `DATABASE_URL` is wrong or missing on Vercel, or Part 2 was not run. Check the Neon pooled string includes the password and `sslmode=require`. |
 | `/api/files/fetch` returns 502 | The file may be too large (30 MB limit) or Moodle did not send it. If it works once and not after a restart, the `file_cache` table is missing: run `npm run db:migrate` or paste `db/migrations/003_files.sql` in the Neon SQL Editor. |
 | `/api/alerts` returns 502 | The table is missing. Run `npm run db:migrate` against the same Neon database, or run `db/migrations/001_alerts.sql` in the Neon SQL Editor. |

@@ -3,16 +3,17 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import apiHandler from '../api/index'
+import { FUNCTION_CONFIG, ROUTES } from '../scripts/vercel-output.mjs'
 import { clientOptions, needsSsl } from '../src/worker/db'
 
 const BASE = 'https://sit-zine.vercel.app'
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
-  return apiHandler(new Request(`${BASE}${path}`, init))
+  return apiHandler.fetch(new Request(`${BASE}${path}`, init))
 }
 
 describe('Vercel API entry', () => {
-  it('serves /api/health through hono/vercel handle()', async () => {
+  it('serves /api/health through the fetch Web Standard handler', async () => {
     const res = await call('/api/health')
     expect(res.status).toBe(200)
     const body = (await res.json()) as { ok: boolean; at: string }
@@ -90,24 +91,47 @@ describe('Vercel API entry', () => {
 
 describe('Vercel deploy config', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')) as {
+    framework: null
     buildCommand: string
-    outputDirectory: string
-    functions: Record<string, { maxDuration: number }>
-    rewrites: { source: string; destination: string }[]
+    installCommand: string
+    outputDirectory?: string
   }
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
     scripts: Record<string, string>
   }
+  type Route = { src?: string; dest?: string; handle?: string; continue?: boolean; headers?: Record<string, string> }
+  const routes = ROUTES as Route[]
 
-  it('builds the static site without the Cloudflare plugin and routes /api/* to api/index.ts', () => {
+  it('builds the static site without the Cloudflare plugin and bundles the API function', () => {
+    expect(config.framework).toBeNull()
     expect(config.buildCommand).toBe('npm run build:vercel')
-    expect(config.outputDirectory).toBe('dist/client')
-    expect(config.functions['api/index.ts'].maxDuration).toBe(60)
-    expect(config.rewrites).toContainEqual({ source: '/api/(.*)', destination: '/api/index' })
-    expect(config.rewrites.some((rule) => rule.destination === '/index.html')).toBe(true)
+    expect(config.installCommand).toBe('npm ci')
+    // The build writes .vercel/output (Build Output API), so no outputDirectory.
+    expect(config.outputDirectory).toBeUndefined()
     expect(pkg.scripts['build:vercel']).toContain('vite.vercel.config.ts')
+    expect(pkg.scripts['build:vercel']).toContain('scripts/vercel-output.mjs')
     const vercelConfig = readFileSync(new URL('../vite.vercel.config.ts', import.meta.url), 'utf8')
     expect(vercelConfig).not.toContain('@cloudflare/vite-plugin')
+  })
+
+  it('routes /api/* to one bundled Node 22 function with a 60 s limit', () => {
+    expect(routes).toContainEqual({ src: '/api/(.*)', dest: '/api/index' })
+    expect(routes).toContainEqual({ handle: 'filesystem' })
+    expect(FUNCTION_CONFIG).toMatchObject({
+      runtime: 'nodejs22.x',
+      handler: 'index.mjs',
+      launcherType: 'Nodejs',
+      maxDuration: 60,
+    })
+  })
+
+  it('keeps the version and service worker headers', () => {
+    expect(routes).toContainEqual({
+      src: '/version.json',
+      headers: { 'cache-control': 'no-store' },
+      continue: true,
+    })
+    expect(routes).toContainEqual({ src: '/sw.js', headers: { 'cache-control': 'no-cache' }, continue: true })
   })
 
   it('ships both APK links as static files', () => {
@@ -116,10 +140,10 @@ describe('Vercel deploy config', () => {
       expect(apk.byteLength).toBeGreaterThan(1_000_000)
     }
     // The SPA fallback must not swallow downloads, assets, version.json or API paths.
-    const fallback = config.rewrites.find((rule) => rule.destination === '/index.html')
-    expect(fallback?.source).toContain('api/')
-    expect(fallback?.source).toContain('downloads/')
-    expect(fallback?.source).toContain('\\..*')
+    const fallback = routes.find((rule) => rule.dest === '/index.html')
+    expect(fallback?.src).toContain('api/')
+    expect(fallback?.src).toContain('downloads/')
+    expect(fallback?.src).toContain('\\..*')
   })
 
   it('enables TLS for Neon and sslmode=require, and not for local Postgres', () => {

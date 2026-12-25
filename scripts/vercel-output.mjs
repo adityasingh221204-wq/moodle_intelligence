@@ -1,0 +1,88 @@
+/* Made By Aditya Singh */
+/*
+  Finish the Vercel build with the Build Output API (v3).
+
+  Vercel's own Node builder compiles api/index.ts file by file and does not
+  follow the TypeScript import ../src/worker/index, so the function failed at
+  runtime with ERR_MODULE_NOT_FOUND. This script bundles api/index.ts with
+  esbuild (shipped with Vite) into ONE self-contained function file, then writes
+  the output tree Vercel deploys:
+
+    .vercel/output/config.json                        routes + headers
+    .vercel/output/static/                            the dist/client site
+    .vercel/output/functions/api/index.func/
+      index.mjs                                       the bundled Hono app
+      .vc-config.json                                 Node 22, 60 s limit
+
+  Cloudflare and the normal `npm run build` are not changed.
+*/
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+
+export const MAX_DURATION = 60
+
+export const ROUTES = [
+  // Headers first, without stopping routing.
+  { src: '/version.json', headers: { 'cache-control': 'no-store' }, continue: true },
+  { src: '/sw.js', headers: { 'cache-control': 'no-cache' }, continue: true },
+  // Every /api/* request goes to the one bundled Hono function.
+  { src: '/api/(.*)', dest: '/api/index' },
+  // Static files from .vercel/output/static (pages, assets, APKs).
+  { handle: 'filesystem' },
+  // App routes fall back to the single-page app.
+  { src: '/((?!api/|downloads/|assets/|.*\\..*).*)', dest: '/index.html' },
+]
+
+export const FUNCTION_CONFIG = {
+  runtime: 'nodejs22.x',
+  handler: 'index.mjs',
+  launcherType: 'Nodejs',
+  shouldAddHelpers: true,
+  supportsResponseStreaming: true,
+  maxDuration: MAX_DURATION,
+}
+
+async function main() {
+  const out = join(root, '.vercel', 'output')
+  const staticSrc = join(root, 'dist', 'client')
+  const funcDir = join(out, 'functions', 'api', 'index.func')
+
+  if (!existsSync(join(staticSrc, 'index.html'))) {
+    console.error('vercel-output: dist/client/index.html is missing. Run the Vite build first.')
+    process.exit(1)
+  }
+
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(join(out, 'static'), { recursive: true })
+  mkdirSync(funcDir, { recursive: true })
+
+  cpSync(staticSrc, join(out, 'static'), { recursive: true })
+
+  await build({
+    entryPoints: [join(root, 'api', 'index.ts')],
+    outfile: join(funcDir, 'index.mjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    // pg-native is an optional native add-on that pg only tries when asked for.
+    external: ['pg-native'],
+    banner: {
+      js: "import { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);",
+    },
+    logLevel: 'warning',
+  })
+
+  writeFileSync(join(funcDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
+  writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
+
+  console.log('vercel-output: .vercel/output ready (bundled api function + static site)')
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await main()
+}
