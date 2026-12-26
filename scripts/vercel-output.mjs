@@ -45,7 +45,7 @@ export const FUNCTION_CONFIG = {
   runtime: 'nodejs22.x',
   handler: 'index.mjs',
   launcherType: 'Nodejs',
-  shouldAddHelpers: true,
+  shouldAddHelpers: false,
   supportsResponseStreaming: true,
   maxDuration: MAX_DURATION,
 }
@@ -126,7 +126,7 @@ async function main() {
 }
 `,
   )
-  writeFileSync(join(diagDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
+  writeFileSync(join(diagDir, '.vc-config.json'), JSON.stringify({ ...FUNCTION_CONFIG, shouldAddHelpers: true }, null, 2) + '\n')
   writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
 
   console.log('vercel-output: .vercel/output ready (bundled api function + static site)')
