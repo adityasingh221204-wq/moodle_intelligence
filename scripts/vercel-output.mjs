@@ -102,7 +102,8 @@ async function main() {
   cpSync(join(funcDir, 'index.mjs'), join(diagDir, 'bundle.mjs'))
   writeFileSync(
     join(diagDir, 'index.mjs'),
-    `export default async function handler(req, res) {
+    `import { Readable } from 'node:stream'
+export default async function handler(req, res) {
   const out = {}
   try {
     const m = await import('./bundle.mjs')
@@ -114,6 +115,31 @@ async function main() {
       out.body = await r.text()
     } catch (e) {
       out.fetchError = String((e && e.stack) || e)
+    }
+    try {
+      const fakeReq = new Readable({ read() {} })
+      fakeReq.method = 'GET'
+      fakeReq.url = '/api/health'
+      fakeReq.headers = { host: 'diag.local' }
+      const fakeRes = {
+        statusCode: 0,
+        headersSent: false,
+        headers: {},
+        setHeader(k, v) { this.headers[k] = v },
+        getHeader(k) { return this.headers[k] },
+        end(b) { this.body = b ? String(b).slice(0, 300) : '' },
+        on() {},
+        once() {},
+        removeListener() {},
+        emit() {},
+      }
+      await m.default(fakeReq, fakeRes)
+      out.direct = true
+      out.directStatus = fakeRes.statusCode
+      out.directBody = fakeRes.body
+      out.directHeaders = fakeRes.headers
+    } catch (e) {
+      out.directError = String((e && e.stack) || e)
     }
   } catch (e) {
     out.loadError = String((e && e.stack) || e)
