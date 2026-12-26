@@ -18,6 +18,10 @@
   FUNCTION_INVOCATION_FAILED. The small bridge below turns the Node request
   into a Web Request, runs the shared Hono app, and writes the Response back.
 
+  The default export must be the ONLY export. Vercel's Node bootstrap reads
+  extra named exports (such as a Hono `app` or a `config` object) as handler
+  hints and fails the whole function with FUNCTION_INVOCATION_FAILED.
+
   Sync can scrape Moodle for up to 22 seconds, so ask for the full 60 second
   Hobby limit. Vercel passes secrets as process.env; the shared app reads them
   in its env middleware.
@@ -26,12 +30,6 @@ import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import app from '../src/worker/index'
-
-export { app }
-
-export const config = {
-  maxDuration: 60,
-}
 
 const NO_BODY = new Set(['GET', 'HEAD'])
 

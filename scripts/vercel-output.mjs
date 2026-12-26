@@ -1,6 +1,26 @@
 /* Made By Aditya Singh */
 /*
   Finish the Vercel build with the Build Output API (v3).
+
+  Vercel's own Node builder compiles api/index.ts file by file and does not
+  follow the TypeScript import ../src/worker/index, so the function failed at
+  runtime with ERR_MODULE_NOT_FOUND. This script bundles api/index.ts with
+  esbuild (shipped with Vite) into ONE self-contained function file, then writes
+  the output tree Vercel deploys:
+
+    .vercel/output/config.json                        routes + headers
+    .vercel/output/static/                            the dist/client site
+    .vercel/output/functions/api/index.func/
+      index.mjs                                       the bundled Hono app
+      .vc-config.json                                 Node 22, 60 s limit
+
+  The bundled file must export ONLY its default Node (request, response)
+  handler. Vercel's Node bootstrap reads extra named exports (such as a Hono
+  `app` or a `config` object) as handler hints and fails the function with
+  FUNCTION_INVOCATION_FAILED. `shouldAddHelpers` stays false so Vercel passes
+  the raw Node request and response straight to the handler.
+
+  Cloudflare and the normal `npm run build` are not changed.
 */
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,12 +35,6 @@ export const ROUTES = [
   // Headers first, without stopping routing.
   { src: '/version.json', headers: { 'cache-control': 'no-store' }, continue: true },
   { src: '/sw.js', headers: { 'cache-control': 'no-cache' }, continue: true },
-  // Temporary probes.
-  { src: '/api/ping', dest: '/api/ping' },
-  { src: '/api/ping2', dest: '/api/ping2' },
-  { src: '/api/diag', dest: '/api/diag' },
-  { src: '/api/proxy', dest: '/api/proxy' },
-  { src: '/api/proxy2', dest: '/api/proxy2' },
   // Every /api/* request goes to the one bundled Hono function.
   { src: '/api/(.*)', dest: '/api/index' },
   // Static files from .vercel/output/static (pages, assets, APKs).
@@ -61,6 +75,7 @@ async function main() {
     platform: 'node',
     format: 'esm',
     target: 'node22',
+    // pg-native is an optional native add-on that pg only tries when asked for.
     external: ['pg-native'],
     banner: {
       js: "import { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);",
@@ -69,35 +84,6 @@ async function main() {
   })
 
   writeFileSync(join(funcDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
-
-  // Temporary probes (remove after checking the runtime).
-  const pingBody =
-    "export default function handler(req, res) { res.statusCode = 200; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ok: true, node: process.version, url: req.url })) }\n"
-  for (const [name, helpers] of [['ping', true], ['ping2', false]]) {
-    const dir = join(out, 'functions', 'api', `${name}.func`)
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'index.mjs'), pingBody)
-    writeFileSync(
-      join(dir, '.vc-config.json'),
-      JSON.stringify({ ...FUNCTION_CONFIG, shouldAddHelpers: helpers }, null, 2) + '\n',
-    )
-  }
-
-  // Proxy probes: Vercel calls the bundled handler directly.
-  for (const [name, body] of [
-    ['proxy', "export { default } from './bundle.mjs'\n"],
-    [
-      'proxy2',
-      "import m from './bundle.mjs'\nexport const app = m.app\nexport const config = { maxDuration: 60 }\nexport default m.default\n",
-    ],
-  ]) {
-    const dir = join(out, 'functions', 'api', `${name}.func`)
-    mkdirSync(dir, { recursive: true })
-    cpSync(join(funcDir, 'index.mjs'), join(dir, 'bundle.mjs'))
-    writeFileSync(join(dir, 'index.mjs'), body)
-    writeFileSync(join(dir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
-  }
-
   writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
 
   console.log('vercel-output: .vercel/output ready (bundled api function + static site)')
