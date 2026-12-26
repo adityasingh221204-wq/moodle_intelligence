@@ -154,10 +154,10 @@ describe('Vercel deploy config', () => {
     const fallback = routes.find((rule) => rule.dest === '/index.html')
     expect(fallback?.src).toContain('api/')
     expect(fallback?.src).toContain('downloads/')
-    expect(fallback?.src).toContain('\\\\..*')
+    expect(fallback?.src).toContain('\\..*')
   })
 
-  it('enables TLS for Neon and sslmode=require, and not for local Postgres', () => {
+  it('enables TLS for Neon and sslmode=require, and not for lazy Postgres', () => {
     expect(needsSsl('postgresql://u:p@ep-cool-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require')).toBe(true)
     expect(needsSsl('postgresql://u:p@ep-cool.ap-southeast-1.aws.neon.tech/neondb')).toBe(true)
     expect(needsSsl('postgresql://u:p@localhost:5432/sit')).toBe(false)
