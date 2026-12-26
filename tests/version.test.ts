@@ -19,21 +19,21 @@ describe('version.json payload', () => {
   it('defaults to production and a valid ISO date', () => {
     const payload = versionPayload('build-1')
     expect(payload.environment).toBe('production')
-    expect(payload.version).toBe('2.7.0')
+    expect(payload.version).toBe('2.7.1')
     expect(Number.isNaN(Date.parse(payload.date))).toBe(false)
   })
 
-  it('matches the 2.7 app and Android version', () => {
-    expect(APP_VERSION).toBe('2.7.0')
-    expect(APP_VERSION_LABEL).toBe('v2.7')
-    expect(APP_VERSION_CODE).toBe(11)
+  it('matches the 2.7.1 app and Android version', () => {
+    expect(APP_VERSION).toBe('2.7.1')
+    expect(APP_VERSION_LABEL).toBe('v2.7.1')
+    expect(APP_VERSION_CODE).toBe(12)
   })
 })
 
 describe('changelog (the path)', () => {
-  it('lists v1.0 through v2.7 in order', () => {
-    expect(CHANGELOG.map((item) => item.label)).toEqual(['v1.0', 'v1.1', 'v1.2', 'v2.0', 'v2.1', 'v2.2', 'v2.3', 'v2.4', 'v2.5', 'v2.6', 'v2.7'])
-    expect(CHANGELOG.map((item) => item.version)).toEqual(['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.6.0', '2.7.0'])
+  it('lists v1.0 through v2.7.1 in order', () => {
+    expect(CHANGELOG.map((item) => item.label)).toEqual(['v1.0', 'v1.1', 'v1.2', 'v2.0', 'v2.1', 'v2.2', 'v2.3', 'v2.4', 'v2.5', 'v2.6', 'v2.7', 'v2.7.1'])
+    expect(CHANGELOG.map((item) => item.version)).toEqual(['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.6.0', '2.7.0', '2.7.1'])
   })
 
   it('ends on the current app version and gives every stop one real line', () => {

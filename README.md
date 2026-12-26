@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/adityasingh221204-wq/moodle_intelligence"><img src="https://img.shields.io/badge/version-2.7.0-E03131?style=for-the-badge&labelColor=0A0A0A" alt="Version 2.7.0" /></a>
+  <a href="https://github.com/adityasingh221204-wq/moodle_intelligence"><img src="https://img.shields.io/badge/version-2.7.1-E03131?style=for-the-badge&labelColor=0A0A0A" alt="Version 2.7.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F2EFE8?style=for-the-badge&labelColor=0A0A0A" alt="MIT licence" /></a>
   <a href="https://github.com/adityasingh221204-wq/moodle_intelligence/actions/workflows/ci.yml"><img src="https://github.com/adityasingh221204-wq/moodle_intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
 </p>
@@ -37,7 +37,7 @@
 
 <p align="center">
   <sub><b>Created and maintained by Aditya Singh</b> · Made By Aditya Singh · MIT Licence<br/>
-  <a href="https://github.com/adityasingh221204-wq/moodle_intelligence">adityasingh221204-wq/moodle_intelligence</a> · branch <code>main</code> · version 2.7.0 (versionCode 11)</sub>
+  <a href="https://github.com/adityasingh221204-wq/moodle_intelligence">adityasingh221204-wq/moodle_intelligence</a> · branch <code>main</code> · version 2.7.1 (versionCode 12)</sub>
 </p>
 
 <p align="center">
@@ -78,8 +78,9 @@ There is **no sample data**. Every course, percentage, deadline, notice and file
 | **Calendar + Notices** | A month view, Moodle events, a read-only iCal subscription and the announcement feed. |
 | **Android + Alerts** | A Capacitor shell with offline files, class reminders 15 minutes before class, deadline reminders and the in-app alert inbox. |
 
-**What is new in 2.7.0 — universal timetable reader**
+**What is new in 2.7.1 — Vercel APK and universal timetable reader**
 
+- The Android APK now opens `https://sit-zine.vercel.app` directly. Sign-in, sync, files and alerts use the same Vercel domain. Version 2.7.1, versionCode 12.
 - Reads the new **AY 2026-27 Even Semester AIML master workbook** and any sheet the student picks: SY-A, SY-B, SY-C, TY-A, TY-B, TY-C and per-teacher sheets alike.
 - One class per entry. A day cell with several `SUBJECT | FACULTY | ROOM` or `SUBJECT | FACULTY | BATCH | ROOM` lines gives one class per line, with its own subject, teacher, room and batch. A line break inside a cell is a real class split.
 - Subject codes resolve to full names from the sheet's own Subject table (`CV` → Computer Vision, `RL` → Reinforcement Learning, `FSD-2` → Full Stack Development-2). Faculty codes resolve to full names, including slash pairs such as `RAS/KVK`. Unknown codes stay as printed.
@@ -88,7 +89,7 @@ There is **no sample data**. Every course, percentage, deadline, notice and file
 - The sheet picker lists **every sheet** in the workbook. It defaults to a class timetable grid. Per-teacher sheets are read best-effort (subject code, room, batch or division tokens; `#REF!` skipped) with a clear note if no class can be read.
 - The old odd-semester 3-row day-block grid, open elective text and all earlier tests are unchanged.
 
-Version **2.7.0**, versionCode **11**. SIT Zine is an independent student project and is **not affiliated with SIT Pune**.
+Version **2.7.1**, versionCode **12**. SIT Zine is an independent student project and is **not affiliated with SIT Pune**.
 
 ---
 
@@ -103,12 +104,12 @@ Version **2.7.0**, versionCode **11**. SIT Zine is an independent student projec
 | Check | Result |
 | --- | --- |
 | Site | HTTP 200 |
-| `/version.json` | `version: "2.7.0"`, environment `production` (the build id changes on each deploy) |
+| `/version.json` | `version: "2.7.1"`, environment `production` (the build id changes on each deploy) |
 | `/app`, `/m` | HTTP 200 |
-| APK | `/downloads/sit-zine.apk` — HTTP 200, 5,375,266 bytes, SHA-256 `eacd94474489cff589f9d32e3524cf1c46d3cd9ae791f9e37df19701b922c488` |
+| APK | `/downloads/sit-zine.apk` — HTTP 200, 5,377,986 bytes, SHA-256 `73f807ebdf7261e6a9f2176637c2af624303672d7271f6fa7a3e1e45a39da1d7` |
 | Phone layouts | `/m?tab=timetable`, `/m?tab=work`, `/m?tab=calendar`, `/m?tab=more`, `/m?tab=planner` |
 | Desktop layouts | `/app?tab=tools`, `/app?tab=work`, `/app?tab=calendar`, `/app?tab=planner` |
-| API on this URL | Node 22 function bundled from `api/index.ts` by `npm run build:vercel`. Needs `MOODLE_BASE_URL`, `VAULT_KEY` and `DATABASE_URL` set on the Vercel project. |
+| API on this URL | Live: one Node 22 function bundled from `api/index.ts` by `npm run build:vercel`. `/api/health` and `/api/session` return 200; `/api/sync` returns 401 without a session. |
 
 There is **no demo account and no sample data**: sign in with your own SIT Pune Moodle username and password to see your real semester. Signed out, the app shows its honest empty state; the phone tabs (Timetable, Bunk Planner, Calendar, Work, More) are still browsable, and the timetable reader works on any workbook you upload on your own device.
 
@@ -116,7 +117,7 @@ There is **no demo account and no sample data**: sign in with your own SIT Pune 
   <a href="https://sit-zine.vercel.app/app"><img src="docs/screenshots/app-signed-out.jpg" alt="SIT Zine desktop app signed out: your deck is empty until you connect" width="100%" /></a>
 </p>
 
-> **Backend status:** The Vercel deployment is live for the site, the APK and the API. The API needs the server environment variables (`MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL`) on the Vercel project. The Cloudflare deployment at <https://moodle-tracker-y6bl0m-preview.freebuff.site> runs the same API from the same Hono app.
+> **Backend status:** The Vercel deployment is live for the site, the APK and the API. `/api/health` and `/api/session` answer 200, and `/api/sync` answers 401 without a session. The Cloudflare deployment at <https://moodle-tracker-y6bl0m-preview.freebuff.site> runs the same API from the same Hono app.
 
 ---
 
@@ -154,10 +155,10 @@ There is **no demo account and no sample data**: sign in with your own SIT Pune 
 | --- | --- |
 | Download | <https://sit-zine.vercel.app/downloads/sit-zine.apk> |
 | Mirror in the repo | <https://github.com/adityasingh221204-wq/moodle_intelligence/raw/main/public/downloads/sit-zine.apk> (same file) |
-| Version | **2.7.0**, versionCode **11** |
+| Version | **2.7.1**, versionCode **12** |
 | Package id | `in.edu.sit.intelligence` (unchanged since v1, so the new APK installs over older versions) |
-| File size | 5,375,266 bytes (≈ 5.1 MB) |
-| SHA-256 | `eacd94474489cff589f9d32e3524cf1c46d3cd9ae791f9e37df19701b922c488` |
+| File size | 5,377,986 bytes (≈ 5.1 MB) |
+| SHA-256 | `73f807ebdf7261e6a9f2176637c2af624303672d7271f6fa7a3e1e45a39da1d7` |
 | Android version | **Android 6.0+** (minSdk 23). targetSdk and compileSdk are 35 (Android 15). |
 | Legacy path | `/downloads/sit-intelligence.apk` serves the same file for old links. |
 | GitHub Releases | The repository has **no releases yet**. The APK lives at the verified URL above. See the [Releases page](https://github.com/adityasingh221204-wq/moodle_intelligence/releases). |
@@ -170,8 +171,9 @@ There is **no demo account and no sample data**: sign in with your own SIT Pune 
 4. On first use, allow notifications so the 15-minute class reminders can fire. On Android 12+ also turn on **Alarms & reminders** for SIT Zine when the app asks (needed for exact reminder times).
 
 <details>
-<summary><b>Changelog (v1.0.0 → v2.7.0)</b> — source of truth: <code>src/lib/version.ts</code></summary>
+<summary><b>Changelog (v1.0.0 → v2.7.1)</b> — source of truth: <code>src/lib/version.ts</code></summary>
 
+- **2.7.1 — Vercel native app.** Android APK opens `sit-zine.vercel.app`; the API runs on the same Vercel domain.
 - **2.7.0 — Universal timetable reader.** Reads every Even Semester class sheet, splits multi-class slots, merges labs and resolves subject names.
 - **2.6.0 — Real course files, Work and More.** Real Moodle files saved offline in Work with syllabus and deadlines, three-card More tab and fixed Sync.
 - **2.5.0 — Real Moodle attendance.** Read-only attendance scraped from Moodle, saved on the server, with missed days, 75/80 recovery and refreshed PDFs.
@@ -432,7 +434,7 @@ flowchart TB
 ### Backend — Hono on a Cloudflare Worker
 
 - **Hono 4.13** app in [`src/worker/index.ts`](src/worker/index.ts), built by `@cloudflare/vite-plugin` and Wrangler 4. The deployed entrypoint and static assets are described in [`deploy.json`](deploy.json).
-- The same Hono app runs on Vercel through [`api/index.ts`](api/index.ts). `npm run build:vercel` bundles it with esbuild into one self-contained Node 22 function (`scripts/vercel-output.mjs`, 60 s max duration). There is no second copy of any route.
+- The same Hono app runs on Vercel through [`api/index.ts`](api/index.ts). `npm run build:vercel` bundles it with esbuild into `bundle.mjs` and writes a small `index.mjs` handler inside `.vercel/output/functions/api/hono.func` (`scripts/vercel-output.mjs`, 60 s max duration). There is no second copy of any route.
 - Every API failure answers JSON, not a gateway page. The client turns it into a calm message and keeps the saved snapshot.
 - Request body limit is 24 KB on `/api/*`. Non-GET/HEAD/OPTIONS calls from another origin get `403`.
 
@@ -490,7 +492,7 @@ TLS is enabled automatically for `*.neon.tech` hosts and `sslmode=require` URLs.
 
 ### Android shell and notifications
 
-- **Capacitor 7** (`android/`, config in [`capacitor.config.ts`](capacitor.config.ts)) loads the live phone app from `SIT_APP_URL` in a WebView; the committed default points at the Cloudflare deployment's `/m`. `allowNavigation: []` stops foreign pages from loading in the WebView; every other host opens in the system browser.
+- **Capacitor 7** (`android/`, config in [`capacitor.config.ts`](capacitor.config.ts)) loads the live phone app from `SIT_APP_URL` in a WebView; the committed default points at `https://sit-zine.vercel.app/m`. `allowNavigation: []` stops foreign pages from loading in the WebView; every other host opens in the system browser.
 - Plugins: `@capacitor/filesystem` (private app storage), `@capacitor/share` (open-with / share sheet), `@capacitor/browser`, `@capacitor/local-notifications` (fallback reminder schedule).
 - Native alert bridge in `MainActivity` (`window.AndroidAlerts`): asks for notification permission, schedules weekly class reminders with `AlarmManager`, shows alerts, and handles exact-alarm settings. `ClassReminderReceiver` and `BootReceiver` rebook reminders at class time and after a reboot. The app schedules reminders for the first time and again whenever timetable, batch or permission changes.
 - Permissions in the manifest: `INTERNET`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`.
@@ -498,8 +500,8 @@ TLS is enabled automatically for `*.neon.tech` hosts and `sslmode=require` URLs.
 
 ### Deployment and release flow
 
-- **Live now:** Vercel serves the static site, APK and API at `sit-zine.vercel.app`. The API routes need `MOODLE_BASE_URL`, `VAULT_KEY` and `DATABASE_URL` set on the Vercel project. The Cloudflare Workers deployment at the URL in the [Live Demo](#2-live-demo) backend note runs the same API.
-- **Builds:** `npm run build` produces the Worker bundle (`dist/sip_attendance_suite/index.js`), `dist/client` and `dist/client/version.json`; `deploy.json` sets the Worker entrypoint, assets directory and SPA fallback. `npm run build:vercel` produces `dist/client`, then `scripts/vercel-output.mjs` writes the Vercel Build Output API tree (`.vercel/output/static` and one esbuild-bundled function at `.vercel/output/functions/api/index.func`); [`vercel.json`](vercel.json) sets the build, and [`VERCEL.md`](VERCEL.md) covers Neon and the environment variables.
+- **Live now:** Vercel serves the static site, APK and API at `sit-zine.vercel.app`. `/api/health` and `/api/session` answer 200. The Cloudflare Workers deployment at the URL in the [Live Demo](#2-live-demo) backend note runs the same API.
+- **Builds:** `npm run build` produces the Worker bundle (`dist/sip_attendance_suite/index.js`), `dist/client` and `dist/client/version.json`; `deploy.json` sets the Worker entrypoint, assets directory and SPA fallback. `npm run build:vercel` produces `dist/client`, then `scripts/vercel-output.mjs` writes the Vercel Build Output API tree (`.vercel/output/static` and one esbuild-bundled function at `.vercel/output/functions/api/hono.func`); [`vercel.json`](vercel.json) sets the build, and [`VERCEL.md`](VERCEL.md) covers Neon and the environment variables.
 - **CI:** `.github/workflows/ci.yml` runs on Node 22 for pushes and pull requests to `main`: `npm ci`, typecheck, tests, build.
 - **APK:** built manually, then committed to `public/downloads/sit-zine.apk` and `public/downloads/sit-intelligence.apk`. CI does not build or publish APKs, and there is no release workflow.
 - Every build embeds a build id from `__BUILD_ID__`; `/version.json` reports it (`version`, `build`, `date`, `environment`). Open pages poll it every 5 minutes and reload on a change.
@@ -539,8 +541,8 @@ src/worker/fileStore.ts          URL validation, memory + Postgres file cache
 src/worker/calendar.ts, ics.ts   iCal subscription fetch and parser
 api/index.ts                     Vercel Node function source (bundled by esbuild)
 db/migrations/                   001 alerts, 002 attendance, 003 files
-tests/                           192 Vitest tests in 15 files
-android/                         Capacitor 7 Android shell (SIT Zine 2.7.0 / code 11)
+tests/                           193 Vitest tests in 15 files
+android/                         Capacitor 7 Android shell (SIT Zine 2.7.1 / code 12)
 docs/screenshots/                README screenshots
 public/downloads/                sit-zine.apk and legacy sit-intelligence.apk
 ```
@@ -564,7 +566,7 @@ public/downloads/                sit-zine.apk and legacy sit-intelligence.apk
 | Database | Postgres via `pg` (Neon in the docs) | pg 8.23 |
 | Android shell | Capacitor Android, Filesystem, Share, Browser, Local Notifications | Capacitor 7.6; plugins 7.x |
 | Android SDK | Gradle, compileSdk 35, targetSdk 35, minSdk 23 | Android 6.0+ |
-| Tests | Vitest | 5.1, 192 tests in 15 files |
+| Tests | Vitest | 5.1, 193 tests in 15 files |
 | CI | GitHub Actions | Node 22 |
 
 ---
@@ -576,7 +578,7 @@ public/downloads/                sit-zine.apk and legacy sit-intelligence.apk
 - **Node.js 22** (the version used in CI; Node 24 also builds the project) and **npm**.
 - For a full local run with alerts and server attendance: a **Postgres** database (Neon free tier works; see [VERCEL.md](VERCEL.md)).
 - Optional, only for the APK: **JDK 17+** and the **Android SDK** (Android Studio), with `JAVA_HOME` and `ANDROID_HOME` set.
-- Optional, only for deploy: a Vercel account (static site and APK) and/or a Cloudflare account (fully working backend), with Postgres for the API; see [Deployment](#11-deployment) and [VERCEL.md](VERCEL.md).
+- Optional, only for deploy: a Vercel account (site, API and APK) and/or a Cloudflare account (same API), with Postgres for the API; see [Deployment](#11-deployment) and [VERCEL.md](VERCEL.md).
 
 ### Clone and install
 
@@ -608,7 +610,7 @@ This applies, in name order, [`db/migrations/001_alerts.sql`](db/migrations/001_
 ```bash
 npm run dev        # Vite dev server on 0.0.0.0:3000
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest: 192 tests in 15 files
+npm test           # Vitest: 193 tests in 15 files
 npm run build      # Cloudflare Worker build into dist/
 npm run build:vercel  # Vercel build into dist/client and .vercel/output
 ```
@@ -644,7 +646,7 @@ All names come from the code and the example files. Values below are **names and
 | `VAPID_PRIVATE_KEY` | Placeholder | Present in `.env.example` and `.dev.vars.example`, but **no current worker route reads it**. | `.env` only if you keep it |
 | `ENVIRONMENT` | Optional | Read as a Worker binding for labelling; `/version.json` uses `SIT_ENV` at build time with the same idea. | Worker var; Vercel env |
 | `SIT_ENV` | Optional, build time | Labels `/version.json` (`production` by default; `development` under Vite dev). | Shell env before `npm run build` / `build:vercel` |
-| `SIT_APP_URL` | Optional, build time | Domain a **new** Android build should open (`https://…`, no trailing slash). Defaults to the Cloudflare deployment URL in `capacitor.config.ts`. Existing APKs keep the URL they were built with. | Shell env before `npm run build` and `npm run android:sync` |
+| `SIT_APP_URL` | Optional, build time | Domain a **new** Android build should open (`https://…`, no trailing slash). Defaults to `https://sit-zine.vercel.app` in `capacitor.config.ts`. Existing APKs keep the URL they were built with. | Shell env before `npm run build` and `npm run android:sync` |
 
 Generate a vault key:
 
@@ -673,16 +675,16 @@ Notes:
 
 ### Live — Vercel (static site, APK and API)
 
-The site, APK and API are at <https://sit-zine.vercel.app>. `/version.json`, `/app`, `/m` and `/downloads/sit-zine.apk` answer. `npm run build:vercel` writes the Vercel Build Output API tree: static files in `.vercel/output/static` and one self-contained function in `.vercel/output/functions/api/index.func`, bundled from `api/index.ts` with esbuild. The API needs `MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL` and optional `VAPID_PUBLIC_KEY` in the Vercel project. [`VERCEL.md`](VERCEL.md) is the full step-by-step guide.
+The site, APK and API are at <https://sit-zine.vercel.app>. `/version.json`, `/app`, `/m` and `/downloads/sit-zine.apk` answer. `npm run build:vercel` writes the Vercel Build Output API tree: static files in `.vercel/output/static` and one self-contained function in `.vercel/output/functions/api/hono.func`, bundled from `api/index.ts` with esbuild. The API uses `MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL` and optional `VAPID_PUBLIC_KEY` from the Vercel project; `/api/health` and `/api/session` answer 200. [`VERCEL.md`](VERCEL.md) is the full step-by-step guide.
 
 1. Import the repo on Vercel (Framework Preset **Other**, Build Command `npm run build:vercel`, Install Command `npm ci`; also set in [`vercel.json`](vercel.json)). The build writes `.vercel/output`, so the Output Directory field is not used.
 2. In Project → Settings → Environment Variables, add `MOODLE_BASE_URL`, `VAULT_KEY`, `DATABASE_URL` and optional `VAPID_PUBLIC_KEY`. Leave all environments ticked.
 3. Run the three migrations against Neon: `npm run db:migrate` with `DATABASE_URL` in `.env`, or paste [`db/migrations/001_alerts.sql`](db/migrations/001_alerts.sql), [`002_attendance.sql`](db/migrations/002_attendance.sql) and [`003_files.sql`](db/migrations/003_files.sql) into the Neon SQL editor in order.
-4. Redeploy so the new variables take effect. Verify `/api/health` returns `{"ok":true}`, `/api/session` reports `"vault":"secret"`, and `/version.json` shows `"version":"2.7.0"`.
+4. Redeploy so the new variables take effect. Verify `/api/health` returns `{"ok":true}`, `/api/session` reports `"vault":"secret"`, and `/version.json` shows `"version":"2.7.1"`.
 
-`api/index.ts` serves every `/api/*` route through the same Hono app, with a 60-second function limit. `scripts/vercel-output.mjs` bundles it into one file, so the function has no imports outside itself and Node built-ins. To point a new APK at another domain, build with `SIT_APP_URL=https://your-domain` before `npm run android:sync`. The published APK was built with the defaults in `capacitor.config.ts`, so it still opens the Cloudflare deployment; build a new APK with `SIT_APP_URL=https://sit-zine.vercel.app` to move the app to Vercel.
+`api/index.ts` serves every `/api/*` route through the same Hono app, with a 60-second function limit. `scripts/vercel-output.mjs` bundles it into one file, so the function has no imports outside itself and Node built-ins. To point a new APK at another domain, build with `SIT_APP_URL=https://your-domain` before `npm run android:sync`. The published APK was built with `SIT_APP_URL=https://sit-zine.vercel.app`, so it opens the Vercel deployment; build with `SIT_APP_URL=https://your-domain` to move a new APK to another domain.
 
-### Cloudflare Workers — fully working backend meanwhile
+### Cloudflare Workers — same API, separate deploy
 
 The Cloudflare Workers deployment is still fully operational (`/api/health` and `/api/session` answer 200) and runs the same API. Its URL is in the backend status note in [Live Demo](#2-live-demo).
 
@@ -691,7 +693,7 @@ The Cloudflare Workers deployment is still fully operational (`/api/health` and 
 3. Deploy the build using the layout in [`deploy.json`](deploy.json): entrypoint `index.js` (ESM module at `./dist/sip_attendance_suite/index.js`), assets directory `./dist/client`, SPA fallback `true`.
 4. Verify:
    - `/api/health` returns `{"ok":true}`.
-   - `/version.json` shows `"version":"2.7.0"` and a new `build`.
+   - `/version.json` shows `"version":"2.7.1"` and a new `build`.
    - `/downloads/sit-zine.apk` returns the APK bytes, not `index.html`.
    - `/app` and `/m` return the app.
 
@@ -715,11 +717,11 @@ The Android app is a Capacitor 7 shell around the live phone site. It exists so 
 | --- | --- |
 | App name | SIT Zine |
 | Package id | `in.edu.sit.intelligence` |
-| Version | 2.7.0 (versionCode 11) |
+| Version | 2.7.1 (versionCode 12) |
 | Minimum Android | 6.0 (API 23) |
 | Target / compile SDK | 35 |
-| APK | 5,375,266 bytes, SHA-256 `eacd94474489cff589f9d32e3524cf1c46d3cd9ae791f9e37df19701b922c488` |
-| Loaded URL | `SIT_APP_URL/m`. The committed default is the Cloudflare deployment; the published APK was built with that default. |
+| APK | 5,377,986 bytes, SHA-256 `73f807ebdf7261e6a9f2176637c2af624303672d7271f6fa7a3e1e45a39da1d7` |
+| Loaded URL | `SIT_APP_URL/m`. The committed default is `https://sit-zine.vercel.app`; the published APK was built with that URL. |
 | Permissions | Internet, notifications, exact alarms, receive boot completed |
 
 ### Build the APK by hand
@@ -802,14 +804,14 @@ Only what a normal read-only visit sends: the student's login form submission an
 - **No self-serve account deletion.** Signing out deletes the session cookie and clears the on-device snapshot and saved files. Server rows (`attendance_cache`, `file_cache`) and shared `alerts` rows are removed manually with SQL by the operator.
 - **Android backup is allowed.** The manifest sets `android:allowBackup="true"`, so app data saved on the phone can be included in the device's Android backup if the student has backup enabled. The vault cookie itself is HttpOnly and encrypted.
 - **No server push subscription yet.** `/api/push/key` exposes `VAPID_PUBLIC_KEY` when set and the service worker has a `push` handler, but the client does not register a Web Push subscription. Current alerts are in-app, plus Android system notifications and alarms.
-- **Third parties:** the main site is served from Vercel; the Cloudflare deployment serves the same app for the fully working backend; Moodle is `lms.sitpune.edu.in`; Postgres can be Neon. Nothing else receives student data from the app.
+- **Third parties:** the site, API and APK are served from Vercel; the Cloudflare deployment runs the same API; Moodle is `lms.sitpune.edu.in`; Postgres can be Neon. Nothing else receives student data from the app.
 - **Not affiliated:** SIT Zine is an independent student project and is not affiliated with or endorsed by SIT Pune. Use only your own Moodle account.
 
 ---
 
 ## 14 Testing
 
-**192 tests in 15 files** pass with Vitest 5.1, and `tsc --noEmit` passes.
+**193 tests in 15 files** pass with Vitest 5.1, and `tsc --noEmit` passes.
 
 ```bash
 npm run typecheck
@@ -833,7 +835,7 @@ What the suite covers:
 
 ## 15 Roadmap
 
-### Completed (shipped through v2.7.0)
+### Completed (shipped through v2.7.1)
 
 - Moodle login, read-only scraping and encrypted vault cookie.
 - Real Moodle attendance, server attendance history and the Bunk Planner.
@@ -848,7 +850,7 @@ What the suite covers:
 ### Current improvements
 
 - Live verification with a real signed-in Moodle account and Aditya's actual AY 2026-27 workbook on a phone (no credentials were available in the build environment; the parser is tested against the attached sheet rows).
-- Vercel cutover: the static site and APK are live at `sit-zine.vercel.app`. The API waits for the Vercel environment variables and the Neon migrations in [VERCEL.md](VERCEL.md), then a live check of Moodle login and sync.
+- Vercel is live for the site, the API and the APK at `sit-zine.vercel.app`, and the Android APK now opens that URL directly. Remaining check: a real signed-in Moodle login and sync on the live URL.
 - GitHub Releases page with the real APK attached: no releases exist yet.
 
 ### Planned (not shipped)
@@ -938,7 +940,7 @@ The server has no `VAULT_KEY` (or it is shorter than 16 characters) and is using
 Every number in SIT Zine must be real. Sign in with your own Moodle account to see your semester.
 
 **What about the Vercel link?**
-The Vercel deployment is live for the site and APK. The API needs `MOODLE_BASE_URL`, `VAULT_KEY` and `DATABASE_URL` set in the Vercel project (see [VERCEL.md](VERCEL.md)); the Cloudflare deployment is the fully working backend meanwhile (see [Live Demo](#2-live-demo)).
+The Vercel deployment is live for the site, API and APK. `/api/health` and `/api/session` answer 200. See [VERCEL.md](VERCEL.md) for environment variables and Neon.
 
 **Is there a GitHub release or an automated APK?**
 Not yet. The repository has no releases, and CI only runs typecheck, tests and build. The verified APK is at the live download URL and is committed in `public/downloads/`.

@@ -7,9 +7,10 @@ project, with a free Neon Postgres database for alerts. No feature is removed:
 from `api/index.ts` through the exact same Hono app the Cloudflare Worker uses
 (`src/worker/index.ts`). There is no second copy of any route.
 
-The build bundles `api/index.ts` and everything it imports into one
-self-contained file with esbuild (`scripts/vercel-output.mjs`). Vercel deploys
-that bundle as a Node 22 function, so Node never has to resolve
+The build bundles `api/index.ts` and everything it imports into `bundle.mjs`
+with esbuild and writes a tiny `index.mjs` handler in
+`.vercel/output/functions/api/hono.func` (`scripts/vercel-output.mjs`). Vercel
+deploys that as one Node 22 function, so Node never has to resolve
 `../src/worker/index` at runtime.
 
 **The Cloudflare deploy and the APK links stay as they are.** Do not delete
@@ -150,14 +151,14 @@ paste the whole contents of `db/migrations/001_alerts.sql`, then `002_attendance
    Cloudflare plugin), then `scripts/postbuild.mjs` copies the public assets and
    both APK files into `dist/client` and writes `dist/client/version.json`.
    Then `scripts/vercel-output.mjs` bundles `api/index.ts` with esbuild into
-   `.vercel/output/functions/api/index.func/index.mjs` and copies the site to
-   `.vercel/output/static`. Vercel deploys that tree: one Node 22 function with
+   `.vercel/output/functions/api/hono.func/bundle.mjs`, writes the small
+   `index.mjs` handler beside it and copies the site to `.vercel/output/static`. Vercel deploys that tree: one Node 22 function with
    a 60 s max duration plus the static files.
 7. Wait for the confetti / **Ready** screen. Click **Visit** or open the URL
    shown, for example `https://sit-zine.vercel.app`.
 
-The Android shell domain is configurable now, but the existing APK still opens
-the old Cloudflare URL. See Part 5 before you want a new APK for Vercel.
+The published Android APK is built for `https://sit-zine.vercel.app`. See
+Part 5 for new APK builds.
 
 ---
 
@@ -181,7 +182,7 @@ curl -s https://sit-zine.vercel.app/api/sync
 curl -s -o /dev/null -w "%{http_code}\n" https://sit-zine.vercel.app/version.json
 # 200
 curl -s https://sit-zine.vercel.app/version.json
-# {"version":"2.7.0","build":"...","date":"...","environment":"production"}
+# {"version":"2.7.1","build":"...","date":"...","environment":"production"}
 
 curl -sIL https://sit-zine.vercel.app/downloads/sit-zine.apk | grep -iE '^HTTP|content-length'
 curl -sIL https://sit-zine.vercel.app/downloads/sit-intelligence.apk | grep -iE '^HTTP|content-length'
@@ -255,21 +256,20 @@ changes, as on Cloudflare.
 - The **Android shell** loads the live site from `server.url` in
   `capacitor.config.ts`. That domain is now configurable through the
   `SIT_APP_URL` environment variable. It defaults to
-  `https://moodle-tracker-y6bl0m-preview.freebuff.site` so Cloudflare keeps
-  working.
-- The APK already installed on phones keeps opening the domain it was built
-  with. To point a **new** APK at Vercel, build it with:
+  `https://sit-zine.vercel.app`, so a new build opens the Vercel deployment.
+- The published APK was built with `SIT_APP_URL=https://sit-zine.vercel.app`.
+  An APK already installed on a phone keeps opening the domain it was built
+  with. To point a **new** APK at another domain, build it with:
 
   ```bash
-  SIT_APP_URL=https://sit-zine.vercel.app npm run build
-  npx cap sync android
-  rm -rf android/app/src/main/assets/public/downloads
-  cd android && ./gradlew assembleDebug
+  SIT_APP_URL=https://your-domain npm run build
+  npm run android:sync
+  npm run android:build
   ```
 
   Then replace `public/downloads/sit-zine.apk` and
   `public/downloads/sit-intelligence.apk` with the new APK and commit them, so
-  Vercel serves the new file. Do this only after Vercel is verified.
+  Vercel serves the new file.
 - If you later add a custom domain in Vercel (**Project → Settings → Domains**),
   use that URL for `SIT_APP_URL` in the next APK build. Cookies are per domain:
   users sign in once on the new domain.

@@ -46,8 +46,8 @@ describe('SIT Zine rename', () => {
   it('keeps the Android package id and the old APK route in config', () => {
     const gradle = readFileSync(join(root, 'android/app/build.gradle'), 'utf8')
     expect(gradle).toContain('applicationId "in.edu.sit.intelligence"')
-    expect(gradle).toContain('versionCode 11')
-    expect(gradle).toContain('versionName "2.7.0"')
+    expect(gradle).toContain('versionCode 12')
+    expect(gradle).toContain('versionName "2.7.1"')
     const strings = readFileSync(join(root, 'android/app/src/main/res/values/strings.xml'), 'utf8')
     expect(strings).toContain('<string name="app_name">SIT Zine</string>')
     expect(strings).toContain('<string name="package_name">in.edu.sit.intelligence</string>')

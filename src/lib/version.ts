@@ -4,9 +4,9 @@
   values to /version.json (see vite.config.ts), the Landing path section,
   and the About card in "More" read from here.
 */
-export const APP_VERSION = '2.7.0'
-export const APP_VERSION_LABEL = 'v2.7'
-export const APP_VERSION_CODE = 11
+export const APP_VERSION = '2.7.1'
+export const APP_VERSION_LABEL = 'v2.7.1'
+export const APP_VERSION_CODE = 12
 
 export interface ReleaseNote {
   version: string
@@ -83,17 +83,24 @@ export const CHANGELOG: ReleaseNote[] = [
     title: 'Universal timetable reader',
     line: 'Reads every Even Semester class sheet, splits multi-class slots, merges labs and resolves subject names.',
   },
+  {
+    version: '2.7.1',
+    label: 'v2.7.1',
+    title: 'Vercel native app',
+    line: 'Android APK opens sit-zine.vercel.app, with the API on the same Vercel domain.',
+  },
 ]
 
 /* "What's new" for the current release, shown in More > About. */
 export const WHATS_NEW: string[] = [
+  'The Android APK now opens https://sit-zine.vercel.app directly, and the API runs on the same Vercel domain, so sign-in, sync, files and alerts share one origin.',
   'Universal timetable reader: the new Even Semester master workbook (AY 2026-27, AIML) now reads class sheets such as SY-A, TY-A, TY-B and TY-C, and every per-teacher sheet too.',
   'One day cell with several classes now gives one class per entry, each with its own subject, teacher name, room and batch (1A, 2C, B1 and more).',
   'Subject codes resolve to full names from the sheet Subject table (CV to Computer Vision, RL to Reinforcement Learning, and more); unknown codes stay as printed.',
   'A lab that repeats in two adjacent columns becomes one class that covers both periods. OE cells keep all their rooms, and PBL, meeting and Library cells have no teacher.',
   'The sheet picker lists every sheet in the workbook. It defaults to a class timetable grid, and any sheet you pick is parsed and shown with best-effort rows for teacher sheets.',
   'Real Moodle course files, Work hub, MORE tab, fixed Sync Moodle button, real Moodle attendance, alerts and 12 hour clock all stay.',
-  'Version 2.7.0, versionCode 11. SIT Zine keeps its name and the Made By Aditya Singh credit, with both deploys and the new APK.',
+  'Version 2.7.1, versionCode 12. SIT Zine keeps its name and the Made By Aditya Singh credit, with the site, API and APK on Vercel.',
 ]
 
 /* "What is in v2": a zine index. Only things that really exist in this build. */

@@ -15,10 +15,11 @@ import type { CapacitorConfig } from '@capacitor/cli'
   gateway. Add android/app/google-services.json (Firebase) before you enable
   @capacitor/push-notifications; without it FCM cannot register the device.
 */
-// The Android shell loads the live web app from this origin. Set SIT_APP_URL
-// (for example your Vercel URL) before `npx cap sync` to point a new APK at
-// another domain. The web app itself always calls relative /api paths.
-const appUrl = (process.env.SIT_APP_URL ?? 'https://moodle-tracker-y6bl0m-preview.freebuff.site').replace(/\/$/, '')
+// The Android shell loads the live web app from this origin. The default is
+// the Vercel deployment, so the WebView and the API share one origin. Set
+// SIT_APP_URL before `npx cap sync` to point a new APK at another domain.
+// The web app itself always calls relative /api paths.
+const appUrl = (process.env.SIT_APP_URL ?? 'https://sit-zine.vercel.app').replace(/\/$/, '')
 
 const config: CapacitorConfig = {
   appId: 'in.edu.sit.intelligence',
