@@ -126,7 +126,7 @@ describe('Vercel deploy config', () => {
   })
 
   it('routes /api/* to one bundled Node 22 function with a 60 s limit', () => {
-    expect(routes).toContainEqual({ src: '/api/(.*)', dest: '/api/index' })
+    expect(routes).toContainEqual({ src: '/api/(.*)', dest: '/api/hono' })
     expect(routes).toContainEqual({ handle: 'filesystem' })
     expect(FUNCTION_CONFIG).toMatchObject({
       runtime: 'nodejs22.x',
@@ -154,7 +154,7 @@ describe('Vercel deploy config', () => {
     const fallback = routes.find((rule) => rule.dest === '/index.html')
     expect(fallback?.src).toContain('api/')
     expect(fallback?.src).toContain('downloads/')
-    expect(fallback?.src).toContain('\\..*')
+    expect(fallback?.src).toContain('\\\\..*')
   })
 
   it('enables TLS for Neon and sslmode=require, and not for local Postgres', () => {

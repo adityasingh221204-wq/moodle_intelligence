@@ -10,7 +10,7 @@
 
     .vercel/output/config.json                        routes + headers
     .vercel/output/static/                            the dist/client site
-    .vercel/output/functions/api/index.func/
+    .vercel/output/functions/api/hono.func/
       index.mjs                                       wrapper: default export only
       bundle.mjs                                      the bundled Hono app
       .vc-config.json                                 Node 22, 60 s limit
@@ -38,7 +38,7 @@ export const ROUTES = [
   { src: '/version.json', headers: { 'cache-control': 'no-store' }, continue: true },
   { src: '/sw.js', headers: { 'cache-control': 'no-cache' }, continue: true },
   // Every /api/* request goes to the one bundled Hono function.
-  { src: '/api/(.*)', dest: '/api/index' },
+  { src: '/api/(.*)', dest: '/api/hono' },
   // Static files from .vercel/output/static (pages, assets, APKs).
   { handle: 'filesystem' },
   // App routes fall back to the single-page app.
@@ -57,7 +57,7 @@ export const FUNCTION_CONFIG = {
 async function main() {
   const out = join(root, '.vercel', 'output')
   const staticSrc = join(root, 'dist', 'client')
-  const funcDir = join(out, 'functions', 'api', 'index.func')
+  const funcDir = join(out, 'functions', 'api', 'hono.func')
 
   if (!existsSync(join(staticSrc, 'index.html'))) {
     console.error('vercel-output: dist/client/index.html is missing. Run the Vite build first.')
