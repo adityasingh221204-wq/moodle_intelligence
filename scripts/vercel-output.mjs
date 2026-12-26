@@ -32,6 +32,7 @@ export const ROUTES = [
   // Temporary probes: tiny functions that show whether a plain Node handler boots.
   { src: '/api/ping', dest: '/api/ping' },
   { src: '/api/ping2', dest: '/api/ping2' },
+  { src: '/api/diag', dest: '/api/diag' },
   // Every /api/* request goes to the one bundled Hono function.
   { src: '/api/(.*)', dest: '/api/index' },
   // Static files from .vercel/output/static (pages, assets, APKs).
@@ -94,6 +95,38 @@ async function main() {
       JSON.stringify({ ...FUNCTION_CONFIG, shouldAddHelpers: helpers }, null, 2) + '\n',
     )
   }
+
+  // Temporary diag probe: load a copy of the bundled function and report any error.
+  const diagDir = join(out, 'functions', 'api', 'diag.func')
+  mkdirSync(diagDir, { recursive: true })
+  cpSync(join(funcDir, 'index.mjs'), join(diagDir, 'bundle.mjs'))
+  writeFileSync(
+    join(diagDir, 'index.mjs'),
+    `export default async function handler(req, res) {
+  const out = {}
+  try {
+    const m = await import('./bundle.mjs')
+    out.loaded = true
+    out.types = [typeof m.default, typeof m.app]
+    try {
+      const r = await m.app.fetch(new Request('https://diag.local/api/health'))
+      out.health = r.status
+      out.body = await r.text()
+    } catch (e) {
+      out.fetchError = String((e && e.stack) || e)
+    }
+  } catch (e) {
+    out.loadError = String((e && e.stack) || e)
+    out.name = e && e.name
+    out.code = e && e.code
+  }
+  res.statusCode = 200
+  res.setHeader('content-type', 'application/json')
+  res.end(JSON.stringify(out))
+}
+`,
+  )
+  writeFileSync(join(diagDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
   writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
 
   console.log('vercel-output: .vercel/output ready (bundled api function + static site)')
