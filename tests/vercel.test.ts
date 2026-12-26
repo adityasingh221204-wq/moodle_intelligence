@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+import { app as apiApp } from '../api/index'
 import apiHandler from '../api/index'
 import { FUNCTION_CONFIG, ROUTES } from '../scripts/vercel-output.mjs'
 import { clientOptions, needsSsl } from '../src/worker/db'
@@ -9,11 +10,18 @@ import { clientOptions, needsSsl } from '../src/worker/db'
 const BASE = 'https://sit-zine.vercel.app'
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
-  return apiHandler.fetch(new Request(`${BASE}${path}`, init))
+  return apiApp.fetch(new Request(`${BASE}${path}`, init))
 }
 
 describe('Vercel API entry', () => {
-  it('serves /api/health through the fetch Web Standard handler', async () => {
+  it('exports a Node (request, response) handler for the Nodejs launcher', async () => {
+    // The Build Output API "Nodejs" launcher calls the default export as a
+    // function. A fetch-style object is not called and fails at runtime with
+    // FUNCTION_INVOCATION_FAILED.
+    expect(typeof apiHandler).toBe('function')
+  })
+
+  it('serves /api/health through the shared Hono app', async () => {
     const res = await call('/api/health')
     expect(res.status).toBe(200)
     const body = (await res.json()) as { ok: boolean; at: string }
