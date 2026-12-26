@@ -29,6 +29,9 @@ export const ROUTES = [
   // Headers first, without stopping routing.
   { src: '/version.json', headers: { 'cache-control': 'no-store' }, continue: true },
   { src: '/sw.js', headers: { 'cache-control': 'no-cache' }, continue: true },
+  // Temporary probes: tiny functions that show whether a plain Node handler boots.
+  { src: '/api/ping', dest: '/api/ping' },
+  { src: '/api/ping2', dest: '/api/ping2' },
   // Every /api/* request goes to the one bundled Hono function.
   { src: '/api/(.*)', dest: '/api/index' },
   // Static files from .vercel/output/static (pages, assets, APKs).
@@ -78,6 +81,19 @@ async function main() {
   })
 
   writeFileSync(join(funcDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
+
+  // Temporary probes (remove after checking the runtime).
+  const pingBody =
+    "export default function handler(req, res) { res.statusCode = 200; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ok: true, node: process.version, url: req.url })) }\n"
+  for (const [name, helpers] of [['ping', true], ['ping2', false]]) {
+    const dir = join(out, 'functions', 'api', `${name}.func`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'index.mjs'), pingBody)
+    writeFileSync(
+      join(dir, '.vc-config.json'),
+      JSON.stringify({ ...FUNCTION_CONFIG, shouldAddHelpers: helpers }, null, 2) + '\n',
+    )
+  }
   writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
 
   console.log('vercel-output: .vercel/output ready (bundled api function + static site)')
