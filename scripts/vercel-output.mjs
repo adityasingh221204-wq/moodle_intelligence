@@ -11,14 +11,16 @@
     .vercel/output/config.json                        routes + headers
     .vercel/output/static/                            the dist/client site
     .vercel/output/functions/api/index.func/
-      index.mjs                                       the bundled Hono app
+      index.mjs                                       wrapper: default export only
+      bundle.mjs                                      the bundled Hono app
       .vc-config.json                                 Node 22, 60 s limit
 
-  The bundled file must export ONLY its default Node (request, response)
-  handler. Vercel's Node bootstrap reads extra named exports (such as a Hono
-  `app` or a `config` object) as handler hints and fails the function with
-  FUNCTION_INVOCATION_FAILED. `shouldAddHelpers` stays false so Vercel passes
-  the raw Node request and response straight to the handler.
+  The function's handler file (index.mjs) is a tiny wrapper: it re-exports the
+  default Node (request, response) handler from the esbuild bundle (bundle.mjs).
+  Vercel's Node bootstrap failed with FUNCTION_INVOCATION_FAILED when the
+  handler file was the big bundle itself or carried extra named exports; a
+  wrapper with one default re-export boots cleanly. `shouldAddHelpers` stays
+  false so Vercel passes the raw Node request and response straight to it.
 
   Cloudflare and the normal `npm run build` are not changed.
 */
@@ -70,7 +72,7 @@ async function main() {
 
   await build({
     entryPoints: [join(root, 'api', 'index.ts')],
-    outfile: join(funcDir, 'index.mjs'),
+    outfile: join(funcDir, 'bundle.mjs'),
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -83,6 +85,7 @@ async function main() {
     logLevel: 'warning',
   })
 
+  writeFileSync(join(funcDir, 'index.mjs'), "export { default } from './bundle.mjs'\n")
   writeFileSync(join(funcDir, '.vc-config.json'), JSON.stringify(FUNCTION_CONFIG, null, 2) + '\n')
   writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: ROUTES }, null, 2) + '\n')
 
